@@ -1024,6 +1024,11 @@ int main(int argc, char** argv)
         perror("native_service: cannot acquire service lock");
         return 2;
     }
+    if (!connection_gate_start("connection.granted")) {
+        unlink("service.lock");
+        close(lock);
+        return 2;
+    }
     /* stale FIFOs of a killed instance would make mkfifo fail below */
     unlink("annexb.fifo");
     unlink("raw.fifo");
