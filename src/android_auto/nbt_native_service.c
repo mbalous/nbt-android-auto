@@ -927,7 +927,6 @@ static int recover_video_chain(Child* http, Child* decoder, Child* frames, Child
     unsigned seen;
     char state[32];
     int fifo, opened = 0;
-    const char* bg_focus = getenv("NBT_AA_BG_FOCUS");
     printf("AA_VIDEO_RECOVERY session=%s generation=%u state=requested uptime_ms=%lld\n", token, generation, ms());
     if (!video_recovery_publish(NBT_VIDEO_CONTROL, token, generation, "pause"))
         return video_recovery_failed(token, generation, "request_pause", errno);
@@ -970,7 +969,7 @@ static int recover_video_chain(Child* http, Child* decoder, Child* frames, Child
                 limit = ms() + 10000;
             }
         }
-        if (opened && bg_focus && !strcmp(bg_focus, "1") && !access("/fs/ram3/nbt-aa-hidden", F_OK))
+        if (opened && !access("/fs/ram3/nbt-aa-hidden", F_OK))
             limit = ms() + 10000;
         else if (ms() >= limit)
             break;

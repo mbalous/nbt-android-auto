@@ -31,6 +31,9 @@ The controller has noticeable video-buffer delay. Its bridge cannot stop iDrive 
 right tilts can also affect the factory split screen. For an uninterrupted picture, turn off the factory split screen
 in iDrive's OPTION menu and select **Full width** on the Android Auto page.
 
+When the Android Auto page is hidden, the phone is asked to pause video; reopening the page restores video focus and
+requests a fresh picture. This behavior has not yet been validated on a car.
+
 The optional browser audio route and source switching still need vehicle testing. USB audio failures can cause the
 next session to fall back to Bluetooth. Software volume on `f6` may be attenuated again by the car; see
 [configuration](#configuration-and-diagnostics). The experimental wired microphone and coding viewer are not included.
