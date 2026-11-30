@@ -262,15 +262,15 @@ public:
 // application is in front: car 2026-11-17, yes - brought to the front at once. The poll starts 5 s after the plugin is
 // created (so it also serves "Start at boot", before the page was ever opened) and again from the focus handlers.
 const char* const kShowRequest="/fs/ram3/nbt-aa-show";
+const char* const kPdcReturn="/fs/ram3/nbt-aa-pdc-return";
 // Early start (2026-11-17): car log of 2026-11-17 - nothing post()ed ran before the page was first opened (the HMI calls
 // PluginApp::start() only then), so the show request did nothing at boot. create() now calls start() itself (a later
 // start() from the HMI finds state 1 and just returns true; init()/onInit still come from the HMI as before).
 // Car data: CDS properties driving.gear and sensors.PDCStatus (names from NBT-AAD's EVO app), subscribed 3 s after
 // create; every change goes to the plugin log and to /fs/ram3/nbt-aa-gear / nbt-aa-pdc. Car 2026-11-17: both exist on
 // this NBT; '{"PDCStatus":1}' = parking assistant on screen, 2 = off; gear read '{"gear":15}' in P.
-// Back after parking (user 2026-11-17: after the parking assistant iDrive returned to its last screen, not to Android
-// Auto): when PDCStatus becomes 1 while the picture is on screen (no nbt-aa-hidden yet: the PDC value comes ~150 ms
-// before the page loses focus), its end (2) creates the show request, so Android Auto comes back.
+// PDC can report after focus was lost. Remember a recent loss as well as an on-screen interruption, and use a separate
+// return request so a later driver navigation cancels it rather than being cleared as with an explicit show request.
 void cdsText(const bmw::BasicString<unsigned short>& v,char* out,size_t size) {
     const unsigned short* p=*reinterpret_cast<const unsigned short* const*>(&v);   // data_ = the UTF-16 text itself
     size_t n=0;
@@ -291,19 +291,34 @@ bool onGear(void*,const bmw::BasicString<unsigned short>& v){cdsLog("driving.gea
 // to /fs/ram3/nbt-aa-headlights, read by the session: headlights on = night.
 bool onHeadlights(void*,const bmw::BasicString<unsigned short>& v){cdsLog("controls.headlights","/fs/ram3/nbt-aa-headlights",v);return true;}
 bool g_pdcFromAa=false;   // the parking assistant came up over the Android Auto picture
+bool g_pdcActive=false;
+int g_pdcLastState=-1;
+long long g_projectionLostMs=-100000;
+void pdcStateChanged(int st) {
+    if(st==g_pdcLastState)return;
+    g_pdcLastState=st;
+    if(st==1){
+        const long long age=now_ms()-g_projectionLostMs;
+        const bool recentLoss=age>=0&&age<=1000;
+        g_pdcActive=true;
+        g_pdcFromAa=access(kLeave,F_OK)!=0&&(access(kHidden,F_OK)!=0||recentLoss);
+        touch(kHidden);
+        plog("parking assistant on, Android Auto was on screen",g_pdcFromAa?1:0);
+    }else if(st==2){
+        g_pdcActive=false;
+        if(g_pdcFromAa&&access(kLeave,F_OK)!=0){
+            touch(kPdcReturn);
+            plog("parking assistant off: back to Android Auto",0);
+        }
+        g_pdcFromAa=false;
+        g_projectionLostMs=-100000;
+    }
+}
 bool onPdc(void*,const bmw::BasicString<unsigned short>& v){
     cdsLog("sensors.PDCStatus","/fs/ram3/nbt-aa-pdc",v);
     char text[160];cdsText(v,text,sizeof(text));
     const char* d=text;while(*d&&(*d<'0'||*d>'9'))++d;
-    const int st=*d?atoi(d):-1;
-    static int lastSt=-1;
-    if(st==lastSt)return true;
-    lastSt=st;
-    if(st==1){g_pdcFromAa=access(kHidden,F_OK)!=0;plog("parking assistant on, Android Auto was on screen",g_pdcFromAa?1:0);}
-    else if(st==2&&g_pdcFromAa){
-        g_pdcFromAa=false;
-        if(access(kLeave,F_OK)!=0){touch(kShowRequest);plog("parking assistant off: back to Android Auto",0);}
-    }
+    pdcStateChanged(*d?atoi(d):-1);
     return true;
 }
 class CdsSubscribe : public bmw::Runnable {
@@ -379,6 +394,7 @@ public:
     // they do not use up the loop guard (car 2026-11-18: a few NAV presses -> "refused by loop guard" for a minute)
     void hold(const char* why,bool counted=true) {
         if(exitPending){plog("hold skipped: iDrive handoff pending");return;}
+        if(g_pdcActive){plog("hold skipped: parking assistant active");return;}
         // review 2026-11-09: on every entry with Android Auto running the checker (+30 ms) and the status poll (+50 ms)
         // each sent the event, 50 ms apart and in the middle of iDrive's page transition; in the log of 2026-11-09 the
         // first ignored event was exactly such a pair. One event per second at most.
@@ -428,7 +444,7 @@ public:
         plog("entry focus",focused);
         if(focused)g_entrySeen=true;
         if(focused&&!e->stopping){
-            if(!e->exitPending)unlink(kLeave);  // the driver came back on purpose
+            if(!e->exitPending&&!g_pdcActive)unlink(kLeave);  // the driver came back on purpose
             touch(kRequest);
             // User report 2026-11-19: "shows connected but does not open when clicking Android Auto". After popups /
             // side panels the 10-per-minute loop guard was used up and refused every hold, also the one the driver asked
@@ -510,11 +526,15 @@ public:
     static bool holdFocus(void* self,const bmw::Parcel& p) {
         HoldSlot* s=static_cast<HoldSlot*>(self); Entry* e=s->e;
         bool focused=false;p.readBool(focused);
+        if(!focused&&e->holdFocused()&&access(kHidden,F_OK)!=0&&access(kLeave,F_OK)!=0)
+            g_projectionLostMs=now_ms();
+        if(focused)g_projectionLostMs=-100000;
         if(focused)e->focusMask|=1u<<s->idx; else e->focusMask&=~(1u<<s->idx);
         e->lastFocusMs=now_ms();
         plog(focused?"hold focus 1, level":"hold focus 0, level",(int)s->idx);
         e->target.start();
-        if(focused&&!e->exitPending){unlink(kLeave);unlink(kHidden);touch(kRequest);e->ignoredHolds=0;e->startPolling(500);}
+        if(focused&&!e->exitPending&&!g_pdcActive){unlink(kLeave);unlink(kHidden);touch(kRequest);e->ignoredHolds=0;e->startPolling(500);}
+        else if(focused&&g_pdcActive)touch(kHidden);
         else e->check(150);            // decide after the HMI has finished its transition (see Checker)
         return true;
     }
@@ -529,7 +549,8 @@ void TargetPoll::run() {
     if(!app||!e||e->stopping){active=false;return;}
     bool running=false;
     readStatus(&running);
-    const int want=running?(int)(kHoldState+kHoldCount-1):(int)kEntryState;
+    if(g_pdcActive){e->showUntilMs=0;e->showRetryAtMs=0;}
+    const int want=running&&!g_pdcActive?(int)(kHoldState+kHoldCount-1):(int)kEntryState;
     if(want!=target){app->updateModel(kTargetModel,want);target=want;plog("entry target ->",want);}
     long long exitDeadline=0;
     if(takeExitRequest(&exitDeadline)){
@@ -539,7 +560,7 @@ void TargetPoll::run() {
             if(fd<0)plog("exit to iDrive: cannot write leave flag",errno);
             else{
                 close(fd);
-                unlink(kShowRequest);unlink(kBackKey);
+                unlink(kShowRequest);unlink(kPdcReturn);unlink(kBackKey);
                 e->showUntilMs=0;e->showRetryAtMs=0;g_pdcFromAa=false;
                 const long long tm=now_ms();
                 e->exitPending=true;e->exitRetryMs=tm+1100;
@@ -553,12 +574,23 @@ void TargetPoll::run() {
         // NAV (car 2026-11-18): iDrive opens its navigation ~1.3 s after the key, after the show request has already
         // brought Android Auto back, and so took the screen again; with Android Auto already on screen (NAV pressed in
         // Android Auto) it always did. For 4 s the Checker takes the focus back once more.
-        if(e->exitPending){e->exitPending=false;unlink(kLeave);plog("exit to iDrive cancelled by show request",0);}
-        if(running)e->showUntilMs=now_ms()+4000;
-        unlink(kLeave);                    // an iDrive key from before this request (written also while hidden)
-        if(!running)plog("show request ignored: Android Auto not running",0);
-        else if(e->holdFocused())plog("show request: already on screen",0);
-        else e->showHold("show request");
+        if(g_pdcActive){plog("show request ignored: parking assistant active",0);}
+        else {
+            if(e->exitPending){e->exitPending=false;unlink(kLeave);plog("exit to iDrive cancelled by show request",0);}
+            if(running)e->showUntilMs=now_ms()+4000;
+            unlink(kLeave);                    // an iDrive key from before this request (written also while hidden)
+            if(!running)plog("show request ignored: Android Auto not running",0);
+            else if(e->holdFocused())plog("show request: already on screen",0);
+            else e->showHold("show request");
+        }
+    }
+    if(unlink(kPdcReturn)==0){
+        if(g_pdcActive||access(kLeave,F_OK)==0||e->exitPending||!running)
+            plog("parking return cancelled",0);
+        else if(!e->holdFocused()){
+            if(now_ms()-e->lastHoldMs<1000)touch(kPdcReturn);
+            else e->showHold("parking return");
+        }
     }
     if(e->exitPending&&now_ms()>=e->exitDeadlineMs){
         e->exitPending=false;unlink(kLeave);
@@ -584,7 +616,8 @@ void Checker::run() {
     pending=false;
     if(!e||e->stopping||!e->app||e->holdFocused())return;    // BACK only climbed one hold level: nothing to do
     readStatus(&e->running);
-    if(e->exitPending||unlink(kLeave)==0){unlink(kLeave);e->exitPending=false;plog("check: leave iDrive page");g_pdcFromAa=false;touch(kHidden);e->showUntilMs=0;e->showRetryAtMs=0;return;}
+    if(e->exitPending||unlink(kLeave)==0){unlink(kLeave);e->exitPending=false;plog("check: leave iDrive page");g_pdcFromAa=false;g_projectionLostMs=-100000;touch(kHidden);e->showUntilMs=0;e->showRetryAtMs=0;return;}
+    if(g_pdcActive){touch(kHidden);e->showUntilMs=0;e->showRetryAtMs=0;return;}
     {   // BACK guard (nbt_knob): its tilt right moved the focus into the split screen; the driver's BACK release brings it
         // back. Wait for that instead of sending a hold event (up to 1.5 s after the guard).
         struct stat st;
@@ -742,6 +775,7 @@ bmw::IPluginApp* create(bmw::IDispatcher& d,const char* name,const bmw::Bundle& 
     bmw::PluginApp* app=new bmw::PluginApp(d,bmw::BasicString<char>(name),p,c);
     entry.app=app;entry.stopping=false;entry.polling=false;entry.checker.e=&entry;entry.checker.pending=false;entry.verifier.e=&entry;entry.verifier.pending=false;
     entry.focusMask=entry.visibleMask=0;
+    g_pdcActive=false;g_pdcFromAa=false;g_pdcLastState=-1;g_projectionLostMs=-100000;
     bmw::ActionDelegate onEntry={&entry,&Entry::entryFocus};
     app->addHandler(kEntryState,kFocus,onEntry);
     entry.back.app=app;entry.shownMode=0;
@@ -774,6 +808,7 @@ bmw::IPluginApp* create(bmw::IDispatcher& d,const char* name,const bmw::Bundle& 
     touch("/fs/ram3/nbt-aa-plugin-loaded");
     touch(kHidden);   // nothing is shown before the page is opened
     unlink(kShowRequest);                       // a request left from before this HMI start
+    unlink(kPdcReturn);
     unlink(kExitToIdrive);
     plog("app start at create",app->start()?1:0);
     entry.target.active=true;app->post(&entry.target,5000);   // show requests (Start at boot) before the page is opened

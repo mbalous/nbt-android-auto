@@ -76,6 +76,7 @@ static int test_stat(const char* path, struct stat* st) { return stat(test_path(
 #undef stat
 
 static std::vector<unsigned> events;
+static bool parcel_bool;
 namespace bmw {
 class IDispatcher {};
 class Bundle {};
@@ -88,7 +89,7 @@ void PluginApp::updateModel(unsigned, const TextID&) {}
 void PluginApp::cdsAddPropertyChangedEventHandler(BasicString<char>&, unsigned, const CdsDelegate&) { abort(); }
 void PluginApp::addHandler(unsigned, unsigned, const ActionDelegate&) { abort(); }
 bool PluginApp::start() { abort(); }
-bool Parcel::readBool(bool&) const { abort(); }
+bool Parcel::readBool(bool& value) const { value = parcel_bool; return true; }
 TextID::TextID(unsigned) {}
 }
 
@@ -113,6 +114,66 @@ static void request_exit(long long deadline)
     char text[40];
     snprintf(text, sizeof(text), "%lld\n", deadline);
     write_file(kExitToIdrive, text);
+}
+
+static void test_parking(bmw::PluginApp& app)
+{
+    Entry e;
+    e.app = &app;
+    e.target.app = &app;
+    bmw::Parcel parcel;
+    parcel_bool = false;
+
+    test_unlink(kLeave);
+    test_unlink(kHidden);
+    e.focusMask = 1;
+    Entry::holdFocus(&e.slots[0], parcel);
+    e.checker.run();
+    require(exists(kHidden), "hide after focus loss");
+    pdcStateChanged(1);
+    require(g_pdcActive && g_pdcFromAa, "recognize parking after recent focus loss");
+    const size_t count = events.size();
+    e.hold("test parking");
+    require(events.size() == count, "do not request projection while parking");
+    write_file(kShowRequest, "");
+    write_file(kLeave, "");
+    e.target.run();
+    require(!exists(kShowRequest) && exists(kLeave) && events.size() == count,
+            "ignore show while parking without consuming driver navigation");
+    pdcStateChanged(2);
+    require(!exists(kPdcReturn), "do not return after driver navigation during parking");
+
+    test_unlink(kLeave);
+    test_unlink(kHidden);
+    e.focusMask = 1;
+    pdcStateChanged(1);
+    require(g_pdcFromAa && exists(kHidden), "hide when parking interrupts projection");
+    pdcStateChanged(2);
+    require(exists(kPdcReturn), "queue parking return");
+    write_file(kLeave, "");
+    e.focusMask = 0;
+    e.target.run();
+    require(!exists(kPdcReturn) && exists(kLeave) && events.size() == count,
+            "cancel queued parking return if driver navigated before polling");
+
+    test_unlink(kLeave);
+    g_projectionLostMs = now_ms() - 1500;
+    pdcStateChanged(1);
+    require(!g_pdcFromAa, "do not return after an old focus loss");
+    pdcStateChanged(2);
+    require(!exists(kPdcReturn), "old focus loss does not queue a return");
+
+    test_unlink(kHidden);
+    e.focusMask = 1;
+    pdcStateChanged(1);
+    pdcStateChanged(2);
+    e.focusMask = 0;
+    e.lastHoldMs = now_ms();
+    e.target.run();
+    require(exists(kPdcReturn) && events.size() == count, "defer parking return during focus rate limit");
+    e.lastHoldMs = now_ms() - 1100;
+    e.target.run();
+    require(!exists(kPdcReturn) && events.size() == count + 1, "return after parking when no driver exit intervened");
 }
 
 int main(int argc, char** argv)
@@ -169,6 +230,9 @@ int main(int argc, char** argv)
     write_file(kShowRequest, "");
     e.target.run();
     require(!e.exitPending && !exists(kLeave), "explicit show cancels pending exit");
+    test_unlink(kLeave);
+    test_unlink(kShowRequest);
+    test_parking(app);
     puts("iDrive exit handoff OK");
     return 0;
 }
