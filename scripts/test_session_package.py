@@ -59,6 +59,30 @@ class SessionPackageTests(unittest.TestCase):
             self.assertEqual(sum(node.get("id") == str(event_id) for node in root.iter()
                                  if node.tag != "property"), 1)
 
+    def test_terminal_ui_and_first_open_action(self):
+        root = ET.parse(ROOT / "src/idrive/NbtAndroidAuto.xml").getroot()
+        terminal = root.find(".//terminalUI[@id='13']")
+        self.assertIsNotNone(terminal)
+        self.assertEqual(terminal.get("action"), "744")
+        event = root.find(".//actionEvent[@id='740']")
+        self.assertIsNotNone(event)
+        self.assertEqual(event.get("action"), "741")
+        combined = root.find(".//combinedAction[@id='741']/actions")
+        self.assertIsNotNone(combined)
+        self.assertEqual(combined.find("raAction").get("id"), "742")
+        self.assertEqual(combined.find("hmiAction").get("target"), "10")
+        option = terminal.find("./optionComponents/button")
+        self.assertIsNotNone(option)
+        settings_action = root.find(".//hmiAction[@id='%s']" % option.get("action"))
+        self.assertIsNotNone(settings_action)
+        self.assertEqual(settings_action.get("target"), "40")
+        settings = root.find(".//hmiState[@id='40']")
+        self.assertIsNotNone(settings)
+        self.assertEqual(settings.get("parentId"), "13")
+        for event_id in range(740, 745):
+            self.assertEqual(sum(node.get("id") == str(event_id) for node in root.iter()
+                                 if node.tag != "property"), 1)
+
     def test_build_package_and_runtime_use_same_executable(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

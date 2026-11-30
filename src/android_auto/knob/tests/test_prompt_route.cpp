@@ -3,6 +3,9 @@
 #define NBT_AA_PROMPT_READY "ready"
 #define NBT_AA_HIDDEN_FILE "hidden"
 #define NBT_AA_LEAVE_FILE "leave"
+#define NBT_AA_TUI_KEY "tuikey"
+#define NBT_AA_REKEY "rekey"
+#define NBT_AA_SHOW "show"
 #define main nbt_knob_main
 #include "../nbt_knob.cpp"
 #undef main
@@ -76,6 +79,38 @@ int main(int argc, char** argv) {
     onKnob(nav, 0);
     assert(g_sent == before_nav && access("leave", F_OK) == 0 && access("hidden", F_OK) == 0);
     assert(unlink("leave") == 0);
+    assert(unlink("hidden") == 0);
+    nbt::car::CcsEvent back = {};
+    back.kind = 1; back.what = "BACK"; back.keycode = nbt::AAK_BACK; back.down = 1;
+    onKnob(back, 0);
+    back.down = 0;
+    onKnob(back, 0);
+    char back_keys[32] = {};
+    const ssize_t back_size = read(input[0], back_keys, sizeof(back_keys) - 1);
+    assert(back_size > 0 && !strcmp(back_keys, "K 4 1\nK 4 0\n"));
+    nbt::car::CcsEvent menu = {};
+    menu.kind = 1; menu.what = "MENU"; menu.down = 1;
+    onKnob(menu, 0);
+    assert(access("tuikey", F_OK) == 0 && access("hidden", F_OK) == 0 && g_rekey == 1);
+    menu.down = 0; menu.cancel = 1;
+    onKnob(menu, 0);
+    assert(access("tuikey", F_OK) != 0 && !g_rekey);
+    assert(unlink("leave") == 0);
+    uint8_t hard_key[] = {1, 0x1d, 42, 1, 0, 0, 1};
+    nbt::most::View echo = {};
+    echo.fblock=0xe5; echo.inst=1; echo.fkt=0xc20; echo.op=0xc;
+    echo.src=0x3002; echo.dst=0x2025; echo.data=hard_key; echo.len=sizeof(hard_key);
+    g_ownSrc=echo.src; g_ownDst=echo.dst; g_ownBit=1;
+    g_ownDownCounter=42; g_ownUpCounter=43; g_ownKeyUntil=nowMs()+1000;
+    assert(filterController(echo, 0));
+    hard_key[2]=44;
+    assert(!filterController(echo, 0));
+    assert(g_counterKnown && g_ccsCounter==44);
+    hard_key[2]=43; hard_key[3]=0;
+    assert(filterController(echo, 0));
+    assert(g_ccsCounter==44);
+    terminalLink(nbt::most::kDetached, 0);
+    assert(!g_counterKnown && !g_ccsSrc && !g_ownKeyUntil);
     close(input[0]);
     close(input[1]);
     g_fd = -1;

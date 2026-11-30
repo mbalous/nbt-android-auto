@@ -19,7 +19,7 @@ const uint16_t kDevCtrlKeys[] = { 0xE510, 0xE503, 0xE505, 0xE512, 0xE514, 0xE501
 
 } // namespace
 
-CcsInput::CcsInput() : cb_(NULL), user_(NULL), statusLogged_(0), ccsLogged_(0) {}
+CcsInput::CcsInput() : cb_(NULL), user_(NULL), filter_(NULL), filterUser_(NULL), statusLogged_(0), ccsLogged_(0) {}
 
 bool CcsInput::attach(most::Client& client, const CcsConfig& cfg, CcsEventCb cb, void* user) {
     cb_ = cb;
@@ -49,7 +49,7 @@ void CcsInput::onLink(most::LinkState s) {
     int n = dec_.reset(ev, CCS_MAX_RESET_EVENTS);
     for (int i = 0; i < n; ++i) {
         printf("[Knob] %s released: MOST link %s\n", ev[i].what, most::linkStateName(s));
-        if (cb_ && ev[i].keycode) cb_(ev[i], user_);
+        if (cb_) cb_(ev[i], user_);
     }
 }
 
@@ -76,6 +76,7 @@ void CcsInput::onPtt(const most::View& m) {
 }
 
 void CcsInput::onController(const most::View& m) {
+    if (filter_ && filter_(m, filterUser_)) return;
     if (m.fkt == 0xC10 || m.fkt == 0xC20) {
         // Older CCS controller protocol: layout from the firmware, not yet confirmed on a car -> log raw.
         if (ccsLogged_ < 40) {

@@ -78,7 +78,7 @@ static int test_stat(const char* path, struct stat* st) { return stat(test_path(
 #undef stat
 
 static std::vector<unsigned> events;
-static bool parcel_bool;
+static std::vector<bool> fullscreen;
 namespace bmw {
 class IDispatcher {};
 class Bundle {};
@@ -90,8 +90,15 @@ void PluginApp::updateModel(unsigned, int) {}
 void PluginApp::updateModel(unsigned, const TextID&) {}
 void PluginApp::cdsAddPropertyChangedEventHandler(BasicString<char>&, unsigned, const CdsDelegate&) { abort(); }
 void PluginApp::addHandler(unsigned, unsigned, const ActionDelegate&) { abort(); }
+void PluginApp::addHandler(unsigned, const ActionDelegate&) { abort(); }
+void PluginApp::setProperty(unsigned component, unsigned property, const Parcel& value) {
+    bool enabled=false;
+    if(component != kHoldState || property != kFullscreenProperty || !value.readBool(enabled)) abort();
+    fullscreen.push_back(enabled);
+}
 bool PluginApp::start() { abort(); }
-bool Parcel::readBool(bool& value) const { value = parcel_bool; return true; }
+Parcel::Parcel(bool value) { storage_[0]=value ? 1 : 0; }
+bool Parcel::readBool(bool& value) const { value = storage_[0]!=0; return true; }
 TextID::TextID(unsigned) {}
 }
 
@@ -123,8 +130,7 @@ static void test_parking(bmw::PluginApp& app)
     Entry e;
     e.app = &app;
     e.target.app = &app;
-    bmw::Parcel parcel;
-    parcel_bool = false;
+    bmw::Parcel parcel(false);
 
     test_unlink(kLeave);
     test_unlink(kHidden);
@@ -167,9 +173,9 @@ static void test_parking(bmw::PluginApp& app)
     require(!exists(kHidden) && !exists(kPdcReturn) && events.size() == count,
             "restore visibility without requesting focus if parking left hold focused");
 
+    test_unlink(kLeave);
     write_file(kHidden, "");
     e.focusMask = 0;
-    test_unlink(kLeave);
     g_projectionLostMs = now_ms() - 1500;
     pdcStateChanged(1);
     require(!g_pdcFromAa, "do not return after an old focus loss");
@@ -194,8 +200,7 @@ static void test_connection_controls(bmw::PluginApp& app)
     Entry e;
     e.app = &app;
     e.back.app = &app;
-    bmw::Parcel parcel;
-    parcel_bool = true;
+    bmw::Parcel parcel(true);
     test_unlink(kGateOn);
     test_unlink(kRequest);
     g_entrySeen = false;
@@ -216,6 +221,45 @@ static void test_connection_controls(bmw::PluginApp& app)
     e.lastBootToggleMs -= 2100;
     Entry::bootFocus(&e, parcel);
     require(!exists(kGateOn), "turn automatic connection on");
+}
+
+static void test_terminal_focus(bmw::PluginApp& app)
+{
+    Entry e;
+    e.app=&app;
+    e.target.app=&app;
+    write_file(kState, "state=running phone=1\n");
+    test_unlink(kLeave);
+    test_unlink(kHidden);
+    test_unlink(kTuiKey);
+    test_unlink(kRekey);
+    const size_t count=events.size();
+    e.hold("first show",false);
+    require(events.size()==count+1 && events.back()==kEvOpenApp && e.openPending,
+            "open app using combined action before first focus");
+    bmw::Parcel yes(true);
+    Entry::entryFocus(&e,yes);
+    require(e.opened && !e.openPending, "entry focus opens app");
+    Entry::holdFocus(&e.slots[0],yes);
+    require(!fullscreen.empty() && fullscreen.back(), "enable fullscreen on projection focus");
+    write_file(kTuiKey, "");
+    e.keyWatch.run();
+    require(!fullscreen.back() && exists(kRekey) && !exists(kTuiKey),
+            "release fullscreen before acknowledging key handoff");
+    test_unlink(kRekey);
+    Entry::settingsFocus(&e,yes);
+    require(e.settingsFocused && e.back.settings && exists(kHidden) && exists(kLeave),
+            "opening settings hides projection and cancels automatic return");
+    const size_t before_settings=events.size();
+    e.back.app=&app;
+    e.back.run();
+    require(events.size()==before_settings+1 && events.back()==750,
+            "setting action returns to settings rather than the entry page");
+    bmw::Parcel no(false);
+    Entry::settingsFocus(&e,no);
+    Entry::holdFocus(&e.slots[0],yes);
+    require(!e.settingsFocused && !e.back.settings && !exists(kHidden) && !exists(kLeave),
+            "returning to projection restores its visibility");
 }
 
 int main(int argc, char** argv)
@@ -242,14 +286,13 @@ int main(int argc, char** argv)
     e.showRetryAtMs = now_ms() + 1000;
     g_pdcFromAa = true;
     write_file(kShowRequest, "");
-    write_file(kBackKey, "");
     request_exit(now_ms() - 1);
     e.target.run();
     require(events.empty() && !e.exitPending, "ignore stale exit request");
     request_exit(now_ms() + 4000);
     e.target.run();
     require(events.size() == 1 && events[0] == 720 && e.exitPending, "request main menu");
-    require(!exists(kShowRequest) && !exists(kBackKey) && exists(kLeave) && !g_pdcFromAa &&
+    require(!exists(kShowRequest) && exists(kLeave) && !g_pdcFromAa &&
             !e.showUntilMs && !e.showRetryAtMs, "cancel stale return requests");
     e.exitRetryMs = now_ms() - 1;
     e.target.run();
@@ -265,7 +308,8 @@ int main(int argc, char** argv)
     require(e.exitPending && events.back() == 722, "a second exit uses the next event");
     e.exitDeadlineMs = now_ms() - 1;
     e.target.run();
-    require(!e.exitPending && !exists(kLeave) && !exists(kHidden), "failed handoff does not hide iDrive");
+    require(!e.exitPending && !exists(kLeave) && !exists(kHidden) && fullscreen.back(),
+            "failed handoff restores fullscreen and does not hide iDrive");
 
     request_exit(now_ms() + 4000);
     e.target.run();
@@ -276,6 +320,7 @@ int main(int argc, char** argv)
     test_unlink(kShowRequest);
     test_parking(app);
     test_connection_controls(app);
+    test_terminal_focus(app);
     puts("iDrive exit handoff OK");
     return 0;
 }

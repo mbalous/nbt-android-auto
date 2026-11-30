@@ -14,6 +14,7 @@ namespace nbt {
 namespace car {
 
 typedef void (*CcsEventCb)(const CcsEvent& ev, void* user);
+typedef bool (*CcsMessageFilter)(const most::View& m, void* user);
 
 // iDrive controller input for the daemon (default on; NBT_KNOB=0 disables).
 // A consumer of the observe-only MOST client: it receives copies of the controller's status messages (FBlock 0xE5, any
@@ -28,6 +29,7 @@ public:
 
     // Before the client's start(). False: the client has no room for the routes or keys, and the controller stays silent.
     bool attach(most::Client& client, const CcsConfig& cfg, CcsEventCb cb, void* user);
+    void setControllerFilter(CcsMessageFilter filter, void* user) { filter_ = filter; filterUser_ = user; }
 
 private:
     static void controllerTramp(const most::View& m, void* self);
@@ -41,6 +43,8 @@ private:
     PttTracker ptt_;
     CcsEventCb cb_;
     void* user_;
+    CcsMessageFilter filter_;
+    void* filterUser_;
     unsigned statusLogged_;    // CCS35up status messages seen, for the first few log lines
     unsigned ccsLogged_;       // older CCS protocol lines logged
 };

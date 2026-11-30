@@ -14,14 +14,13 @@
 //     ignored every focus event 52/54 (the entry page lost the focus, no hold state got it, until a reboot), so opening
 //     the entry no longer depends on them. The poller starts with the first focus event of one of our pages (posts from
 //     create() did not run on this HMI); until then the entry page and its focus event do the job as before.
-//   - BACK (or a tilt iDrive treats as back) pops iDrive from 13 to the entry page 10: while Android Auto runs the press
-//     belonged to the phone, so iDrive is put straight back on 13 (the presenter waits 300 ms before hiding: no blink).
+//   - fullscreen TerminalUI owns controller input. A short BACK goes to the phone; MENU and long BACK are handed to iDrive.
 //   - MENU / MEDIA / NAV / COM / MAP / OPTION leave the page the iDrive way: the overlay hides, the session keeps running
 //     in the background. Multimedia -> Android Auto then brings the running session to the front at once.
 //   - "Connect automatically: on/off" (inert page 35): switches the persistent gate-on flag.
 //   - "Restart system" (page 33 asks, its button leads to the inert page 34): reboots the head unit with nbt_reset
 //     (UDS 11 01 through the gateway), formerly the separate NbtReboot plugin ("Restart iDrive" under Multimedia).
-// Hold states 13..20 are nested (see "hold states" below). Loop guard: at most 10 hold events per minute.
+// Automatic hold events are limited to 10 per minute.
 // ABI as in experiments/png-pipeline/dynamic_image_plugin.cpp (vehicle-tested PluginApp ctor, addHandler(state,1,...) focus events, post()).
 // Checked in this car's libraries: PluginApp::triggerEvent(unsigned), updateModel(unsigned, TextID const&),
 // TextID(unsigned) = ID(id, 0x28) (libCoreFramework.A.so); focusEvent/parentId are known to this HmiMain3D.
@@ -45,7 +44,7 @@
 extern char** environ;
 namespace bmw {
 class IDispatcher; class Bundle; class IPluginApp;
-class Parcel { public: bool readBool(bool&) const; };
+class Parcel { public: explicit Parcel(bool); bool readBool(bool&) const; private: uint32_t storage_[5]; };
 template<class R,class A1,class A2,class A3,class A4> struct Delegate {
     void* object;
     R (*stub)(void*,A1);
@@ -67,6 +66,8 @@ public:
     void updateModel(unsigned,const TextID&);
     void updateModel(unsigned,int);   // _ZN3bmw9PluginApp11updateModelEji (in this car's libAppFramework.A.so)
     void addHandler(unsigned,unsigned,const ActionDelegate&);
+    void addHandler(unsigned,const ActionDelegate&);
+    void setProperty(unsigned,unsigned,const Parcel&);
     // this car's libAppFramework.A.so (2026-11-17): start() = state 0/4 -> 1 + PluginAppHandler::start() (the queue of
     // post()ed runnables is served from then on); the HMI calls it only when the page is first opened.
     bool start();
@@ -81,22 +82,19 @@ const char* const kHidden="/fs/ram3/nbt-aa-hidden";
 const char* const kState="/fs/ram3/nbt-aa-state";
 const char* const kLeave="/fs/ram3/nbt-aa-leave";
 const char* const kExitToIdrive="/fs/ram3/nbt-aa-exit-to-idrive";
-// BACK (car 2026-11-17): iDrive's BACK goes back in iDrive's history, also from the deepest hold level (log: "hold focus
-// 0, level 7" -> "page left", never level 6), so it left Android Auto while the phone went back as well. nbt_knob writes
-// this flag on the driver's BACK while the picture is on screen; when the page is left within 2 s of it, the Checker
-// brings Android Auto back with one hold event (hold(): 1 per s, 10 per minute).
-const char* const kBackKey="/fs/ram3/nbt-aa-back";
-const char* const kGuard="/fs/ram3/nbt-aa-guard";   // nbt_knob's BACK guard (tilt right on the driver's BACK)
-const unsigned kEntryState=10, kHoldState=13, kEvHold=52, kFocus=1, kVisible=11, kStatusModel=4;
+const char* const kTuiKey="/fs/ram3/nbt-aa-tuikey";
+const char* const kRekey="/fs/ram3/nbt-aa-rekey";
+const unsigned kEvOpenApp=740, kOpenAppAction=742, kTuiAction=744, kFullscreenProperty=13;
+const unsigned kEntryState=10, kHoldState=13, kFocus=1, kStatusModel=4;
 // picture mode selection (2026-11-08): buttons on page 10 lead to the inert states 30 (16:9) / 31 (widescreen); their
 // focus handler stores the mode, restarts the service and sends focus event 53 back to page 10
 const unsigned kMode169State=30, kModeWideState=31, kEvEntry=53, kModel169=6, kModelWide=7;
 const unsigned kRestartState=32;                     // "Android Auto neu starten" -> inert page 32, back to 10
+const unsigned kSettingsState=40;
 const unsigned kBootState=35, kBootModel=91;
 const unsigned kConnectState=36;
 const char* const kGateOn="/var/opt/hmi/data/rw/NbtAndroidAutoRT/gate-on";
 bool bootOn() { return access(kGateOn,F_OK)!=0; }
-const unsigned kEvHoldAlt=54;                        // focus event to hold state 13 (fallback when 52 is ignored)
 // The real reason iDrive "ignored" 52 / 54 (car 2026-11-18, HmiMain3D CFocusEvent::perform @0x88fd70b): every focus
 // event object counts its performs and refuses from the 12th on ("FocusEvent counter > 10"; never reset, only apps with
 // the RHMI permission rhmi.unlimitedfocusevents are exempt). So the XML has a pool of 500 focus events (200..699, all
@@ -210,27 +208,18 @@ unsigned readStatus(bool* running) {
     return kTxtConnectUsb;
 }
 class Entry;
-// --- hold states (car 2026-11-07, second design) ---------------------------------------------------------------------
-// Problem: every tilt LEFT acted as BACK and every tilt RIGHT opened the split screen; each was undone with a focus event
-// (triggerEvent 52). After a few dozen of them the HMI stopped honouring the event (picture gone until a reboot).
-// Now: kHoldCount nested inert states (13 .. 13+N-1, each the parent of the next, focus event 52 targets the deepest).
-// 2026-11-17: one hold state only - BACK goes back in iDrive's history (it never climbed the levels) and tilt left is
-// kept on the hold state by nbt_knob's guards (tilt right, then BACK). If a guard misses, the entry page is reached and
-// one hold event brings Android Auto back (below).
-// Only when the entry page (10) is reached
-// one event goes out. Side panels / popups: at most one re-hold per 1.5 s. Never more than 10 events per minute, and no
-// periodic re-hold any more. The split screen itself is best switched off in iDrive (OPTION -> split screen).
-const unsigned kHoldCount=1;   // 2026-11-17: one hold state (was 8 nested ones; nbt_knob's BACK / tilt guards)
-// Decides, shortly after a hold state lost focus, what happened:
-//   another hold state has the focus (BACK climbed a level)         -> nothing
-//   a hard key was pressed (flag from nbt_knob)                      -> hide
-//   a hold state is still visible (side panel / popup)              -> one re-hold (rate-limited), else wait
-//   entry page focused (all hold levels used up)                    -> one re-hold
-//   else (MENU, MEDIA, ... left the page)                           -> hide
+const unsigned kHoldCount=1;
 class Checker : public bmw::Runnable {
 public:
     Entry* e; bool pending;
     Checker():e(0),pending(false) {}
+    void run();
+};
+class KeyWatch : public bmw::Runnable {
+public:
+    Entry* e; bool pending;
+    KeyWatch():e(0),pending(false) {}
+    void start();
     void run();
 };
 // Safety net: 2.5 s after a re-hold attempt a hold state must have the focus; otherwise the picture is hidden, so turns
@@ -245,11 +234,17 @@ struct HoldSlot { Entry* e; unsigned idx; };
 // sends focus event 53 (back to page 10) after a mode choice
 class BackToEntry : public bmw::Runnable {
 public:
-    bmw::PluginApp* app;
-    BackToEntry():app(0) {}
+    bmw::PluginApp* app; bool settings;
+    BackToEntry():app(0),settings(false) {}
     // 53 first, then 700..709 (each focus event works only 11 times per HMI start, see kEvPoolFirst)
     void run() {
         if(!app)return;
+        if(settings){
+            static unsigned settingsUses=0;
+            const unsigned ev=750+(settingsUses++/10)%10;
+            plog("setting chosen -> settings page, focus event",(int)ev);app->triggerEvent(ev);
+            return;
+        }
         static unsigned uses=0;
         const unsigned ev=uses<10?kEvEntry:700+((uses-10)/10)%10;
         ++uses;
@@ -365,22 +360,27 @@ public:
 class Entry : public bmw::Runnable {
 public:
     bmw::PluginApp* app;
-    bool stopping, polling, entryFocused, running;
-    unsigned focusMask, visibleMask;
-    unsigned shownText; int shownMode, shownBoot; long long lastBootToggleMs; long window; unsigned holds, ignoredHolds; long lastSideHold, lastAutoHold; long long lastSideHoldMs, lastHoldMs, lastFocusMs, entrySinceMs;
+    bool stopping, polling, entryFocused, settingsFocused, running, opened, openPending;
+    unsigned focusMask;
+    unsigned shownText; int shownMode, shownBoot; long long lastBootToggleMs; long window; unsigned holds, ignoredHolds; long lastAutoHold; long long lastHoldMs, lastFocusMs, entrySinceMs;
     long lastGuardReset;
     Checker checker;
+    KeyWatch keyWatch;
     Verifier verifier;
     BackToEntry back;
     TargetPoll target;
     HoldSlot slots[kHoldCount];
-    Entry():app(0),stopping(false),polling(false),entryFocused(false),running(false),focusMask(0),visibleMask(0),
-            shownText(0),shownMode(0),shownBoot(0),lastBootToggleMs(-100000),window(0),holds(0),ignoredHolds(0),lastSideHold(0),lastAutoHold(0),lastSideHoldMs(-100000),lastHoldMs(-100000),lastFocusMs(0),entrySinceMs(-100000),lastGuardReset(-1000),showUntilMs(0),showRetryAtMs(0),evIdx(kEvPoolCount-1),evUses(kEvPoolUses),evIgnoredSeen(0),exitPending(false),exitDeadlineMs(0),exitRetryMs(0),exitUses(0) {
-        checker.e=this; verifier.e=this; target.e=this;
+    Entry():app(0),stopping(false),polling(false),entryFocused(false),settingsFocused(false),running(false),opened(false),openPending(false),focusMask(0),
+            shownText(0),shownMode(0),shownBoot(0),lastBootToggleMs(-100000),window(0),holds(0),ignoredHolds(0),lastAutoHold(0),lastHoldMs(-100000),lastFocusMs(0),entrySinceMs(-100000),lastGuardReset(-1000),showUntilMs(0),showRetryAtMs(0),evIdx(kEvPoolCount-1),evUses(kEvPoolUses),evIgnoredSeen(0),exitPending(false),exitDeadlineMs(0),exitRetryMs(0),exitUses(0) {
+        checker.e=this; keyWatch.e=this; verifier.e=this; target.e=this;
         for(unsigned i=0;i<kHoldCount;++i){slots[i].e=this;slots[i].idx=i;}
     }
     bool holdFocused() const { return focusMask!=0; }
-    bool holdVisible() const { return visibleMask!=0; }
+    void fullscreen(bool enabled) {
+        static bmw::Parcel* on=new bmw::Parcel(true);
+        static bmw::Parcel* off=new bmw::Parcel(false);
+        app->setProperty(kHoldState,kFullscreenProperty,enabled?*on:*off);
+    }
     bool transientEntryAction() const {
         bool sessionRunning=false;
         readStatus(&sessionRunning);
@@ -404,6 +404,13 @@ public:
         long t=now_s();
         if(t-window>=60){window=t;holds=0;}
         if(counted&&++holds>10){plog("hold refused by loop guard (10/min)");touch(kHidden);return;}
+        if(!opened){
+            openPending=true;
+            plog("open app before TerminalUI",kEvOpenApp);
+            app->triggerEvent(kEvOpenApp);
+            verify();
+            return;
+        }
         // car 2026-11-09: iDrive sometimes ignores 52 for the rest of the drive (entry page shown, picture hidden): after
         // an ignored attempt the next one uses 54 (to hold state 13), then 52 again, ...
         if(ignoredHolds!=evIgnoredSeen){evIgnoredSeen=ignoredHolds;evUses=kEvPoolUses;}   // ignored: next event
@@ -420,7 +427,7 @@ public:
     // while Android Auto runs and the last hold attempt did not take
     void run() {
         if(stopping||!app){polling=false;return;}
-        if(!entryFocused&&!holdFocused()){polling=false;return;}
+        if(!entryFocused&&!settingsFocused&&!holdFocused()){polling=false;return;}
         unsigned text=readStatus(&running);
         if(text!=shownText){bmw::TextID tx(text);app->updateModel(kStatusModel,tx);shownText=text;}
         int mode=modeIs169()?1:2;
@@ -442,8 +449,9 @@ public:
         e->entryFocused=focused;e->lastFocusMs=now_ms();
         e->target.start();
         plog("entry focus",focused);
-        if(focused)g_entrySeen=true;
+        if(focused){g_entrySeen=true;e->opened=true;}
         if(focused&&!e->stopping){
+            e->back.settings=false;
             if(!e->exitPending&&!g_pdcActive)unlink(kLeave);  // the driver came back on purpose
             // User report 2026-11-19: "shows connected but does not open when clicking Android Auto". After popups /
             // side panels the 10-per-minute loop guard was used up and refused every hold, also the one the driver asked
@@ -453,7 +461,21 @@ public:
             if(now_ms()-e->lastHoldMs>3000&&e->holds&&now_s()-e->lastGuardReset>=60){
                 plog("entry by the driver: loop guard reset",(int)e->holds);e->holds=0;e->window=now_s();e->lastGuardReset=now_s();}
             if(readStatus(&e->running)==kTxtServiceDown)launchService();   // service not running: start it now
-            e->startPolling(50);if(e->running)e->check(30);
+            e->startPolling(50);
+            if(e->running)e->check(e->openPending?1100:30);
+            e->openPending=false;
+        }
+        return true;
+    }
+    static bool settingsFocus(void* self,const bmw::Parcel& p) {
+        Entry* e=static_cast<Entry*>(self);
+        bool focused=false;p.readBool(focused);
+        e->settingsFocused=focused;
+        if(focused&&!e->stopping){
+            e->back.settings=true;
+            e->showUntilMs=0;e->showRetryAtMs=0;g_pdcFromAa=false;
+            touch(kLeave);touch(kHidden);
+            e->startPolling(50);
         }
         return true;
     }
@@ -512,7 +534,7 @@ public:
             if(e->transientEntryAction())plog("service restart ignored during entry transition");
             else{
                 restartService(0);
-                e->holds=0;e->window=now_s();e->lastSideHoldMs=-100000;   // fresh loop guard for the new session
+                e->holds=0;e->window=now_s();
             }
             e->app->post(&e->back,400);
         }
@@ -549,18 +571,33 @@ public:
         e->lastFocusMs=now_ms();
         plog(focused?"hold focus 1, level":"hold focus 0, level",(int)s->idx);
         e->target.start();
-        if(focused&&!e->exitPending&&!g_pdcActive){unlink(kLeave);unlink(kHidden);e->ignoredHolds=0;e->startPolling(500);}
+        if(focused&&!e->exitPending&&!g_pdcActive){
+            e->back.settings=false;
+            e->opened=true;e->openPending=false;
+            unlink(kLeave);unlink(kHidden);unlink(kTuiKey);unlink(kRekey);
+            e->ignoredHolds=0;e->startPolling(500);
+            e->fullscreen(true);
+            e->keyWatch.start();
+        }
         else if(focused&&g_pdcActive)touch(kHidden);
         else e->check(150);            // decide after the HMI has finished its transition (see Checker)
         return true;
     }
-    static bool holdVisibility(void* self,const bmw::Parcel& p) {
-        HoldSlot* s=static_cast<HoldSlot*>(self); Entry* e=s->e;
-        bool visible=false;p.readBool(visible);
-        if(visible)e->visibleMask|=1u<<s->idx; else e->visibleMask&=~(1u<<s->idx);
-        return true;
-    }
 };
+void KeyWatch::start() { if(!pending&&e&&e->app&&!e->stopping){pending=true;e->app->post(this,100);} }
+void KeyWatch::run() {
+    pending=false;
+    if(!e||e->stopping||!e->app||!e->holdFocused())return;
+    if(unlink(kTuiKey)==0){
+        e->fullscreen(false);
+        int fd=open(kRekey,O_WRONLY|O_CREAT|O_TRUNC,0644);
+        if(fd<0)plog("TerminalUI: cannot acknowledge key",errno);
+        else close(fd);
+    }
+    start();
+}
+bool tuiAction(void*,const bmw::Parcel&) { return true; }
+bool openAppAction(void*,const bmw::Parcel&) { plog("combined app-open action"); return true; }
 void TargetPoll::run() {
     if(!app||!e||e->stopping){active=false;return;}
     bool running=false;
@@ -576,11 +613,12 @@ void TargetPoll::run() {
             if(fd<0)plog("exit to iDrive: cannot write leave flag",errno);
             else{
                 close(fd);
-                unlink(kShowRequest);unlink(kPdcReturn);unlink(kBackKey);
+                unlink(kShowRequest);unlink(kPdcReturn);unlink(kTuiKey);unlink(kRekey);
                 e->showUntilMs=0;e->showRetryAtMs=0;g_pdcFromAa=false;
                 const long long tm=now_ms();
                 e->exitPending=true;e->exitRetryMs=tm+1100;
                 e->exitDeadlineMs=exitDeadline-500<tm+3000?exitDeadline-500:tm+3000;
+                if(e->holdFocused())e->fullscreen(false);
                 e->exitHome();
                 if(!e->holdFocused())e->check(150);
             }
@@ -596,7 +634,10 @@ void TargetPoll::run() {
             if(running)e->showUntilMs=now_ms()+4000;
             unlink(kLeave);                    // an iDrive key from before this request (written also while hidden)
             if(!running)plog("show request ignored: Android Auto not running",0);
-            else if(e->holdFocused())plog("show request: already on screen",0);
+            else if(e->holdFocused()){
+                unlink(kHidden);e->fullscreen(true);e->keyWatch.start();
+                plog("show request: hold state already focused",0);
+            }
             else e->showHold("show request");
         }
     }
@@ -607,12 +648,13 @@ void TargetPoll::run() {
             if(now_ms()-e->lastHoldMs<1000)touch(kPdcReturn);
             else e->showHold("parking return");
         }else{
-            unlink(kHidden);
+            unlink(kHidden);e->fullscreen(true);e->keyWatch.start();
             plog("parking return: hold state still focused",0);
         }
     }
     if(e->exitPending&&now_ms()>=e->exitDeadlineMs){
         e->exitPending=false;unlink(kLeave);
+        if(e->holdFocused())e->fullscreen(true);
         plog("exit to iDrive failed: HMI did not leave the hold state",0);
     }else if(e->exitPending&&e->exitRetryMs&&now_ms()>=e->exitRetryMs){
         e->exitRetryMs=0;
@@ -637,35 +679,11 @@ void Checker::run() {
     readStatus(&e->running);
     if(e->exitPending||unlink(kLeave)==0){unlink(kLeave);e->exitPending=false;plog("check: leave iDrive page");g_pdcFromAa=false;g_projectionLostMs=-100000;touch(kHidden);e->showUntilMs=0;e->showRetryAtMs=0;return;}
     if(g_pdcActive){touch(kHidden);e->showUntilMs=0;e->showRetryAtMs=0;return;}
-    {   // BACK guard (nbt_knob): its tilt right moved the focus into the split screen; the driver's BACK release brings it
-        // back. Wait for that instead of sending a hold event (up to 1.5 s after the guard).
-        struct stat st;
-        if(stat(kGuard,&st)==0&&time(0)-st.st_mtime<=1&&now_ms()-e->lastFocusMs<1500){e->check(200);return;}
-    }
-    {
-        struct stat st;
-        const bool back=stat(kBackKey,&st)==0&&time(0)-st.st_mtime<=2;
-        unlink(kBackKey);
-        if(back&&e->running){
-            const long long wait=1000-(now_ms()-e->lastHoldMs);
-            if(wait>0){touch(kBackKey);e->check((unsigned)wait+50);plog("check: BACK left the page, hold in ms",(int)wait);return;}
-            plog("check: BACK left the page -> back to Android Auto");e->hold("hold (after BACK)");return;
-        }
-    }
     if(e->running&&now_ms()<e->showUntilMs){
         const long long wait=1000-(now_ms()-e->lastHoldMs);       // hold() sends at most one event per second
         if(wait>0){e->check((unsigned)wait+50);plog("check: focus taken after a show request, hold in ms",(int)wait);return;}
         e->showUntilMs=0;
         e->showHold("check: focus taken after a show request (NAV: iDrive navigation) -> hold");
-        return;
-    }
-    if(e->running&&e->holdVisible()){
-        // tilt right puts the iDrive focus into the split screen: taken back at once, so a normal tilt right is not noticed
-        // in Android Auto; a second tilt within 1.5 s still reaches the split screen menu (user request 2026-11-08: not
-        // aggressive, the HMI stopped honouring a flood of these events before)
-        long long tm=now_ms();
-        if(tm-e->lastSideHoldMs>=1500){e->lastSideHoldMs=tm;e->hold("check: side panel/popup -> hold");}
-        else plog("check: side panel/popup, waiting");
         return;
     }
     if(e->running&&e->entryFocused){e->hold("check: entry page reached -> hold");return;}
@@ -793,7 +811,8 @@ bmw::IPluginApp* create(bmw::IDispatcher& d,const char* name,const bmw::Bundle& 
     if(created)return 0;
     bmw::PluginApp* app=new bmw::PluginApp(d,bmw::BasicString<char>(name),p,c);
     entry.app=app;entry.stopping=false;entry.polling=false;entry.checker.e=&entry;entry.checker.pending=false;entry.verifier.e=&entry;entry.verifier.pending=false;
-    entry.focusMask=entry.visibleMask=0;
+    entry.focusMask=0;entry.opened=false;entry.openPending=false;entry.settingsFocused=false;entry.back.settings=false;
+    entry.keyWatch.e=&entry;entry.keyWatch.pending=false;
     g_pdcActive=false;g_pdcFromAa=false;g_pdcLastState=-1;g_projectionLostMs=-100000;
     bmw::ActionDelegate onEntry={&entry,&Entry::entryFocus};
     app->addHandler(kEntryState,kFocus,onEntry);
@@ -809,12 +828,15 @@ bmw::IPluginApp* create(bmw::IDispatcher& d,const char* name,const bmw::Bundle& 
     app->addHandler(kBootState,kFocus,onBoot);
     bmw::ActionDelegate onConnect={&entry,&Entry::connectFocus};
     app->addHandler(kConnectState,kFocus,onConnect);
+    bmw::ActionDelegate onSettings={&entry,&Entry::settingsFocus};
+    app->addHandler(kSettingsState,kFocus,onSettings);
+    bmw::ActionDelegate onTui={&entry,&tuiAction},onOpenApp={&entry,&openAppAction};
+    app->addHandler(kTuiAction,onTui);
+    app->addHandler(kOpenAppAction,onOpenApp);
     entry.shownBoot=0;
     for(unsigned i=0;i<kHoldCount;++i){
         bmw::ActionDelegate onHold={&entry.slots[i],&Entry::holdFocus};
-        bmw::ActionDelegate onHoldVisible={&entry.slots[i],&Entry::holdVisibility};
         app->addHandler(kHoldState+i,kFocus,onHold);
-        app->addHandler(kHoldState+i,kVisible,onHoldVisible);  // type 11 = VISIBLE, as BMW's ActiveSeating registers it
     }
     g_sysApp=app;
     bmw::ActionDelegate onSysAsk={&g_sysHandlerObject,&sysAskFocus};
@@ -846,7 +868,7 @@ void destroy(bmw::IPluginApp* p) {
     if(!created)return;
     entry.stopping=true;
     touch(kHidden);
-    entry.checker.e=0;entry.verifier.e=0;entry.back.app=0;entry.target.app=0;g_sysApp=0;
+    entry.checker.e=0;entry.keyWatch.e=0;entry.verifier.e=0;entry.back.app=0;entry.target.app=0;g_sysApp=0;
     delete reinterpret_cast<bmw::PluginApp*>(p);   // native handler drops the queued runnable (entry is static)
     entry.app=0;
     created=false;

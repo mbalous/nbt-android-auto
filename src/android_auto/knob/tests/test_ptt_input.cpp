@@ -17,6 +17,10 @@ static void record(const nbt::car::CcsEvent& event, void* context) {
     static_cast<std::vector<nbt::car::CcsEvent>*>(context)->push_back(event);
 }
 
+static bool filter(const nbt::most::View& message, void*) {
+    return message.len == 7 && message.data[2] == 42;
+}
+
 int main() {
     nbt::car::CcsInput input;
     std::vector<nbt::car::CcsEvent> events;
@@ -44,4 +48,14 @@ int main() {
     value = 0; message.rxMs = 3000;
     input.onPtt(message);
     assert(events.size() == 2);
+
+    input.setControllerFilter(filter, NULL);
+    uint8_t ccs[] = {1, 0x1d, 42, 1, 0, 0, 2};
+    message.fblock = 0xe5; message.inst = 1; message.fkt = 0xc20; message.op = 0xc;
+    message.data = ccs; message.len = sizeof(ccs);
+    input.onController(message);
+    assert(events.size() == 2);
+    ccs[2] = 43;
+    input.onController(message);
+    assert(events.size() == 3 && events.back().down && !strcmp(events.back().what, "BACK"));
 }
