@@ -24,6 +24,11 @@ if test ! -e /fs/ram3/nbt-aa-booted; then
   for summary in "$P"/session-summaries/*-session-summary-??????.txt.tmp; do
     if test -f "$summary"; then rm -f "$summary" || echo "cannot remove unfinished session summary: $summary"; fi
   done
+  for run in "$P"/history/run-????????-??????-*.txt.tmp; do
+    pid=${run##*-}
+    case "${pid%.txt.tmp}" in ''|*[!0-9]*) continue ;; esac
+    if test -f "$run"; then rm -f "$run" || echo "cannot remove unfinished run record: $run"; fi
+  done
 fi
 mkdir -p $R
 chmod 700 $R
@@ -145,7 +150,7 @@ capture_usb_events() {
   (
     umask 077
     {
-      if test -f "$L/usb-events.txt"; then tail -280 "$L/usb-events.txt"; fi
+      if test -f "$L/usb-events.txt"; then tail -280 "$L/usb-events.txt" | cut -c 1-200; fi
       printf '\n%s phase=%s session=%s-%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$phase" "$SERVICE_PID" "$session_id"
       sloginfo 2>/dev/null | awk '/EHCI|OHCI|CLASS_|Removal Callback|error control urb/ { print substr($0, 1, 200) }' | tail -40
     } > "$L/.usb-events-$SERVICE_PID.tmp" &&
@@ -161,10 +166,10 @@ record_service_run() {
     {
       printf 'service=%s started=%s\n' "$SERVICE_PID" "$RUN_STARTED"
       if test -f "$RUN_FILE"; then
-        sed -n '2,25p' "$RUN_FILE" | sed '/^--- event tail ---$/,$d' | tail -19
+        sed -n '2,25p' "$RUN_FILE" | sed '/^--- recent events ---$/,$d' | tail -19
       fi
       printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$note"
-      echo '--- event tail ---'
+      echo '--- recent events ---'
       if test -f "$P/events.log"; then
         awk '/ session=[0-9]+ (session end:|session running|service stop)/ { print substr($0, 1, 240) }' \
           "$P/events.log" | tail -12
