@@ -52,7 +52,10 @@ def main():
             ("experiments/png-pipeline/test_frame_packet.cpp", [str(png)], []),
             ("src/android_auto/tests/test_video_capture_output.cpp", [],
              ["-pthread", "-I", str(ROOT / "src/android_auto/tests/fake")]),
+            ("src/android_auto/tests/test_voice_routing.cpp", [str(work)],
+             ["-pthread", "-ldl", "-I", str(ROOT / ".local/reference-nbt-aad/milestone-7/src")]),
             ("src/android_auto/tests/test_video_acks.cpp", [], ["-pthread"]),
+            ("src/android_auto/tests/test_mic_resampler.cpp", [], ["-lm"]),
             ("src/android_auto/tests/test_fifo_http.cpp", [], ["-pthread"]),
             ("src/android_auto/tests/test_video_supervisor.c", [], ["-pthread"]),
             ("src/idrive/test_exit_handoff.cpp", [str(work)],
@@ -60,6 +63,11 @@ def main():
             ("src/android_auto/knob/tests/test_prompt_route.cpp", [str(work)],
              ["-pthread", "-ffunction-sections", "-Wl,--gc-sections",
               "-I", str(ROOT / "src/android_auto/knob/ref")]),
+            ("src/android_auto/knob/tests/test_ptt_input.cpp", [],
+             ["-pthread", "-ffunction-sections", "-Wl,--gc-sections",
+              "-I", str(ROOT / "src/android_auto/knob/ref")]),
+            ("src/android_auto/knob/tests/test_terminal_keys.cpp", [], []),
+            ("src/android_auto/knob/tests/test_interruption.cpp", [], []),
         ]
         for source, arguments, extra_flags in tests:
             executable = work / Path(source).stem
@@ -69,6 +77,30 @@ def main():
             subprocess.run([compiler, *source_flags, *extra_flags, str(ROOT / source),
                             "-o", str(executable)], check=True)
             subprocess.run([str(executable), *arguments], check=True)
+        worker = work / "mic_worker"
+        library = work / "fake_mic_a2i.so"
+        worker_test = work / "test_mic_worker"
+        cxx = os.environ.get("CXX", "g++")
+        for source, output, extra in (
+                ("src/android_auto/mic_worker.cpp", worker, ["-DNBT_MIC_TEST", "-pthread", "-ldl", "-lm"]),
+                ("src/android_auto/tests/fake_mic_a2i.cpp", library, ["-shared", "-fPIC"]),
+                ("src/android_auto/tests/test_mic_worker.cpp", worker_test, [])):
+            subprocess.run([cxx, *flags, *extra, str(ROOT / source), "-o", str(output)], check=True)
+        subprocess.run([str(worker_test), str(worker), str(library), str(work / "mic-opened")], check=True)
+        controller_test = work / "test_mic_controller"
+        subprocess.run([cxx, *flags, "-pthread", "-I", str(ROOT / "src/android_auto/tests/mic_fake"),
+                        '-DNBT_MIC_WORKER="%s"' % worker,
+                        str(ROOT / "src/android_auto/tests/test_mic_controller.cpp"), "-o", str(controller_test)],
+                       check=True)
+        subprocess.run([str(controller_test), str(worker), str(library), str(work)], check=True)
+        mic_voice_test = work / "test_mic_voice"
+        subprocess.run([cxx, *flags, "-pthread", "-ldl",
+                        "-I", str(ROOT / "src/android_auto/tests/mic_fake"),
+                        "-I", str(ROOT / ".local/reference-nbt-aad/milestone-7/src"),
+                        '-DNBT_MIC_WORKER="%s"' % worker,
+                        str(ROOT / "src/android_auto/tests/test_mic_voice.cpp"), "-o", str(mic_voice_test)],
+                       check=True)
+        subprocess.run([str(mic_voice_test), str(worker), str(library), str(work)], check=True)
 
 
 if __name__ == "__main__":

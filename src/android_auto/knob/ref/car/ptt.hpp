@@ -28,6 +28,7 @@ public:
         Result r;
         r.heldMs = 0;
         if (state == 1) {
+            if (held_ && rxMs - downMs_ < 40) { r.kind = kIgnored; return r; }
             held_ = true;
             downMs_ = rxMs;
             r.kind = kPressed;

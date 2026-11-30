@@ -25,8 +25,8 @@ The plugin starts with iDrive, can bring Android Auto to the front from anywhere
 | --- | --- |
 | Menu | Picture mode buttons renamed "Split screen" / "Full width", hint lines removed; mode change works right after boot |
 | Restart system | On the Android Auto page: reboots the head unit with `nbt_reset` (UDS 11 01 through the gateway); the separate NbtReboot plugin is gone. From a laptop: `scripts/nbt_reset.py` |
-| Start at boot | On/off button (file `start-at-boot.off`); once per boot, brings Android Auto to the front when the first session runs |
-| Service start | The Android Auto service starts at once, no 15 s delay; no HMI gate (opt-in file `gate-on`) |
+| Automatic connection | On by default; switch it off in the Android Auto page (`gate-on`) and use **Connect** for each phone attachment. A service restart also requires a fresh request because an unplug may have occurred while the service was down. |
+| Service start | The Android Auto service starts at once; the first running session is requested in front once per boot |
 | Menu entry | Leads straight to the picture while a session runs |
 | Early start | The plugin calls `PluginApp::start()` itself when iDrive loads it, so its timers run before the page is first opened |
 | Show request | Any program creates `/fs/ram3/nbt-aa-show`; within 250 ms the plugin brings Android Auto to the front |
@@ -47,10 +47,9 @@ screen.
 | Tilt right | Goes to the phone; nbt_knob then sends iDrive a BACK, so iDrive's focus returns from the split screen |
 | BACK | Goes to the phone; on the press nbt_knob sends iDrive a tilt right, so iDrive's BACK only returns the focus (`NBT_BACK_GUARD`) |
 | Tilt left | The same tilt right on the press, plus a BACK on the release (`NBT_TILT_GUARD`) |
-| NAV | Brings Android Auto to the front (`NBT_NAV_OPENS_AA`) |
-| NAV in Android Auto | Switch to `f6` and start playback, or play / pause on `f6` (`NBT_NAV_AUDIO`) |
+| NAV | Stays with iDrive; leaving the projection does not change phone playback |
 | MENU, COM, MEDIA, OPTION | Hide the picture at once and stay with iDrive |
-| Wheel roller | Up = NEXT, down = PREVIOUS, push = PLAY_PAUSE, subject to source selection (`NBT_WHEEL_AUX_ONLY`) |
+| Wheel roller | Up = PREVIOUS, down = NEXT, push = PLAY_PAUSE, subject to source selection (`NBT_WHEEL_AUX_ONLY`) |
 | Roller at start | The first status after start (`ff`) is ignored; only `80` / `7e` count as steps (fixed a one-time song skip at boot) |
 | Phone button | Roller and push stay with iDrive's contact list until 4 s without a turn (`NBT_LIST_HOLD_S`) |
 
@@ -63,7 +62,7 @@ screen.
 over the Android Auto connection and are written into io-amp input `input_stereo_1` (`aa_media_out`, A2I client,
 48 kHz stereo, media turned down under prompts, acks once played). That input plays as main source **`f6`**, which the
 amplifier builds without a medium; iDrive keeps it, shows a globe with a music note as the source and leaves the steering wheel to us. `f6` is the
-Android Auto source: play or NAV in Android Auto switches to it, leaving it pauses the phone, the rocker goes to the
+Android Auto source: phone playback can switch to it, leaving it pauses the phone, the rocker goes to the
 phone only on `f6`. iDrive's AUX stays factory. Prompts
 while another source plays (radio, Bluetooth, AUX, none) go into `input_stereo_3` instead, and `nbt_knob` builds
 connection **`b8`** (the browser, interrupting) for them: the main source is muted while the prompt plays, then `b8` is
@@ -76,7 +75,6 @@ removed 0.8 s after it (like traffic news). Flag file `prompts-off`: prompts onl
 | Leaving Android Auto's source | Sends PLAY_PAUSE (85) to the phone if it is playing (`NBT_AUX_PAUSE`); keys 126 / 127 are not used, they dropped the session |
 | Back on it | Sends PLAY_PAUSE again if the pause was ours (`NBT_AUX_RESUME`) |
 | Phone starts playing | Switches to Android Auto's source if it is not active (`NBT_PLAY_AUX`) |
-| NAV in Android Auto | Switches to Android Auto's source and plays, or play / pause on it (`NBT_NAV_AUDIO`) |
 
 The internal legacy `NBT_AUX_*` names still control the `f6` source; they no longer activate factory AUX.
 

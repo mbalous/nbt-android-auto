@@ -32,7 +32,7 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-from aa_session_overlay import harden_session
+from aa_session_overlay import add_voice_callback, harden_session
 from abi_provenance import capture_inputs, write_inputs
 from mbedtls_legacy_time import patch_x509
 
@@ -45,7 +45,7 @@ MBEDTLS_URL = ("https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-%s
 # Mbed TLS options the QNX 6.5 gcc 4.4 cannot build
 MBEDTLS_DISABLED = ["MBEDTLS_AESNI_C", "MBEDTLS_HAVE_ASM", "MBEDTLS_PADLOCK_C"]
 # payload binaries built here (installer/payload/<name>)
-PROGRAMS = {"nbt_android_auto": "rt", "native_service": "rt", "decode_runner": "rt", "fifo_http": "rt",
+PROGRAMS = {"nbt_android_auto": "rt", "nbt_mic_worker": "rt", "native_service": "rt", "decode_runner": "rt", "fifo_http": "rt",
             "accessory_window": "rt", "nbt_knob": "rt", "nbt_hwvideo": "rt", "nbt_cluster": "rt", "audioconn": "rt",
             "libNbtAndroidAuto.so": "plugin", "nbt_reset": "rt", "nbt_key": "test",
             "nbt_a2i_beep": "test"}
@@ -122,6 +122,8 @@ def add_nbt_aad(archive, checkout):
         # 1. checked edits of the session (stricter protocol phases, TLS error handling)
         session = src / "aa_session.cpp"
         session.write_bytes(harden_session(session.read_bytes().decode()).encode())
+        session_header = src / "aa_session.hpp"
+        session_header.write_bytes(add_voice_callback(session_header.read_bytes().decode()).encode())
         # 2. Mbed TLS crypto backend instead of upstream's OpenSSL one
         (src / "aa_cryptor.cpp").write_bytes(text(ROOT / "src/android_auto/aa_cryptor_mbedtls.cpp"))
         (src / "aa_cryptor.hpp").write_bytes(text(ROOT / "src/android_auto/aa_cryptor.hpp"))

@@ -15,6 +15,7 @@
 //   AASession navigation callback --> nav_status() --> /fs/ram3/nbt-aa-native/nav.state
 #include "aa_video_capture.h"
 #include "aa_audio.hpp"
+#include "aa_mic.hpp"
 #include "aa_session.hpp"
 #include "aa_media_out.hpp"
 #include "keyframe_ask.hpp"
@@ -36,6 +37,21 @@
 #include <vector>
 
 namespace {
+
+bool wired_mic_enabled(bool live, const char* path)
+{
+    if (!live) return false;
+    struct stat st;
+    if (lstat(path, &st)) {
+        if (errno != ENOENT) fprintf(stderr, "AA_MIC opt-in check failed errno=%d\n", errno);
+        return false;
+    }
+    if (!S_ISREG(st.st_mode)) {
+        fprintf(stderr, "AA_MIC opt-in is not a regular file\n");
+        return false;
+    }
+    return true;
+}
 
 // ===== Android Auto navigation status (channel 10) -> nav.state for nbt_cluster (2026-11-08) ==========================
 //
@@ -454,7 +470,7 @@ struct Capture {
     unsigned received; // every video frame from the phone, both modes (freeze watch; frames counts capture mode only)
     long long max_usb_in_ms, max_usb_to_socket_ms, max_usb_out_ms;
     long long usb_in_started, usb_to_socket_started, usb_out_started;
-    bool live, native_focus_pending;
+    bool live, native_focus_pending, trailing_aud;
     std::string video_token;
     const char* video_control;
     const char* video_status;
@@ -465,7 +481,7 @@ struct Capture {
                 read_size(NBT_CAPTURE_MAX_TRANSFER), bytes(0), frames(0), configs(0), frame_limit(300), received(0),
                 max_usb_in_ms(0), max_usb_to_socket_ms(0), max_usb_out_ms(0),
                 usb_in_started(-1), usb_to_socket_started(-1), usb_out_started(-1),
-                live(false), native_focus_pending(false), video_control(NBT_VIDEO_CONTROL),
+                live(false), native_focus_pending(false), trailing_aud(false), video_control(NBT_VIDEO_CONTROL),
                 video_status(NBT_VIDEO_STATUS), session(0)
     {
         pthread_mutex_init(&mutex, 0);
@@ -504,6 +520,19 @@ void clear_live_queue(Capture* c)
 // session thread: never blocks on the decoder
 void live_enqueue(Capture* c, const uint8_t* p, size_t n, bool config, uint64_t token)
 {
+    // An AUD marks the next picture. With an early separator, omit an incoming leading AUD
+    // so two consecutive separators do not create an empty access unit.
+    static const uint8_t delimiter[] = {0, 0, 0, 1, 0x09, 0xf0};
+    const size_t aud_size = !config && c->trailing_aud ? sizeof(delimiter) : 0;
+    if (aud_size && n >= 9 && p[0] == 0 && p[1] == 0) {
+        const size_t header = p[2] == 1 ? 3 : p[2] == 0 && p[3] == 1 ? 4 : 0;
+        const size_t next = header + 2;
+        if (header && n > next + 3 && (p[header] & 31) == 9 && p[next] == 0 && p[next + 1] == 0 &&
+            (p[next + 2] == 1 || (n > next + 4 && p[next + 2] == 0 && p[next + 3] == 1))) {
+            p += next;
+            n -= next;
+        }
+    }
     LiveQueue& q = c->queue;
     pthread_mutex_lock(&q.m);
     if (config) {
@@ -533,8 +562,10 @@ void live_enqueue(Capture* c, const uint8_t* p, size_t n, bool config, uint64_t 
         if (pad < 0 || pad > 65536)
             pad = 0;
     }
-    const size_t padded_size = !config && pad > 0 && n + 6 < (size_t)pad ? (size_t)pad : n;
-    const bool over_budget = q.bytes + padded_size > kLiveBudget;
+    const size_t payload_size = n + aud_size;
+    const size_t padded_size = !config && pad > 0 && payload_size + 6 < (size_t)pad ? (size_t)pad : payload_size;
+    const size_t queued_size = padded_size + (recovering ? q.recovery_config.size() : 0);
+    const bool over_budget = q.bytes + queued_size > kLiveBudget;
     const bool restart = config || ((q.dropping || over_budget) && has_idr(p, n));
     if (q.dropping && !restart) {
         ++q.dropped;
@@ -554,7 +585,7 @@ void live_enqueue(Capture* c, const uint8_t* p, size_t n, bool config, uint64_t 
             return;
         }
         // a fresh IDR/config does not fit: throw away the old backlog, the decoder restarts on this picture
-        while (!q.items.empty() && q.bytes + padded_size > kLiveBudget) {
+        while (!q.items.empty() && q.bytes + queued_size > kLiveBudget) {
             q.bytes -= q.items.front().data.size();
             video_consumed(c, q.items.front().token);
             q.items.pop_front();
@@ -566,17 +597,19 @@ void live_enqueue(Capture* c, const uint8_t* p, size_t n, bool config, uint64_t 
         q.keyframe_wanted = false;
     q.items.push_back(LiveItem(token));
     std::vector<uint8_t>& v = q.items.back().data;
-    v.reserve(padded_size + (recovering ? q.recovery_config.size() : 0));
+    v.reserve(queued_size);
     if (recovering)
         v.insert(v.end(), q.recovery_config.begin(), q.recovery_config.end());
     v.insert(v.end(), p, p + n);
-    if (padded_size > n) {
-        const size_t fill = padded_size - n - 6;
+    if (padded_size > payload_size) {
+        const size_t fill = padded_size - payload_size - 6;
         static const uint8_t head[5] = {0, 0, 0, 1, 0x0c}; // start code + NAL header type 12 (filler data)
         v.insert(v.end(), head, head + 5);
         v.insert(v.end(), fill, (uint8_t)0xff);
         v.push_back(0x80); // rbsp trailing bits
     }
+    if (aud_size)
+        v.insert(v.end(), delimiter, delimiter + aud_size);
     q.bytes += v.size();
     pthread_cond_signal(&q.cv);
     pthread_mutex_unlock(&q.m);
@@ -678,6 +711,15 @@ void media_state(uint8_t channel, bool started, uint32_t rate, uint32_t channels
     nbt::mediaout::onState(channel, started, rate, channels);
 }
 
+void voice_state(bool active, void*)
+{
+    nbt::mediaout::onVoice(active);
+}
+void mic_open_state(bool open, void*)
+{
+    nbt::mediaout::onMicOpen(open);
+}
+
 void media_consumed(uint8_t channel, size_t bytes, void* session)
 {
     static_cast<nbt::AASession*>(session)->postAudioConsumed(channel, bytes);
@@ -734,9 +776,8 @@ struct FocusHandoff {
         return false;
     }
 
-    // Keep the decoder fed once the overlay has actually hidden. With the opt-in background-focus mode, leave native
-    // focus in place until the page is opened again. The timeout avoids stranding the decoder if the HMI ignores us.
-    bool tick(long long now, bool visible, bool bg_focus, int& shown_state, const char* path) {
+    // Leave native focus in place once the overlay has hidden; restore projection if the HMI ignores the request.
+    bool tick(long long now, bool visible, int& shown_state, const char* path) {
         if (!pending)
             return false;
         if (now < 0) {
@@ -759,8 +800,8 @@ struct FocusHandoff {
                 pending = false;
                 unlink(path);
                 shown_state = 0;
-                printf("AA_FOCUS iDrive visible; %s\n", bg_focus ? "keeping native focus" : "resuming background video");
-                return !bg_focus;
+                printf("AA_FOCUS iDrive visible; keeping native focus\n");
+                return false;
             }
             return false;
         }
@@ -773,6 +814,18 @@ struct FocusHandoff {
         return false;
     }
 };
+
+bool post_page_focus(nbt::AASession& session, KeyframeAsk& keyframe_ask, int& shown_state, bool visible)
+{
+    if (shown_state == (int)visible)
+        return false;
+    shown_state = visible;
+    session.postVideoFocus(visible);
+    if (visible)
+        keyframe_ask.restored();
+    printf("AA_VIDEO_FOCUS %s\n", visible ? "PROJECTED (page on screen)" : "NATIVE (iDrive on screen)");
+    return true;
+}
 
 // AASession codec config callback (SPS/PPS)
 void config(const uint8_t* p, size_t n, void* v)
@@ -1236,6 +1289,8 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
             }
         }
         c.live = true;
+        const char* aud = getenv("NBT_AA_TRAILING_AUD");
+        c.trailing_aud = aud && !strcmp(aud, "1");
         c.live_fifo = live_fifo;
         const char* video_token = getenv("NBT_AA_VIDEO_SESSION");
         if (video_token)
@@ -1274,6 +1329,12 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
         return 3;
     }
     nbt::AASession session;
+    // Stop the session before destroying its microphone callback target.
+    nbt::MicCapture mic;
+    const bool wired_mic = wired_mic_enabled(c.live, "/var/opt/hmi/data/rw/NbtAndroidAutoRT/wired-mic");
+    const bool mic_started = wired_mic && mic.start(session, stop_requested, context);
+    if (wired_mic && !mic_started)
+        fprintf(stderr, "AA_MIC controller unavailable; no wired microphone this session\n");
     session.setVideoFrameCallback(video, &c);
     session.setCodecConfigCallback(config, &c);
     bool media_audio_started = false;
@@ -1301,6 +1362,7 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
                 session.setDeferredAudioAcks(true);
                 session.setAudioFrameCallback(media_audio, 0);
                 session.setAudioStateCallback(media_state, 0);
+                session.setVoiceSessionCallback(voice_state, 0);
                 printf("AA_MEDIA_OUT Android Auto sound -> %s\n", media_out);
             } else {
                 printf("AA_MEDIA_OUT not available: no Android Auto sound in the car this session\n");
@@ -1331,12 +1393,17 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
         close(c.index);
         return 3;
     }
+    if (mic_started) {
+        if (media_audio_started) mic.setOpenCallback(mic_open_state, 0);
+        mic.arm();
+    }
     pthread_t thread, writer;
     int thread_error;
     bool have_writer = false;
     if (c.live) {
         if ((thread_error = pthread_create(&writer, 0, live_writer, &c)) != 0) {
             printf("AA_VIDEO_CAPTURE_START_FAILED worker=live_writer rc=%d\n", thread_error);
+            mic.stop();
             nbt::mediaout::stop();
             session.stop();
             aa_audio::shutdown();
@@ -1355,6 +1422,7 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
             pthread_mutex_unlock(&c.queue.m);
             pthread_join(writer, 0);
         }
+        mic.stop();
         nbt::mediaout::stop();
         session.stop();
         aa_audio::shutdown();
@@ -1371,11 +1439,7 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
             input = open(kInputFifo, O_RDWR | O_NONBLOCK);
         printf("AA_INPUT %s\n", input >= 0 ? "controller FIFO open" : "no controller FIFO (video only)");
     }
-    // Optional (NBT_AA_BG_FOCUS=1, off until car-tested): while the Android Auto page is not on screen
-    // (/fs/ram3/nbt-aa-hidden) tell the phone it lost the screen (video focus NATIVE): it pauses the video and sends a
-    // fresh key frame when the page comes back. Off: the phone keeps streaming in the background (proven path).
-    const char* bg = getenv("NBT_AA_BG_FOCUS");
-    const bool bg_focus = c.live && bg && !strcmp(bg, "1");
+    // While the page is hidden, native focus pauses video until projection is shown again.
     int shown_state = 1;
     unsigned refreshed_generation = 0;
     long long next_focus_check = 0;
@@ -1472,7 +1536,7 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
                 keyframe_ask.restored();
                 focus_posted = true;
             }
-            if (handoff.tick(tm, visible, bg_focus, shown_state, kExitRequest)) {
+            if (handoff.tick(tm, visible, shown_state, kExitRequest)) {
                 session.postVideoFocus(true);
                 keyframe_ask.restored();
                 focus_posted = true;
@@ -1491,17 +1555,11 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
                 }
             }
         }
-        if (!bye_until && bg_focus && !handoff.pending && now_ms() >= next_focus_check && now_ms() - start >= 2000) {
+        if (c.live && !bye_until && !handoff.pending && now_ms() >= next_focus_check && now_ms() - start >= 2000) {
             next_focus_check = now_ms() + 250;
-            const int visible = access("/fs/ram3/nbt-aa-hidden", F_OK) != 0;
-            if (visible != shown_state) {
-                shown_state = visible;
-                session.postVideoFocus(visible != 0);
-                if (visible)
-                    keyframe_ask.restored();
+            const bool visible = access("/fs/ram3/nbt-aa-hidden", F_OK) != 0;
+            if (post_page_focus(session, keyframe_ask, shown_state, visible))
                 focus_posted = true;
-                printf("AA_VIDEO_FOCUS %s\n", visible ? "PROJECTED (page on screen)" : "NATIVE (iDrive on screen)");
-            }
         }
         if (keyframe_enabled && !bye_until && !focus_posted) {
             const long long tm = now_ms();
@@ -1575,6 +1633,7 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
     pthread_mutex_unlock(&c.mutex);
     printf("AA_VIDEO_CAPTURE_STOP reason=%s local_shutdown=%s uptime_ms=%lld\n",
            stop_reason, bye_reason ? bye_reason : "none", now_ms());
+    mic.stop();
     shutdown(c.socket, SHUT_RDWR);
     if (cancel)
         cancel(context, clean_shutdown);

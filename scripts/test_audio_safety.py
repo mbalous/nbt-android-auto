@@ -238,6 +238,8 @@ int A2I_Client_Out_Write(void *h, const void *b, unsigned long n, unsigned x) {
                     files[name] = path.read_bytes().replace(b"\r\n", b"\n")
         name = "reference/src/aa_session.cpp"
         files[name] = session.harden_session(files[name].decode()).encode()
+        name = "reference/src/aa_session.hpp"
+        files[name] = session.add_voice_callback(files[name].decode()).encode()
         session.prepare_audio_sources(files)
         for name in ("asound_device.cpp", "asound_device.hpp", "browser_audio.hpp",
                      "browser_audio.cpp", "audio_route.hpp", "audio_route.cpp"):

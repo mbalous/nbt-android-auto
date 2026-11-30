@@ -12,8 +12,18 @@ bool start(const char*) { abort(); }
 void stop() { abort(); }
 void onAudio(uint8_t, const uint8_t*, size_t) { abort(); }
 void onState(uint8_t, bool, uint32_t, uint32_t) { abort(); }
+void onVoice(bool) { abort(); }
+void onMicOpen(bool) { abort(); }
 void setVolume(int) { abort(); }
 } }
+namespace nbt {
+MicCapture::MicCapture() { abort(); }
+MicCapture::~MicCapture() { abort(); }
+bool MicCapture::start(AASession&, StopRequested, void*) { abort(); }
+void MicCapture::setOpenCallback(OpenCallback, void*) { abort(); }
+void MicCapture::arm() { abort(); }
+void MicCapture::stop() { abort(); }
+}
 
 namespace {
 
@@ -32,6 +42,20 @@ void require(bool ok, const char* message)
         fprintf(stderr, "Capture output: %s\n", message);
         exit(1);
     }
+}
+void test_mic_opt_in()
+{
+    char path[]="/tmp/nbt-mic-opt-in-XXXXXX";
+    int fd=mkstemp(path);
+    require(fd>=0, "create microphone opt-in fixture");
+    close(fd);
+    require(wired_mic_enabled(true,path), "regular opt-in enables live microphone");
+    require(!wired_mic_enabled(false,path), "diagnostic capture must not enable microphone");
+    require(unlink(path)==0, "remove microphone opt-in");
+    require(!wired_mic_enabled(true,path), "microphone must default off");
+    require(symlink("/dev/null",path)==0, "create microphone opt-in symlink");
+    require(!wired_mic_enabled(true,path), "symlink must not enable microphone");
+    require(unlink(path)==0, "remove microphone opt-in symlink");
 }
 
 void expect_bytes(int fd, const void* data, size_t size)
@@ -135,6 +159,29 @@ void test_live_stream()
     };
     std::vector<uint8_t> expected(kConfig, kConfig + sizeof(kConfig));
     expected.insert(expected.end(), padded_frame, padded_frame + sizeof(padded_frame));
+    expect_live_output(c, expected);
+}
+
+void test_trailing_delimiter()
+{
+    Capture c;
+    c.live = true;
+    c.trailing_aud = true;
+    config(kConfig, sizeof(kConfig), &c);
+    const uint8_t picture[] = {
+        0, 0, 0, 1, 0x09, 0x10,
+        0, 0, 0, 1, 0x41, 0xaa
+    };
+    feed_video(picture, sizeof(picture), 42, &c);
+    require(c.frames == 1 && c.queue.items.size() == 2 && c.queue.bytes == sizeof(kConfig) + 24,
+            "delimiter fits inside the padded frame without an extra queue item");
+    const uint8_t expected_frame[] = {
+        0, 0, 0, 1, 0x41, 0xaa,
+        0, 0, 0, 1, 0x0c, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x80,
+        0, 0, 0, 1, 0x09, 0xf0
+    };
+    std::vector<uint8_t> expected(kConfig, kConfig + sizeof(kConfig));
+    expected.insert(expected.end(), expected_frame, expected_frame + sizeof(expected_frame));
     expect_live_output(c, expected);
 }
 
@@ -481,30 +528,41 @@ void test_focus_handoff()
     int shown = 1;
     require(!h.request(1000, true, path) && access(path, F_OK) == 0, "request iDrive");
     require(!h.request(1100, true, path), "repeated request while pending");
-    require(!h.tick(1500, true, false, shown, path), "do not refocus before iDrive is visible");
-    require(!h.tick(1600, false, false, shown, path), "wait for overlay to hide");
-    require(!h.tick(2099, false, false, shown, path), "honor overlay hide delay");
-    require(h.tick(2100, false, false, shown, path) && !h.pending && shown == 0 &&
-            access(path, F_OK) != 0, "resume background video only after hiding");
+    require(!h.tick(1500, true, shown, path), "do not refocus before iDrive is visible");
+    require(!h.tick(1600, false, shown, path), "wait for overlay to hide");
+    require(!h.tick(2099, false, shown, path), "honor overlay hide delay");
+    require(!h.tick(2100, false, shown, path) && !h.pending && shown == 0 &&
+            access(path, F_OK) != 0, "keep native focus after hiding");
 
     require(!h.request(3000, true, path), "request second handoff");
-    require(!h.tick(6999, true, false, shown, path), "wait for HMI within deadline");
-    require(h.tick(7000, true, false, shown, path) && !h.pending && access(path, F_OK) != 0,
+    require(!h.tick(6999, true, shown, path), "wait for HMI within deadline");
+    require(h.tick(7000, true, shown, path) && !h.pending && access(path, F_OK) != 0,
             "restore projection after failed handoff");
     require(!h.request(7100, true, path), "request slow handoff");
-    require(!h.tick(11000, false, false, shown, path), "late HMI transition still waits for overlay");
-    require(h.tick(11500, false, false, shown, path), "resume only after delayed overlay hide");
+    require(!h.tick(11000, false, shown, path), "late HMI transition still waits for overlay");
+    require(!h.tick(11500, false, shown, path) && !h.pending && shown == 0,
+            "keep native focus after delayed overlay hide");
     shown = 1;
-    require(!h.request(8000, true, path), "request with background focus");
-    require(!h.tick(8100, false, true, shown, path), "wait while overlay hides with background focus");
-    require(!h.tick(8600, false, true, shown, path) && !h.pending && shown == 0,
-            "preserve native background focus");
     require(!h.request(9000, true, path), "request before quick reopen");
-    require(!h.tick(9100, false, false, shown, path), "observe hidden page");
-    require(h.tick(9200, true, true, shown, path) && shown == 1, "restore focus on quick reopen");
+    require(!h.tick(9100, false, shown, path), "observe hidden page");
+    require(h.tick(9200, true, shown, path) && shown == 1, "restore focus on quick reopen");
     require(h.request(10000, true, "/nonexistent/nbt-focus-test/request"), "restore focus on signal failure");
     require(!h.pending, "signal failure must not leave a pending handoff");
     require(h.request(-1, true, path), "restore focus if the monotonic clock fails");
+}
+
+void test_page_focus()
+{
+    nbt::AASession session;
+    KeyframeAsk ask;
+    int shown = 1;
+    require(!post_page_focus(session, ask, shown, true), "unchanged visible page");
+    require(post_page_focus(session, ask, shown, false), "hide pauses video");
+    require(!post_page_focus(session, ask, shown, false), "repeated hide does not resend");
+    require(post_page_focus(session, ask, shown, true), "show restores video");
+    require(!post_page_focus(session, ask, shown, true), "repeated show does not resend");
+    require(session.videoFocus.size() == 2 && !session.videoFocus[0] && session.videoFocus[1],
+            "native then projected focus");
 }
 
 } // namespace
@@ -514,8 +572,10 @@ int main()
     alarm(25);
     signal(SIGPIPE, SIG_IGN);
     require(setenv("NBT_AA_PAD", "24", 1) == 0, "set test padding");
+    test_mic_opt_in();
     test_diagnostic_capture();
     test_live_stream();
+    test_trailing_delimiter();
     test_live_recovery();
     test_drop_keyframe_request();
     test_video_ack_queue();
@@ -527,6 +587,7 @@ int main()
     test_bulk_reader(false, true);
     test_stall_snapshot();
     test_focus_handoff();
+    test_page_focus();
     puts("Capture output OK: diagnostic index, live bytes, backpressure, USB reader, and focus handoff");
     return 0;
 }

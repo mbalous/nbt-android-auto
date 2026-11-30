@@ -19,13 +19,12 @@ const uint16_t kDevCtrlKeys[] = { 0xE510, 0xE503, 0xE505, 0xE512, 0xE514, 0xE501
 
 } // namespace
 
-CcsInput::CcsInput() : pttAssistant_(false), cb_(NULL), user_(NULL), statusLogged_(0), ccsLogged_(0) {}
+CcsInput::CcsInput() : cb_(NULL), user_(NULL), filter_(NULL), filterUser_(NULL), statusLogged_(0), ccsLogged_(0) {}
 
 bool CcsInput::attach(most::Client& client, const CcsConfig& cfg, CcsEventCb cb, void* user) {
     cb_ = cb;
     user_ = user;
     applyCcsConfig(cfg, dec_);
-    pttAssistant_ = cfg.pttAssistant;
     printf("[Knob] iDrive controller input: instance %02X (CCS35up C46/C47) or %02X (CCS C10/C20), rotary%s, keys:",
            cfg.inst, cfg.ccsInst, cfg.invert ? " inverted" : "");
     for (int s = 0; s < CCS_SLOTS; ++s) printf(" %s=%u", CcsDecoder::slotName(s), dec_.slotKey(s));
@@ -50,12 +49,11 @@ void CcsInput::onLink(most::LinkState s) {
     int n = dec_.reset(ev, CCS_MAX_RESET_EVENTS);
     for (int i = 0; i < n; ++i) {
         printf("[Knob] %s released: MOST link %s\n", ev[i].what, most::linkStateName(s));
-        if (cb_ && ev[i].keycode) cb_(ev[i], user_);
+        if (cb_) cb_(ev[i], user_);
     }
 }
 
-// The steering-wheel voice button: see car/ptt.hpp. Observe-only unless NBT_PTT_ASSISTANT=1, which sends the Assistant
-// key (AA keycode 84 SEARCH, advertised on input channel 7) after a long press.
+// The steering-wheel voice button sends the Assistant key after a long press.
 void CcsInput::onPtt(const most::View& m) {
     if (m.len == 0) return;
     unsigned v = m.data[0];
@@ -68,8 +66,8 @@ void CcsInput::onPtt(const most::View& m) {
     if (r.kind == PttTracker::kCancelled) { printf("[PTT] voice button cancelled\n"); return; }
     bool lng = r.kind == PttTracker::kReleasedLong;
     printf("[PTT] voice button released after %u ms (%s press%s)\n", (unsigned)r.heldMs, lng ? "long" : "short",
-           lng ? (pttAssistant_ ? ": Google Assistant" : "; NBT_PTT_ASSISTANT=1 would start the Assistant") : ": iDrive voice");
-    if (lng && pttAssistant_ && cb_) {
+           lng ? ": Google Assistant" : ": iDrive voice");
+    if (lng && cb_) {
         CcsEvent ev;
         ev.kind = 1; ev.keycode = AAK_SEARCH; ev.delta = 0; ev.what = "PTT"; ev.cancel = 0;
         ev.down = 1; cb_(ev, user_);
@@ -78,6 +76,7 @@ void CcsInput::onPtt(const most::View& m) {
 }
 
 void CcsInput::onController(const most::View& m) {
+    if (filter_ && filter_(m, filterUser_)) return;
     if (m.fkt == 0xC10 || m.fkt == 0xC20) {
         // Older CCS controller protocol: layout from the firmware, not yet confirmed on a car -> log raw.
         if (ccsLogged_ < 40) {
@@ -103,8 +102,7 @@ void CcsInput::onController(const most::View& m) {
         else
             printf("[Knob] %s %s -> AA key %u%s\n", ev[i].what, ev[i].down ? "down" : "up", ev[i].keycode,
                    ev[i].keycode ? "" : " (unmapped, not sent)");
-        // NBT-Project 2026-11-17: hard keys with keycode 0 go to the callback too (nbt_knob: NAV opens Android Auto,
-        // iDrive keys hide the picture); before, the callback never saw them (car log: "NAV down -> AA key 0").
+        // Hard keys with keycode 0 also reach nbt_knob so it can hide the picture for iDrive.
         if (cb_ && (ev[i].kind == 2 || ev[i].kind == 1 || ev[i].keycode)) cb_(ev[i], user_);
     }
 }

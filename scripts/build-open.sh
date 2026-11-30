@@ -10,7 +10,7 @@ T=i486-pc-nto-qnx6.5.0
 W=`pwd`
 OUT=$W/out
 A=$W/src/android_auto
-PROGRAMS=${PROGRAMS:-"nbt_android_auto native_service decode_runner fifo_http accessory_window nbt_knob nbt_hwvideo nbt_cluster audioconn nbt_key nbt_a2i_beep nbt_reset libNbtAndroidAuto.so"}
+PROGRAMS=${PROGRAMS:-"nbt_android_auto nbt_mic_worker native_service decode_runner fifo_http accessory_window nbt_knob nbt_hwvideo nbt_cluster audioconn nbt_key nbt_a2i_beep nbt_reset libNbtAndroidAuto.so"}
 HMI_MODE=${HMI_MODE:-stubs}
 CC="$T-gcc"
 CXX="$T-g++ -O1 -Wall -D_QNX_SOURCE -std=gnu++0x"
@@ -45,13 +45,15 @@ if want nbt_android_auto; then
     core/audio_*.o
   echo "== nbt_android_auto"
   cd $A
+  $CXX $AAINC -DNBT_OPEN_TOOLCHAIN -c aa_mic.cpp -o $W/aa_mic.o
   $CC -Wall -Wextra -DNBT_AA_TLS_HANDSHAKE -DNBT_AA_CAPTURE -c nbt_android_auto.c -o $W/nbt_android_auto.o
   $CXX $AAINC aa_video_capture.cpp aa_audio.cpp aa_media_out.cpp tls_usb_probe.cpp \
-    $W/nbt_android_auto.o $W/core/aa_cryptor.o $W/libnbt_aa_core.a \
+    $W/nbt_android_auto.o $W/aa_mic.o $W/core/aa_cryptor.o $W/libnbt_aa_core.a \
     $TLSLIBS -lsocket -lm -lusbdi $LIBS -o $OUT/nbt_android_auto
   cd $W
 fi
 cd $A
+if want nbt_mic_worker; then echo "== nbt_mic_worker"; $CXX mic_worker.cpp -lm $LIBS -o $OUT/nbt_mic_worker; fi
 if want native_service; then echo "== native_service"; $CC -O2 -Wall -Wextra nbt_native_service.c $LIBS -o $OUT/native_service; fi
 if want decode_runner; then echo "== decode_runner"; $CXX -O2 -Wextra -DNBT_OPEN_TOOLCHAIN nbt_decode_runner.cpp $LIBS -o $OUT/decode_runner; fi
 if want fifo_http; then echo "== fifo_http"; $CXX -O0 -Wextra nbt_fifo_http.cpp -lsocket $LIBS -o $OUT/fifo_http; fi

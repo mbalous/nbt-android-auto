@@ -5,6 +5,7 @@ import contextlib
 from pathlib import Path
 import re
 import socket
+import subprocess
 import sys
 import tempfile
 import threading
@@ -31,6 +32,21 @@ payload = load_module("make_payload", "installer/make_payload.py")
 
 
 class SessionPackageTests(unittest.TestCase):
+    def test_hmi_resources_normalize_bom_and_crlf(self):
+        source = ROOT / "src/idrive"
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = Path(directory)
+            script = fixture / "make_aa_entry_resources.py"
+            script.write_bytes((source / script.name).read_bytes())
+            output = fixture / "output"
+            expected = {}
+            for name in ("NbtAndroidAuto.xml", "NbtAndroidAuto.manifest"):
+                expected[name] = (source / name).read_bytes().replace(b"\r\n", b"\n").removeprefix(b"\xef\xbb\xbf")
+                (fixture / name).write_bytes(b"\xef\xbb\xbf" + expected[name].replace(b"\n", b"\r\n"))
+            subprocess.run([sys.executable, str(script), str(output)], check=True)
+            for name, data in expected.items():
+                self.assertEqual((output / name).read_bytes(), data)
+
     def test_exit_focus_events_target_native_main_menu(self):
         root = ET.parse(ROOT / "src/idrive/NbtAndroidAuto.xml").getroot()
         model = root.find(".//raIntModel[@id='96']")
@@ -40,6 +56,33 @@ class SessionPackageTests(unittest.TestCase):
             events = root.findall(".//focusEvent[@id='%d']" % event_id)
             self.assertEqual(len(events), 1)
             self.assertEqual(events[0].get("targetModel"), "96")
+            self.assertEqual(sum(node.get("id") == str(event_id) for node in root.iter()
+                                 if node.tag != "property"), 1)
+
+    def test_terminal_ui_and_first_open_action(self):
+        root = ET.parse(ROOT / "src/idrive/NbtAndroidAuto.xml").getroot()
+        terminal = root.find(".//terminalUI[@id='13']")
+        self.assertIsNotNone(terminal)
+        self.assertEqual(terminal.get("action"), "744")
+        event = root.find(".//actionEvent[@id='740']")
+        self.assertIsNotNone(event)
+        self.assertEqual(event.get("action"), "741")
+        combined = root.find(".//combinedAction[@id='741']/actions")
+        self.assertIsNotNone(combined)
+        self.assertEqual(combined.find("raAction").get("id"), "742")
+        self.assertEqual(combined.find("hmiAction").get("target"), "10")
+        option = terminal.find("./optionComponents/button")
+        self.assertIsNotNone(option)
+        settings_action = root.find(".//hmiAction[@id='%s']" % option.get("action"))
+        self.assertIsNotNone(settings_action)
+        self.assertEqual(settings_action.get("target"), "40")
+        settings = root.find(".//hmiState[@id='40']")
+        self.assertIsNotNone(settings)
+        self.assertEqual(settings.get("parentId"), "13")
+        prompt_setting = settings.find("./components/button[@action='763']")
+        self.assertIsNotNone(prompt_setting)
+        self.assertEqual(root.find(".//hmiAction[@id='763']").get("target"), "42")
+        for event_id in range(740, 745):
             self.assertEqual(sum(node.get("id") == str(event_id) for node in root.iter()
                                  if node.tag != "property"), 1)
 
@@ -63,11 +106,16 @@ class SessionPackageTests(unittest.TestCase):
             self.assertFalse(any(path.name == "libAppFramework.A.so" for path in out.rglob("*")))
             self.assertFalse(any(path.name == "nbt_a2i_beep" for path in out.rglob("*")))
             self.assertEqual(manifest["build_provenance"]["hmi_link"], "real")
+            maps = [item["target"] for item in manifest["files"] if item["source"].endswith(".map")]
+            self.assertEqual(maps, [installer.RT_DIR + "/mfl-default.map"])
             session = next(item for item in manifest["files"] if item["source"] == "rt/nbt_android_auto")
             executable = Path(session["source"]).name
             self.assertEqual(session["target"], installer.RT_DIR + "/" + executable)
             self.assertEqual((out / session["source"]).read_bytes(), b"fixture")
             self.assertEqual(build_all.PROGRAMS[executable], "rt")
+            microphone = next(item for item in manifest["files"] if item["source"] == "rt/nbt_mic_worker")
+            self.assertEqual(microphone["target"], installer.RT_DIR + "/nbt_mic_worker")
+            self.assertEqual(build_all.PROGRAMS["nbt_mic_worker"], "rt")
 
             build_script = (ROOT / "scripts/build-qnx.sh").read_text()
             self.assertRegex(build_script, r"-o \$OUT/" + re.escape(executable) + r"\b")
@@ -172,7 +220,8 @@ class SessionPackageTests(unittest.TestCase):
                     installer.install(nbt, lambda _: None, root="/test", allow_qnx_hmi_stubs=True)
                 self.assertTrue(nbt.put.called)
                 args = SimpleNamespace(cli="install", allow_qnx_hmi_stubs=True, key="key", host="unused", port=22,
-                                       user="test", known_hosts=None, root="/test", force=False, restart=False)
+                                       user="test", known_hosts=None, root="/test", force=False, restart=False,
+                                       gateway="")
                 with mock.patch.object(installer, "paramiko", object()), mock.patch.object(installer, "install") as install:
                     installer.run_cli(args)
                     self.assertTrue(install.call_args.kwargs["allow_qnx_hmi_stubs"])
@@ -213,6 +262,90 @@ class SessionPackageTests(unittest.TestCase):
                 with mock.patch.object(installer, "payload_dir", return_value=out), \
                         self.assertRaises(installer.InstallError):
                     installer.load_manifest()
+
+
+class GatewayInstallerTests(unittest.TestCase):
+    def test_gateway_search_uses_enet_and_rejects_multiple_replies(self):
+        route, probe = mock.MagicMock(), mock.MagicMock()
+        route.getsockname.return_value = ("169.254.2.1", 0)
+        route.getpeername.return_value = ("169.254.199.99", 9)
+        packet = b"\x00" * 6 + b"DIAGADR BMWVIN"
+        for replies, expected in (
+            ([(packet, ("169.254.199.99", 6811)), (b"unrelated", ("169.254.2.2", 6811)),
+              (packet, ("169.254.2.3", 6811))], "169.254.2.3"),
+            ([(packet, ("169.254.2.3", 6811)), (packet, ("169.254.2.4", 6811))], None),
+        ):
+            probe.recvfrom.side_effect = [*replies, socket.timeout()]
+            with mock.patch.object(installer.socket, "socket", side_effect=[route, probe]):
+                route.__enter__.return_value = route
+                probe.__enter__.return_value = probe
+                if expected:
+                    self.assertEqual(installer.discover_gateway("nbt"), expected)
+                else:
+                    with self.assertRaisesRegex(installer.InstallError, "Multiple gateways"):
+                        installer.discover_gateway("nbt")
+            probe.bind.assert_called_with(("169.254.2.1", 0))
+            self.assertEqual(probe.sendto.call_args.args[1], ("169.254.255.255", 6811))
+
+    def test_gateway_precedence_and_test_root(self):
+        nbt = mock.Mock()
+        nbt.run.return_value = (0, b"169.254.10.20\n", b"")
+        log = mock.Mock()
+        with mock.patch.object(installer, "discover_gateway", return_value="169.254.10.30") as discover:
+            self.assertEqual(installer.select_gateway(nbt, log, "", "169.254.10.5", "nbt"),
+                             ("169.254.10.5", True))
+            nbt.run.assert_not_called()
+            self.assertEqual(installer.select_gateway(nbt, log, "", "", "nbt"), ("169.254.10.20", False))
+            discover.assert_not_called()
+            nbt.run.return_value = (0, b"invalid\n", b"")
+            self.assertEqual(installer.select_gateway(nbt, log, "/test", "", "nbt"), ("", False))
+            discover.assert_not_called()
+            self.assertEqual(installer.select_gateway(nbt, log, "", "", "nbt"), ("169.254.10.30", True))
+            discover.assert_called_once_with("nbt")
+            discover.return_value = ""
+            self.assertEqual(installer.select_gateway(nbt, log, "", "", "nbt"), ("", False))
+        with self.assertRaises(installer.InstallError):
+            installer.gateway_address("169.254.10.5; reboot")
+
+    def test_reset_refused_unconfirmed_or_accepted_without_retry(self):
+        for result, message in [(0, None), (1, "communication failed"), (2, "refused"),
+                                (3, "unconfirmed"), (-1, "unconfirmed"),
+                                (EOFError(), "unconfirmed")]:
+            with self.subTest(result=result):
+                nbt = mock.Mock()
+                nbt.run.side_effect = [(0, b"", b""), result if isinstance(result, Exception)
+                                       else (result, b"", b"")]
+                if message:
+                    with self.assertRaisesRegex(installer.InstallError, message):
+                        installer.restart_nbt(nbt, mock.Mock(), gateway="169.254.10.5")
+                else:
+                    installer.restart_nbt(nbt, mock.Mock(), gateway="169.254.10.5")
+                self.assertEqual(nbt.run.call_count, 2)
+                self.assertIn("/nbt_reset' '169.254.10.5'", nbt.run.call_args.args[0])
+        nbt = mock.Mock()
+        with self.assertRaisesRegex(installer.InstallError, "test root"):
+            installer.restart_nbt(nbt, mock.Mock(), root="/test")
+        nbt.run.assert_not_called()
+
+    def test_zip_contains_versions_and_old_clock_warning(self):
+        nbt = mock.Mock()
+
+        def run(command, **kwargs):
+            if command.startswith("sloginfo "):
+                return 0, b"Application Version: NBT-test\n", b""
+            if command.startswith("date "):
+                return 0, b"2000-01-01 01:02:03 UTC\n", b""
+            return 1, b"", b"unavailable"
+
+        nbt.run.side_effect = run
+        with tempfile.TemporaryDirectory() as directory:
+            zip_path = Path(directory) / "logs.zip"
+            installer.save_logs(nbt, mock.Mock(), zip_path)
+            with installer.zipfile.ZipFile(zip_path) as archive:
+                report = archive.read("versions.txt").decode()
+        self.assertIn("NBT software: NBT-test", report)
+        self.assertIn("HMI version: unavailable", report)
+        self.assertIn("head-unit clock is before 2020", report)
 
 
 @unittest.skipIf(installer.paramiko is None, "Paramiko is required for SSH tests")
