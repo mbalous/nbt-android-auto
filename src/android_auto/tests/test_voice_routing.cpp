@@ -89,9 +89,14 @@ int main(int argc, char** argv) {
     onMicOpen(false);
     assert(wait_file(NBT_AA_VOICE_FILE, false));
 
+    pthread_mutex_lock(&g_mx);
     g_stop = true;
+    pthread_mutex_unlock(&g_mx);
     assert(pthread_join(writer, 0) == 0);
     g_running = false;
+    const unsigned remaining = g_s[S_MEDIA].count;
+    onAudio(9, (const uint8_t*)pcm, sizeof(pcm));
+    assert(g_s[S_MEDIA].count == remaining);
     unlink(kSourceFile);
     for (int i = 0; i < S_N; ++i) free(g_s[i].buf);
     return 0;
