@@ -72,10 +72,7 @@
 // NBT_AUX_SOURCE = source byte of AUX (hex, default BB), NBT_AUX_PAUSE=0 off, NBT_AUX_RESUME=0 pause only.
 // 2026-11-18: with Android Auto sound in the car (aa_media_out) native_service sets NBT_AUX_SOURCE=f6 (main source
 // f6, io-amp input input_stereo_1): the legacy names above refer to f6. iDrive's own AUX stays factory.
-// NAV while Android Auto is on screen (user 2026-11-18, instead of a long NAV press): the source is not AUX -> switch
-// to AUX and start playback on the phone unless it already plays (or unless our earlier AUX-left pause is about to be
-// undone by the back-to-AUX resume); the source is AUX -> PLAY_PAUSE (85) to the phone. The show request still goes
-// out, because iDrive opens its navigation on NAV. NBT_NAV_AUDIO=0 off.
+// NAV belongs to iDrive; it does not bring Android Auto forward or control phone playback.
 //
 // usage: nbt_knob --probe                 only dlopen the DSI library and resolve its symbols (no connection)
 //        nbt_knob [--seconds N] [--fifo PATH]   observe and forward (default FIFO /fs/ram3/nbt-aa-native/input.fifo)
@@ -106,6 +103,9 @@
 #endif
 #ifndef NBT_AA_HIDDEN_FILE
 #define NBT_AA_HIDDEN_FILE "/fs/ram3/nbt-aa-hidden"
+#endif
+#ifndef NBT_AA_LEAVE_FILE
+#define NBT_AA_LEAVE_FILE "/fs/ram3/nbt-aa-leave"
 #endif
 
 namespace {
@@ -467,11 +467,8 @@ const char* const kFavOff = "/var/opt/hmi/data/rw/NbtAndroidAutoRT/start-at-boot
 // main thread, every 200 ms until done: the service's public state
 // --- phone starts playing while the source is not AUX: switch the source to AUX (see the header) ---
 bool g_playAux = true;
-bool g_navOpensAa = true;
 int g_prevMedia = -1;           // -1 = not read yet (the first read is only the starting point)
 long long g_mediaNextCheck = 0;
-bool g_navAudio = true;
-bool g_navAudioPending = false;  // NAV pressed while Android Auto was on screen; under g_backMx
 
 void playSwitchIfNeeded(nbt::most::Client& most) {
     if (!g_playAux) return;
@@ -484,27 +481,6 @@ void playSwitchIfNeeded(nbt::most::Client& most) {
     if (g_lastSource == -1 || g_lastSource == (int)g_auxSource || !sessionRunning()) return;   // -2 (no source): switch
     printf("[Source] phone plays while the source is %02X\n", g_lastSource < 0 ? 0xFF : g_lastSource);
     requestSource(most, g_auxSource);
-}
-
-// main thread: NAV pressed while Android Auto was on screen -> Android Auto audio / play-pause (see the header)
-void navAudioIfNeeded(nbt::most::Client& most) {
-    pthread_mutex_lock(&g_backMx);
-    const bool go = g_navAudioPending;
-    g_navAudioPending = false;
-    pthread_mutex_unlock(&g_backMx);
-    if (!go || !sessionRunning()) return;
-    const int st = mediaState();
-    const bool onAux = g_lastSource == (int)g_auxSource;
-    printf("[Knob] NAV in Android Auto: source %02X, phone media state %d\n", g_lastSource < 0 ? 0xFF : g_lastSource, st);
-    if (!onAux) {
-        requestSource(most, g_auxSource);
-        if (st == 2) return;                                       // already playing
-        if (g_wePaused && g_auxResume) return;                     // the back-to-AUX resume (onSource) starts it
-        g_prevMedia = 2;                                           // our own play: no second switch request
-        g_mediaNextCheck = nowMs() + 3000;
-    }
-    wheelKeyLine(85, 1, "NAV_PLAY_PAUSE");
-    wheelKeyLine(85, 0, "NAV_PLAY_PAUSE");
 }
 
 void favouritesIfNeeded(nbt::most::Client& most) {
@@ -575,13 +551,14 @@ void sendBackIfPending(nbt::most::Client& most) {
 void onKnob(const nbt::car::CcsEvent& ev, void*) {
     char line[48];
     int n;
+    const bool idriveKey = !ev.keycode || !strcmp(ev.what, "NAV");
     if (!strcmp(ev.what, "TILT_RIGHT")) {
         pthread_mutex_lock(&g_backMx);
         const bool ours = nowMs() < g_ignoreTiltUntil;
         pthread_mutex_unlock(&g_backMx);
         if (ours) { printf("[Knob] TILT_RIGHT %s: our own (BACK guard), not for the phone\n", ev.down ? "down" : "up"); return; }
     }
-    if (ev.keycode == nbt::AAK_BACK) {
+    if (!idriveKey && ev.keycode == nbt::AAK_BACK) {
         pthread_mutex_lock(&g_backMx);
         const bool ours = nowMs() < g_ignoreBackUntil;
         pthread_mutex_unlock(&g_backMx);
@@ -593,37 +570,25 @@ void onKnob(const nbt::car::CcsEvent& ev, void*) {
             if (fd >= 0) close(fd);
         }
     }
-    // NAV opens Android Auto (user 2026-11-17): iDrive still gets the key and opens its navigation, the show request
-    // (HMI plugin, checked every 250 ms) brings Android Auto back over it. NBT_NAV_OPENS_AA=0: NAV stays with iDrive.
-    if (!ev.keycode && ev.kind == 1 && ev.down && !ev.cancel && g_navOpensAa && !strcmp(ev.what, "NAV") && sessionRunning()) {
-        if (g_navAudio && aaActive()) {                             // already in Android Auto: its audio (main thread)
-            pthread_mutex_lock(&g_backMx);
-            g_navAudioPending = true;
-            pthread_mutex_unlock(&g_backMx);
-        }
-        if (FILE* s = fopen("/fs/ram3/nbt-aa-show", "w")) fclose(s);
-        printf("[Knob] NAV: Android Auto to the front (show request)\n");
-        return;
-    }
     // a hard key that stays with iDrive (MENU, OPTION, COM, MEDIA, NAV, MAP: keycode 0) while Android Auto is on
     // screen: tell the HMI page (aa_entry_plugin) that the driver wants iDrive, so it does not pull the page back
-    if (!ev.keycode && ev.kind == 1 && ev.down && !ev.cancel && access("/fs/ram3/nbt-aa-hidden", F_OK) != 0) {
-        int fd = open("/fs/ram3/nbt-aa-leave", O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (idriveKey && ev.kind == 1 && ev.down && !ev.cancel && access(NBT_AA_HIDDEN_FILE, F_OK) != 0) {
+        int fd = open(NBT_AA_LEAVE_FILE, O_WRONLY | O_CREAT | O_TRUNC, 0644);
         if (fd >= 0) close(fd);
         // and hide the picture at once: the plugin only reacts to a focus CHANGE of its hold state, which does not come
         // when the state had already lost the focus (car 2026-11-07: MENU without effect after a while)
-        fd = open("/fs/ram3/nbt-aa-hidden", O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        fd = open(NBT_AA_HIDDEN_FILE, O_WRONLY | O_CREAT | O_TRUNC, 0644);
         if (fd >= 0) close(fd);
         printf("[Knob] %s: leave Android Auto (iDrive key)\n", ev.what);
         return;
     }
     // the same key while the picture is hidden (car 2026-11-18): a show request may still be pending in the HMI plugin
     // (its retry after an ignored focus event), which must not pull Android Auto back over the iDrive screen chosen now
-    if (!ev.keycode && ev.kind == 1 && ev.down && !ev.cancel) {
-        int fd = open("/fs/ram3/nbt-aa-leave", O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (idriveKey && ev.kind == 1 && ev.down && !ev.cancel) {
+        int fd = open(NBT_AA_LEAVE_FILE, O_WRONLY | O_CREAT | O_TRUNC, 0644);
         if (fd >= 0) close(fd);
     }
-    if (!ev.keycode) return;
+    if (idriveKey) return;
     const bool release = ev.kind == 1 && !ev.down;
     const bool ptt = !strcmp(ev.what, "PTT");
     if (ptt && !sessionRunning()) return;
@@ -852,8 +817,6 @@ int main(int argc, char** argv) {
     g_aaButton = wheelKey("NBT_AA_FAVORITE", 1);        // now only on (show request) / 0 = off
     if (trace) g_aaButton = 0;
     g_playAux = wheelKey("NBT_PLAY_AUX", 1) != 0 && !trace;
-    g_navOpensAa = wheelKey("NBT_NAV_OPENS_AA", 1) != 0 && !trace;
-    g_navAudio = wheelKey("NBT_NAV_AUDIO", 1) != 0 && !trace;
     g_backGuard = wheelKey("NBT_BACK_GUARD", 1) != 0 && !trace;
     g_tiltGuard = wheelKey("NBT_TILT_GUARD", 1) != 0 && !trace;
     {
@@ -897,7 +860,6 @@ int main(int argc, char** argv) {
         if (!trace) { sendGuardIfPending(most); sendBackIfPending(most); }
         favouritesIfNeeded(most);
         playSwitchIfNeeded(most);
-        navAudioIfNeeded(most);
         if (!trace) promptRouteIfNeeded();
         clock_gettime(CLOCK_MONOTONIC, &t);
         long el = (long)(t.tv_sec - t0.tv_sec);

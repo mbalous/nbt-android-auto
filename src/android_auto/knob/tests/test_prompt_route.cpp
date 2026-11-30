@@ -2,6 +2,7 @@
 #define NBT_AA_PROMPT_REQ "prompt"
 #define NBT_AA_PROMPT_READY "ready"
 #define NBT_AA_HIDDEN_FILE "hidden"
+#define NBT_AA_LEAVE_FILE "leave"
 #define main nbt_knob_main
 #include "../nbt_knob.cpp"
 #undef main
@@ -65,6 +66,16 @@ int main(int argc, char** argv) {
     char wheel_keys[48] = {};
     const ssize_t wheel_size = read(input[0], wheel_keys, sizeof(wheel_keys) - 1);
     assert(wheel_size > 0 && !strcmp(wheel_keys, "K 88 1\nK 88 0\nK 87 1\nK 87 0\n"));
+    nbt::car::CcsEvent nav = {};
+    nav.kind = 1; nav.what = "NAV"; nav.down = 1;
+    const unsigned before_nav = g_sent;
+    onKnob(nav, 0);
+    assert(g_sent == before_nav && access("leave", F_OK) == 0);
+    assert(unlink("leave") == 0 && unlink("hidden") == 0);
+    nav.keycode = nbt::AAK_BACK;
+    onKnob(nav, 0);
+    assert(g_sent == before_nav && access("leave", F_OK) == 0 && access("hidden", F_OK) == 0);
+    assert(unlink("leave") == 0);
     close(input[0]);
     close(input[1]);
     g_fd = -1;
