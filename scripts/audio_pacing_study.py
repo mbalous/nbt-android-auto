@@ -49,43 +49,43 @@ def simulate(size, slots, paced, blackout_ms):
         stalled = blackout_ms and now >= 2000 and (now - 2000) % 2000 < blackout_ms
         if not stalled and now >= next_wake:
             wakeups += 1
-            if primed >= 2 and paced and last_write + packet_ms - 2 - now > 1:
-                next_wake = last_write + packet_ms - 2
-            else:
+            while True:
+                if primed >= 2 and paced and last_write + packet_ms - 2 - now > 1:
+                    next_wake = last_write + packet_ms - 2
+                    break
                 if primed >= 2:
                     polls += 1
                 if len(device) >= slots:
                     next_wake = now + (1 if primed >= 2 else 2)
-                else:
-                    ahead = sum(device)
-                    remaining = packet
-                    offset = 0
-                    while remaining:
-                        if waiting:
-                            if queued < PREBUFFER:
-                                break
-                            waiting = False
-                        if not queued:
-                            waiting = True
-                            dry += 1
+                    break
+                ahead = sum(device)
+                remaining = packet
+                offset = 0
+                while remaining:
+                    if waiting:
+                        if queued < PREBUFFER:
                             break
-                        n = min(remaining, source[0][0])
-                        # Each arrival is a 10 ms block; this estimates its midpoint age.
-                        latency = now - source[0][1] + (ahead + offset + n / 2) / RATE_PER_MS - 5
-                        latency_total += latency * n
-                        latency_frames += n
-                        latency_max = max(latency_max, latency)
-                        source[0][0] -= n
-                        queued -= n
-                        remaining -= n
-                        offset += n
-                        if not source[0][0]:
-                            source.popleft()
-                    device.append(packet)
-                    primed += 1
-                    writes += 1
-                    last_write = now
-                    next_wake = now
+                        waiting = False
+                    if not queued:
+                        waiting = True
+                        dry += 1
+                        break
+                    n = min(remaining, source[0][0])
+                    # Each arrival is a 10 ms block; this estimates its midpoint age.
+                    latency = now - source[0][1] + (ahead + offset + n / 2) / RATE_PER_MS - 5
+                    latency_total += latency * n
+                    latency_frames += n
+                    latency_max = max(latency_max, latency)
+                    source[0][0] -= n
+                    queued -= n
+                    remaining -= n
+                    offset += n
+                    if not source[0][0]:
+                        source.popleft()
+                device.append(packet)
+                primed += 1
+                writes += 1
+                last_write = now
         queue_total += queued
         queue_max = max(queue_max, queued)
     return {
