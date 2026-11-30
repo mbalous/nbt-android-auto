@@ -168,7 +168,7 @@ writes `mfl.map` — no rebuild needed:
 /fs/ram3/nbt-aa-native/knob.log                       ([MFL] lines)
 /var/opt/hmi/data/rw/NbtAndroidAutoRT/mfl.map         e.g.  0402 01 87   (87 next, 88 prev, 85 play/pause)
 ```
-nbt_knob reads `mfl.map`, `wheel-off` and `ptt-assistant` only when it starts: after changing them, restart the Android
+nbt_knob reads `mfl.map` and `wheel-off` only when it starts: after changing them, restart the Android
 Auto service (Android Auto page -> restart) or the head unit.
 
 ## 4. Logs: pull after driving
@@ -197,11 +197,14 @@ establish an Android Auto fault. Read-only on the car.
 Experimental wired car-microphone integration is deferred. Keep the phone paired for existing Bluetooth calling and
 microphone behavior.
 
+A long press of the steering-wheel voice button sends the Assistant key during a running Android Auto session, even
+when its page is hidden. iDrive also receives the button, so some Bluetooth setups may start voice twice. This default
+has not yet been validated on a car.
+
 ## Switches (files in `/var/opt/hmi/data/rw/NbtAndroidAutoRT/`)
 - `aa-volume-off` — keep AA gain fixed (if volume behaves oddly / double attenuation).
 - `no-hud-track` — no track line in the cluster.
 - `wheel-off` — steering roller stays with iDrive only.
-- `ptt-assistant` — long press of the steering-wheel voice button also sends the Assistant key over the cable.
 - `tls-allow-date-errors` — opt in to accepting expired or not-yet-valid certificates; all other TLS checks remain.
 - `incident-logging` — opt in to bounded incident snapshots, event logs and compact session summaries.
 - `extended-log-history` — opt in to bounded boot history.

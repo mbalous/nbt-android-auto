@@ -39,8 +39,8 @@
 // marks the list closing. So after the phone button the roller stays with iDrive until it has been still for
 // NBT_LIST_HOLD_S seconds (default 4, the list's own timeout: user 2026-11-17, it closes 4 s after the last turn;
 // every step inside the list restarts the time). 0 = off.
-// Forwarded as Android Auto media keys, also while the Android Auto page is not on screen: up -> NEXT 87,
-// down -> PREVIOUS 88, press -> PLAY_PAUSE 85. Override / switch off with NBT_WHEEL_UP / _DOWN / _PUSH = keycode / 0.
+// Forwarded as Android Auto media keys, also while the Android Auto page is not on screen: up -> PREVIOUS 88,
+// down -> NEXT 87, press -> PLAY_PAUSE 85. Override / switch off with NBT_WHEEL_UP / _DOWN / _PUSH = keycode / 0.
 // iDrive still gets the roller too.
 // 2026-11-13 (user): only while the audio source is AUX (the phone's audio); on Bluetooth / radio the roller is left to
 // iDrive alone. Source from the C03 status below (asked for at start); still unknown = treated as AUX.
@@ -103,6 +103,9 @@
 #ifndef NBT_AA_PROMPT_REQ
 #define NBT_AA_PROMPT_REQ "/fs/ram3/nbt-aa-prompt"
 #define NBT_AA_PROMPT_READY "/fs/ram3/nbt-aa-prompt-ready"
+#endif
+#ifndef NBT_AA_HIDDEN_FILE
+#define NBT_AA_HIDDEN_FILE "/fs/ram3/nbt-aa-hidden"
 #endif
 
 namespace {
@@ -205,7 +208,7 @@ unsigned wheelKey(const char* name, unsigned dflt) {
     const char* v = getenv(name);
     return v && *v ? (unsigned)strtoul(v, 0, 10) : dflt;
 }
-unsigned g_wheelUp = 87, g_wheelDown = 88, g_wheelPush = 85;
+unsigned g_wheelUp = 88, g_wheelDown = 87, g_wheelPush = 85;
 bool g_wheelPushDown = false;
 uint16_t g_wheelLastFkt = 0;
 uint8_t g_wheelLastVal = 0;
@@ -622,7 +625,9 @@ void onKnob(const nbt::car::CcsEvent& ev, void*) {
     }
     if (!ev.keycode) return;
     const bool release = ev.kind == 1 && !ev.down;
-    if (!release && access("/fs/ram3/nbt-aa-hidden", F_OK) == 0) {
+    const bool ptt = !strcmp(ev.what, "PTT");
+    if (ptt && !sessionRunning()) return;
+    if (!release && !ptt && access(NBT_AA_HIDDEN_FILE, F_OK) == 0) {
         printf("[Knob] %s ignored: Android Auto page not on screen\n", ev.what);
         return;
     }
@@ -832,15 +837,11 @@ int main(int argc, char** argv) {
     setenv("NBT_KEY_NAV", "0", 0);
     setenv("NBT_KEY_MAP", "0", 0);
 
-    // Steering-wheel voice button: a long press (>= 750 ms) also sends the Assistant key (84) to the phone when the
-    // package folder has ptt-assistant. Off by default: iDrive's own long press already starts the phone's voice
-    // assistant over Bluetooth, and both together would start it twice.
-    if (!access("/var/opt/hmi/data/rw/NbtAndroidAutoRT/ptt-assistant", F_OK)) setenv("NBT_PTT_ASSISTANT", "1", 1);
     static nbt::most::Client most;
     static nbt::car::CcsInput ccs;
     if (!ccs.attach(most, nbt::car::readCcsConfig(), &onKnob, NULL)) return 3;
     if (!most.addRoute(0xE5, 0x01, 0xC20, 0xC, &onC20, NULL)) printf("[Knob] no room for the split-screen BACK route\n");
-    g_wheelUp = wheelKey("NBT_WHEEL_UP", 87); g_wheelDown = wheelKey("NBT_WHEEL_DOWN", 88); g_wheelPush = wheelKey("NBT_WHEEL_PUSH", 85);
+    g_wheelUp = wheelKey("NBT_WHEEL_UP", 88); g_wheelDown = wheelKey("NBT_WHEEL_DOWN", 87); g_wheelPush = wheelKey("NBT_WHEEL_PUSH", 85);
     if (!trace && access("/var/opt/hmi/data/rw/NbtAndroidAutoRT/wheel-off", F_OK) != 0) {
         loadMflMap();
         if (!most.addRoute(0x15, nbt::most::kAny, nbt::most::kAny, nbt::most::kAny, &onMfl, NULL))
