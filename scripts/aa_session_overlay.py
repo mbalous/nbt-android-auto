@@ -7,6 +7,25 @@ Required Notice: Copyright (c) 2026 nanaisu - NBT-AAD (https://github.com/Sq00ky
 """
 
 
+def add_voice_callback(source):
+    def replace(old, new):
+        nonlocal source
+        if source.count(old) != 1:
+            raise ValueError("Session header overlay anchor changed: " + old[:90])
+        source = source.replace(old, new)
+
+    replace("typedef void (*MicRequestCallback)(bool open, void* user_data);",
+            "typedef void (*MicRequestCallback)(bool open, void* user_data);\n"
+            "typedef void (*VoiceSessionCallback)(bool active, void* user_data);")
+    replace("    void setMicRequestCallback(MicRequestCallback cb, void* user_data = NULL);",
+            "    void setMicRequestCallback(MicRequestCallback cb, void* user_data = NULL);\n"
+            "    void setVoiceSessionCallback(VoiceSessionCallback cb, void* user_data = NULL);")
+    replace("    MicRequestCallback mic_cb_;",
+            "    VoiceSessionCallback voice_cb_;\n    void* voice_user_data_;\n"
+            "    bool voice_active_;\n    MicRequestCallback mic_cb_;")
+    return source
+
+
 def harden_session(source):
     def replace(old, new):
         nonlocal source
@@ -14,6 +33,22 @@ def harden_session(source):
             raise ValueError("Session overlay anchor changed: " + old[:90])
         source = source.replace(old, new)
 
+    replace("    mic_cb_ = NULL;", "    voice_cb_ = NULL;\n    voice_user_data_ = NULL;\n"
+            "    voice_active_ = false;\n    mic_cb_ = NULL;")
+    replace("void AASession::setMicRequestCallback(MicRequestCallback cb, void* user_data) {",
+            "void AASession::setVoiceSessionCallback(VoiceSessionCallback cb, void* user_data) {\n"
+            "    voice_cb_ = cb;\n    voice_user_data_ = user_data;\n}\n\n"
+            "void AASession::setMicRequestCallback(MicRequestCallback cb, void* user_data) {")
+    replace('''                    printf("[AASession] >>> VoiceSessionRequest: %s\\n", vs == 1 ? "START" : vs == 2 ? "STOP" : "?");''',
+            '''                    printf("[AASession] >>> VoiceSessionRequest: %s\\n", vs == 1 ? "START" : vs == 2 ? "STOP" : "?");
+                    if ((vs == 1 || vs == 2) && voice_active_ != (vs == 1)) {
+                        voice_active_ = vs == 1;
+                        if (voice_cb_) voice_cb_(voice_active_, voice_user_data_);
+                    }''')
+    replace("void AASession::finishSession() {",
+            "void AASession::finishSession() {\n"
+            "    if (voice_active_) {\n        voice_active_ = false;\n"
+            "        if (voice_cb_) voice_cb_(false, voice_user_data_);\n    }")
     replace('void AASession::sessionLoop() {', '''void AASession::sessionLoop() {
     // The session thread owns TLS. A reconnect must not inherit old keys/state.
     cryptor_.cleanup();
