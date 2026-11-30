@@ -96,7 +96,6 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
-#include <atomic>
 #include <vector>
 
 #ifndef NBT_AA_STATE_FILE
@@ -249,11 +248,18 @@ void wheelKeyLine(unsigned key, int down, const char* what) {
 }
 
 unsigned g_auxSource = 0xBB;
-std::atomic<int> g_lastSource(-1); // -1 unknown until the first status, -2 no main source (empty table)
+int g_lastSource = -1;          // -1 unknown until the first status, -2 no main source (empty table)
 bool g_wheelAuxOnly = true;
 
+int lastSource() {
+    pthread_mutex_lock(&g_interruptMx);
+    const int source = g_lastSource;
+    pthread_mutex_unlock(&g_interruptMx);
+    return source;
+}
+
 bool wheelAllowed(const char* what) {
-    const int source = g_lastSource.load();
+    const int source = lastSource();
     if (!g_wheelAuxOnly || source < 0 || source == (int)g_auxSource) return true;
     printf("[Wheel] %s ignored: source %02X is not the Android Auto source %02X\n", what, source, g_auxSource);
     return false;
@@ -344,9 +350,9 @@ void interruptLink(nbt::most::LinkState state, void*) {
     g_interruption.reset();
     g_bmwVoiceButton.reset();
     g_interruptAuxState = -1;
+    g_lastSource = -1;
     pthread_mutex_unlock(&g_interruptMx);
     g_wePaused = false;
-    g_lastSource = -1;
     if (unlink(NBT_AA_SOURCE_FILE) && errno != ENOENT) perror("[Source] cannot clear status on link loss");
 }
 
@@ -532,11 +538,11 @@ void onSource(const nbt::most::View& m, void*) {
     g_interruptAuxState = auxState;
     g_interruption.source(s, auxState, call, other, nowMs());
     const bool interruption = g_interruption.holding();
-    pthread_mutex_unlock(&g_interruptMx);
-    if (interruption) g_wePaused = false;
-    if (s == g_lastSource) return;                        // the same status once per receiver
     const int prev = g_lastSource;
     g_lastSource = s;
+    pthread_mutex_unlock(&g_interruptMx);
+    if (interruption) g_wePaused = false;
+    if (s == prev) return;                                // the same status once per receiver
     printf("[Source] %02X -> %02X (table:", prev < 0 ? 0xFF : prev, s < 0 ? 0xFF : s);
     for (size_t i = 2; i < m.len && i < 26; ++i) printf(" %02x", m.data[i]);
     printf(")\n");
@@ -592,7 +598,7 @@ void playSwitchIfNeeded(nbt::most::Client& most) {
     const bool interrupted = g_interruption.holding();
     pthread_mutex_unlock(&g_interruptMx);
     if (!mediaStartedPlaying(mediaState(), interrupted || (running && nbt::voiceMarkerLive()))) return;
-    const int source = g_lastSource.load();
+    const int source = lastSource();
     if (source == -1 || source == (int)g_auxSource || !running) return;   // -2 (no source): switch
     printf("[Source] phone plays while the source is %02X\n", source < 0 ? 0xFF : source);
     requestSource(most, g_auxSource);
@@ -810,7 +816,7 @@ void onMfl(const nbt::most::View& m, void*) {
         const bool media = g_mfl[i].keycode != 5 && g_mfl[i].keycode != 6 && g_mfl[i].keycode != 84;
         if (g_defaultRadioMap && (!media || !sessionRunning() || mediaState() != 2)) return;
         if (media && access(kRouteBuilt, F_OK) != 0 &&
-            !(g_wheelAuxOnly && g_lastSource == (int)g_auxSource && sessionRunning())) return;
+            !(g_wheelAuxOnly && lastSource() == (int)g_auxSource && sessionRunning())) return;
         static unsigned lastFkt = 0, lastInst = 0, lastValue = 0;
         static long long lastMs = 0;
         const long long t = nowMs();
