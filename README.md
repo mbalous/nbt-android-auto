@@ -30,6 +30,9 @@ The controller has noticeable video-buffer delay. Its bridge cannot stop iDrive 
 right tilts can also affect the factory split screen. For an uninterrupted picture, turn off the factory split screen
 in iDrive's OPTION menu and select **Full width** on the Android Auto page.
 
+When the Android Auto page is hidden, the phone is asked to pause video; reopening the page restores video focus and
+requests a fresh picture. This behavior has not yet been validated on a car.
+
 The optional browser audio route and source switching still need vehicle testing. USB audio failures can cause the
 next session to fall back to Bluetooth. Software volume on `f6` may be attenuated again by the car; see
 [configuration](#configuration-and-diagnostics). The experimental wired microphone and coding viewer are not included.
@@ -113,6 +116,7 @@ changing them, unless noted otherwise.
 | `radio-keys` | Opt into the F07 radio-panel skip map. Not yet verified on this fork; an existing `mfl.map` takes precedence. |
 | `video.fps` | Set the video ACK rate limit (0–60; default 20, 0 disables the limit). |
 | `video.gate.off` | Disable decoder-paced video ACKs; the rate limit still applies. |
+| `video.trailing-aud` | Experimental: send an early H.264 frame separator on the stock video path. Host parser only; no confirmed head-unit latency improvement. |
 | `video.drop-idr` | Experimental: request a fresh keyframe after a video queue drop by briefly cycling phone video focus. Off by default; not yet car-tested. |
 | `tls-allow-date-errors` | Allow expired or not-yet-valid phone certificates; other certificate checks remain enforced. |
 | `incident-logging` | Enable bounded persistent incident snapshots and event logs. |
