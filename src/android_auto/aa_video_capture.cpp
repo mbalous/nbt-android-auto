@@ -454,7 +454,7 @@ struct Capture {
     unsigned received; // every video frame from the phone, both modes (freeze watch; frames counts capture mode only)
     long long max_usb_in_ms, max_usb_to_socket_ms, max_usb_out_ms;
     long long usb_in_started, usb_to_socket_started, usb_out_started;
-    bool live, native_focus_pending;
+    bool live, native_focus_pending, trailing_aud;
     std::string video_token;
     const char* video_control;
     const char* video_status;
@@ -465,7 +465,7 @@ struct Capture {
                 read_size(NBT_CAPTURE_MAX_TRANSFER), bytes(0), frames(0), configs(0), frame_limit(300), received(0),
                 max_usb_in_ms(0), max_usb_to_socket_ms(0), max_usb_out_ms(0),
                 usb_in_started(-1), usb_to_socket_started(-1), usb_out_started(-1),
-                live(false), native_focus_pending(false), video_control(NBT_VIDEO_CONTROL),
+                live(false), native_focus_pending(false), trailing_aud(false), video_control(NBT_VIDEO_CONTROL),
                 video_status(NBT_VIDEO_STATUS), session(0)
     {
         pthread_mutex_init(&mutex, 0);
@@ -504,6 +504,19 @@ void clear_live_queue(Capture* c)
 // session thread: never blocks on the decoder
 void live_enqueue(Capture* c, const uint8_t* p, size_t n, bool config, uint64_t token)
 {
+    // An AUD marks the next picture. With an early separator, omit an incoming leading AUD
+    // so two consecutive separators do not create an empty access unit.
+    static const uint8_t delimiter[] = {0, 0, 0, 1, 0x09, 0xf0};
+    const size_t aud_size = !config && c->trailing_aud ? sizeof(delimiter) : 0;
+    if (aud_size && n >= 9 && p[0] == 0 && p[1] == 0) {
+        const size_t header = p[2] == 1 ? 3 : p[2] == 0 && p[3] == 1 ? 4 : 0;
+        const size_t next = header + 2;
+        if (header && n > next + 3 && (p[header] & 31) == 9 && p[next] == 0 && p[next + 1] == 0 &&
+            (p[next + 2] == 1 || (n > next + 4 && p[next + 2] == 0 && p[next + 3] == 1))) {
+            p += next;
+            n -= next;
+        }
+    }
     LiveQueue& q = c->queue;
     pthread_mutex_lock(&q.m);
     if (config) {
@@ -533,8 +546,10 @@ void live_enqueue(Capture* c, const uint8_t* p, size_t n, bool config, uint64_t 
         if (pad < 0 || pad > 65536)
             pad = 0;
     }
-    const size_t padded_size = !config && pad > 0 && n + 6 < (size_t)pad ? (size_t)pad : n;
-    const bool over_budget = q.bytes + padded_size > kLiveBudget;
+    const size_t payload_size = n + aud_size;
+    const size_t padded_size = !config && pad > 0 && payload_size + 6 < (size_t)pad ? (size_t)pad : payload_size;
+    const size_t queued_size = padded_size + (recovering ? q.recovery_config.size() : 0);
+    const bool over_budget = q.bytes + queued_size > kLiveBudget;
     const bool restart = config || ((q.dropping || over_budget) && has_idr(p, n));
     if (q.dropping && !restart) {
         ++q.dropped;
@@ -554,7 +569,7 @@ void live_enqueue(Capture* c, const uint8_t* p, size_t n, bool config, uint64_t 
             return;
         }
         // a fresh IDR/config does not fit: throw away the old backlog, the decoder restarts on this picture
-        while (!q.items.empty() && q.bytes + padded_size > kLiveBudget) {
+        while (!q.items.empty() && q.bytes + queued_size > kLiveBudget) {
             q.bytes -= q.items.front().data.size();
             video_consumed(c, q.items.front().token);
             q.items.pop_front();
@@ -566,17 +581,19 @@ void live_enqueue(Capture* c, const uint8_t* p, size_t n, bool config, uint64_t 
         q.keyframe_wanted = false;
     q.items.push_back(LiveItem(token));
     std::vector<uint8_t>& v = q.items.back().data;
-    v.reserve(padded_size + (recovering ? q.recovery_config.size() : 0));
+    v.reserve(queued_size);
     if (recovering)
         v.insert(v.end(), q.recovery_config.begin(), q.recovery_config.end());
     v.insert(v.end(), p, p + n);
-    if (padded_size > n) {
-        const size_t fill = padded_size - n - 6;
+    if (padded_size > payload_size) {
+        const size_t fill = padded_size - payload_size - 6;
         static const uint8_t head[5] = {0, 0, 0, 1, 0x0c}; // start code + NAL header type 12 (filler data)
         v.insert(v.end(), head, head + 5);
         v.insert(v.end(), fill, (uint8_t)0xff);
         v.push_back(0x80); // rbsp trailing bits
     }
+    if (aud_size)
+        v.insert(v.end(), delimiter, delimiter + aud_size);
     q.bytes += v.size();
     pthread_cond_signal(&q.cv);
     pthread_mutex_unlock(&q.m);
@@ -1236,6 +1253,8 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
             }
         }
         c.live = true;
+        const char* aud = getenv("NBT_AA_TRAILING_AUD");
+        c.trailing_aud = aud && !strcmp(aud, "1");
         c.live_fifo = live_fifo;
         const char* video_token = getenv("NBT_AA_VIDEO_SESSION");
         if (video_token)

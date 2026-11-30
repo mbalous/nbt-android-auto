@@ -61,6 +61,27 @@ jobs:
         run: python3 scripts/build_open.py --output-dir build/open-ci
       - name: Check HMI link contract and artifact contents
         run: python3 scripts/check_hmi_contract.py build/open-ci --negative-link-test
+      - name: Assemble and verify a test-only installer payload
+        run: |
+          mkdir "$RUNNER_TEMP/fixture-pems"
+          for name in cert key ca; do
+            printf 'Non-deployable CI fixture: %s\n' "$name" > "$RUNNER_TEMP/fixture-pems/$name.pem"
+          done
+          python3 installer/make_payload.py ci-only --built build/open-ci --pem-dir "$RUNNER_TEMP/fixture-pems"
+          PYTHONPATH=installer python3 - <<'PY'
+          from pathlib import PurePosixPath
+          from nbt_aa_installer import load_manifest
+
+          expected = set("""native_service nbt_android_auto nbt_knob nbt_hwvideo decode_runner nbt_cluster
+              audioconn accessory_window fifo_http cert.pem key.pem ca.pem boot.sh restart.sh incident.sh
+              libNbtAndroidAuto.so NbtAndroidAuto.xml NbtAndroidAuto_ALL_Texts.zip NbtAndroidAuto_ALL_Images.zip
+              NbtAndroidAuto.manifest nbt_reset""".split())
+          manifest = load_manifest()
+          names = {PurePosixPath(entry["target"]).name for entry in manifest["files"]}
+          optional = {"mfl-default.map"}
+          if not expected <= names <= expected | optional:
+              raise SystemExit(f"Unexpected payload contents: missing={expected - names}, extra={names - expected - optional}")
+          PY
       - name: Compile resource-manager ABI probe
         run: toolchain/qnx-open i486-pc-nto-qnx6.5.0-gcc -Wall -o /repo/build/open-ci/resource-abi-probe /repo/toolchain/probes/resource_abi_probe.c
       - name: Exercise real-framework mode with synthetic libraries
@@ -138,6 +159,12 @@ jobs:
           else
             python3 scripts/test_host.py
           fi
+      - name: Compare stock video idle-frame candidates with a host parser
+        if: matrix.mode == 'standard'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          python3 experiments/hwvideo-bringup/compare_annexb_idle.py
 
   python:
     name: Python checks

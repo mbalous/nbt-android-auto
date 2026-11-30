@@ -138,6 +138,29 @@ void test_live_stream()
     expect_live_output(c, expected);
 }
 
+void test_trailing_delimiter()
+{
+    Capture c;
+    c.live = true;
+    c.trailing_aud = true;
+    config(kConfig, sizeof(kConfig), &c);
+    const uint8_t picture[] = {
+        0, 0, 0, 1, 0x09, 0x10,
+        0, 0, 0, 1, 0x41, 0xaa
+    };
+    feed_video(picture, sizeof(picture), 42, &c);
+    require(c.frames == 1 && c.queue.items.size() == 2 && c.queue.bytes == sizeof(kConfig) + 24,
+            "delimiter fits inside the padded frame without an extra queue item");
+    const uint8_t expected_frame[] = {
+        0, 0, 0, 1, 0x41, 0xaa,
+        0, 0, 0, 1, 0x0c, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x80,
+        0, 0, 0, 1, 0x09, 0xf0
+    };
+    std::vector<uint8_t> expected(kConfig, kConfig + sizeof(kConfig));
+    expected.insert(expected.end(), expected_frame, expected_frame + sizeof(expected_frame));
+    expect_live_output(c, expected);
+}
+
 void test_live_recovery()
 {
     Capture c;
@@ -516,6 +539,7 @@ int main()
     require(setenv("NBT_AA_PAD", "24", 1) == 0, "set test padding");
     test_diagnostic_capture();
     test_live_stream();
+    test_trailing_delimiter();
     test_live_recovery();
     test_drop_keyframe_request();
     test_video_ack_queue();

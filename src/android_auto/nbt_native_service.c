@@ -1132,6 +1132,7 @@ int main(int argc, char** argv)
      * (decode_runner "screen"), nbt_hwvideo asks VideoApp for the video connection and shows it in front of iDrive.
      * No YUV FIFO, no RGBA conversion, no WAL sprites. Takes precedence over wal.args. */
     hw = access("hw.mode", F_OK) == 0 && access("nbt_hwvideo", X_OK) == 0;
+    setenv("NBT_AA_TRAILING_AUD", hw && !*shadow && access(PKG_DIR "video.trailing-aud", F_OK) == 0 ? "1" : "0", 1);
     /* res720 (hardware mode only): the phone sends 1280x720 and draws into rows 0..479 (1280x480, the display shape);
      * the decoder crops these rows. Sharper vertically than 800x300; the capture stays 800x480. */
     res720 = hw && access("res720", F_OK) == 0;
