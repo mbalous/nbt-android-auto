@@ -13,6 +13,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  audio-pacing-study:
+    name: Audio pacing simulation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Compare synthetic packet pacing
+        run: python3 scripts/audio_pacing_study.py
+      - name: Upload simulation results
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: audio-pacing-study-${{ github.sha }}
+          path: build/audio-pacing-study.json
+          if-no-files-found: error
+          retention-days: 14
+
   qnx-cross-build:
     name: Open QNX cross-build
     runs-on: ubuntu-24.04
