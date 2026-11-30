@@ -66,6 +66,72 @@ int main(void) {
 
 
 class IncidentTests(unittest.TestCase):
+    def test_gpu_watch_uses_bounded_incident_collection_once_per_boot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            pkg, ram, runtime, bin_dir = (root / n for n in ("pkg", "ram", "runtime", "bin"))
+            for path in (pkg, ram, runtime, bin_dir):
+                path.mkdir()
+            (pkg / "gpu-watch").touch()
+            (pkg / "incident-logging").touch()
+            base, stream = root / "base", root / "stream"
+            base.write_text("old NvGpuNotifierWait\n")
+            stream.write_text("old NvGpuNotifierWait\nnew Notifier wait timeout\nnew stuck semaphore\n")
+            slog = bin_dir / "sloginfo"
+            slog.write_text('#!/bin/sh\nif test "$1" = -w; then cat "$STREAM"; '
+                            'else test -p /dev/stdout || exit 1; cat "$BASE"; fi\n')
+            slog.chmod(0o700)
+            pidin = bin_dir / "pidin"
+            pidin.write_text("#!/bin/sh\nexit 0\n")
+            pidin.chmod(0o700)
+            def adapted(path):
+                text = (ROOT / path).read_text()
+                text = text.replace("P=/var/opt/hmi/data/rw/NbtAndroidAutoRT", "P=" + shlex.quote(str(pkg)))
+                text = text.replace("R=/fs/ram3/nbt-aa-native", "R=" + shlex.quote(str(runtime)))
+                return text.replace("/fs/ram3/", str(ram) + "/")
+            (pkg / "incident.sh").write_text(adapted("scripts/nbt-aa-incident.sh"))
+            watcher = root / "watch.sh"
+            watcher.write_text(adapted("scripts/nbt-aa-gpu-watch.sh"))
+            env = dict(os.environ, PATH=str(bin_dir) + os.pathsep + os.environ["PATH"],
+                       BASE=str(base), STREAM=str(stream))
+            result = subprocess.run(["sh", str(watcher)], env=env, text=True, capture_output=True, timeout=10)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("stream ended", result.stderr)
+            incidents = list((pkg / "incidents").glob("*-gpu-hang-*.txt"))
+            self.assertEqual(len(incidents), 1)
+            self.assertLessEqual(incidents[0].stat().st_size, 256 * 1024)
+            self.assertTrue((ram / "nbt-aa-gpu-captured").exists())
+            self.assertFalse((ram / "nbt-aa-gpu-watch.lock").exists())
+            subprocess.run(["sh", str(watcher)], env=env, capture_output=True, timeout=10)
+            self.assertEqual(len(list((pkg / "incidents").glob("*-gpu-hang-*.txt"))), 1)
+            (ram / "nbt-aa-gpu-watch.lock").mkdir()
+            locked = subprocess.run(["sh", str(watcher)], env=env, text=True, capture_output=True, timeout=10)
+            self.assertNotEqual(locked.returncode, 0)
+            self.assertIn("already active", locked.stderr)
+
+    def test_gpu_watch_reports_initial_log_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            pkg, ram, runtime, bin_dir = (root / n for n in ("pkg", "ram", "runtime", "bin"))
+            for path in (pkg, ram, runtime, bin_dir):
+                path.mkdir()
+            (pkg / "gpu-watch").touch()
+            (pkg / "incident-logging").touch()
+            slog = bin_dir / "sloginfo"
+            slog.write_text("#!/bin/sh\nexit 1\n")
+            slog.chmod(0o700)
+            text = (ROOT / "scripts/nbt-aa-gpu-watch.sh").read_text()
+            text = text.replace("P=/var/opt/hmi/data/rw/NbtAndroidAutoRT", "P=" + shlex.quote(str(pkg)))
+            text = text.replace("R=/fs/ram3/nbt-aa-native", "R=" + shlex.quote(str(runtime)))
+            text = text.replace("/fs/ram3/", str(ram) + "/")
+            watcher = root / "watch.sh"
+            watcher.write_text(text)
+            env = dict(os.environ, PATH=str(bin_dir) + os.pathsep + os.environ["PATH"])
+            result = subprocess.run(["sh", str(watcher)], env=env, text=True, capture_output=True, timeout=10)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("cannot read initial system log", result.stderr)
+            self.assertFalse((ram / "nbt-aa-gpu-watch.lock").exists())
+
     def test_session_summaries_are_opt_in_attributed_and_bounded(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
