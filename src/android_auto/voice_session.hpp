@@ -16,23 +16,33 @@ namespace nbt {
 
 class VoiceWindow {
 public:
-    VoiceWindow() : active_(false), requested_(false), stopped_(0), last_audio_(0) {}
+    VoiceWindow() : active_(false), requested_(false), mic_(false), stopped_(0), last_audio_(0) {}
     void request(bool on, long long now) {
+        const bool held = requested_ || mic_;
         requested_ = on;
-        if (on) { active_ = true; stopped_ = 0; last_audio_ = now; }
-        else if (active_) stopped_ = now;
+        update(held, now);
+    }
+    void microphone(bool on, long long now) {
+        const bool held = requested_ || mic_;
+        mic_ = on;
+        update(held, now);
     }
     void audio(long long now) { if (active_) last_audio_ = now; }
     bool active(long long now, bool queued = false) {
-        if (active_ && !requested_ &&
+        if (active_ && !requested() &&
             (now - stopped_ >= 2500 || (!queued && now - stopped_ >= 400 && now - last_audio_ >= 400)))
             active_ = false;
         return active_;
     }
-    bool requested() const { return requested_; }
-    void clear() { active_ = requested_ = false; }
+    bool requested() const { return requested_ || mic_; }
+    void clear() { active_ = requested_ = mic_ = false; }
 private:
-    bool active_, requested_;
+    void update(bool was_held, long long now) {
+        if (requested()) {
+            if (!was_held) { active_ = true; stopped_ = 0; last_audio_ = now; }
+        } else if (was_held && active_) stopped_ = now;
+    }
+    bool active_, requested_, mic_;
     long long stopped_, last_audio_;
 };
 

@@ -79,6 +79,16 @@ int main(int argc, char** argv) {
     onVoice(false);
     assert(wait_file(NBT_AA_VOICE_FILE, false));
 
+    onMicOpen(true);
+    assert(wait_file(NBT_AA_VOICE_FILE, true));
+    assert(wait_file(kPromptReq, true));
+    onVoice(true);
+    onVoice(false);
+    usleep(500000);
+    assert(access(NBT_AA_VOICE_FILE, F_OK) == 0);
+    onMicOpen(false);
+    assert(wait_file(NBT_AA_VOICE_FILE, false));
+
     g_stop = true;
     assert(pthread_join(writer, 0) == 0);
     g_running = false;

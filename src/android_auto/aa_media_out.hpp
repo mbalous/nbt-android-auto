@@ -46,6 +46,8 @@ void onAudio(uint8_t channel, const uint8_t* pcm, size_t len);
 void onState(uint8_t channel, bool started, uint32_t rate, uint32_t channels);
 // Voice-session callback; does nothing when the prompt output is unavailable.
 void onVoice(bool active);
+// Optional wired microphone open state; callers without wired capture need not use it.
+void onMicOpen(bool open);
 // Set bounded media gain from the car's volume level. Safe across mixer and session threads.
 void setVolume(int percent);
 
