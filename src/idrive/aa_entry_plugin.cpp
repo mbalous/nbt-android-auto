@@ -606,6 +606,9 @@ void TargetPoll::run() {
         else if(!e->holdFocused()){
             if(now_ms()-e->lastHoldMs<1000)touch(kPdcReturn);
             else e->showHold("parking return");
+        }else{
+            unlink(kHidden);
+            plog("parking return: hold state still focused",0);
         }
     }
     if(e->exitPending&&now_ms()>=e->exitDeadlineMs){

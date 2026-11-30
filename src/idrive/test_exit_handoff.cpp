@@ -159,6 +159,17 @@ static void test_parking(bmw::PluginApp& app)
             "cancel queued parking return if driver navigated before polling");
 
     test_unlink(kLeave);
+    test_unlink(kHidden);
+    e.focusMask = 1;
+    pdcStateChanged(1);
+    pdcStateChanged(2);
+    e.target.run();
+    require(!exists(kHidden) && !exists(kPdcReturn) && events.size() == count,
+            "restore visibility without requesting focus if parking left hold focused");
+
+    write_file(kHidden, "");
+    e.focusMask = 0;
+    test_unlink(kLeave);
     g_projectionLostMs = now_ms() - 1500;
     pdcStateChanged(1);
     require(!g_pdcFromAa, "do not return after an old focus loss");
