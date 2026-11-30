@@ -68,6 +68,9 @@ class SessionPackageTests(unittest.TestCase):
             self.assertEqual(session["target"], installer.RT_DIR + "/" + executable)
             self.assertEqual((out / session["source"]).read_bytes(), b"fixture")
             self.assertEqual(build_all.PROGRAMS[executable], "rt")
+            microphone = next(item for item in manifest["files"] if item["source"] == "rt/nbt_mic_worker")
+            self.assertEqual(microphone["target"], installer.RT_DIR + "/nbt_mic_worker")
+            self.assertEqual(build_all.PROGRAMS["nbt_mic_worker"], "rt")
 
             build_script = (ROOT / "scripts/build-qnx.sh").read_text()
             self.assertRegex(build_script, r"-o \$OUT/" + re.escape(executable) + r"\b")

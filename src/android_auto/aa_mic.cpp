@@ -4,7 +4,6 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <stdio.h>
-#include <string.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -18,11 +17,6 @@
 #ifndef NBT_MIC_WORKER
 #define NBT_MIC_WORKER "/var/opt/hmi/data/rw/NbtAndroidAutoRT/nbt_mic_worker"
 #endif
-#ifndef NBT_MIC_OPEN_FILE
-#define NBT_MIC_OPEN_FILE "/fs/ram3/nbt-aa-mic"
-#define NBT_MIC_FAILED_FILE "/fs/ram3/nbt-aa-native/mic.failed"
-#endif
-
 extern char** environ;
 namespace {
 long long monotonicMs() {
@@ -35,18 +29,6 @@ void closeFd(int& fd) {
         if (close(fd)) fprintf(stderr,"AA_MIC close fd failed: %d\n",errno);
         fd=-1;
     }
-}
-void removeMarker(const char* path) {
-    if (unlink(path) && errno!=ENOENT) fprintf(stderr,"AA_MIC remove %s failed: %d\n",path,errno);
-}
-bool marker(const char* path, const char* text) {
-    int fd=open(path,O_WRONLY|O_CREAT|O_TRUNC,0600);
-    if (fd<0) { fprintf(stderr,"AA_MIC create %s failed: %d\n",path,errno); return false; }
-    const size_t size=strlen(text);
-    const bool ok=write(fd,text,size)==(ssize_t)size;
-    const bool closed=close(fd)==0;
-    if (!ok || !closed) fprintf(stderr,"AA_MIC write %s failed: %d\n",path,errno);
-    return ok && closed;
 }
 bool safePipe(int fds[2]) {
     if (pipe(fds)) return false;
@@ -97,11 +79,13 @@ MicCapture::~MicCapture() {
     pthread_mutex_destroy(&mutex_);
 }
 bool MicCapture::start(AASession& session, StopRequested removed, void* context) {
-    removeMarker(NBT_MIC_OPEN_FILE);
-    removeMarker(NBT_MIC_FAILED_FILE);
     session_=&session;removed_=removed;context_=context;
     const int rc=pthread_create(&thread_,0,threadEntry,this);
-    if (rc) { fprintf(stderr,"AA_MIC controller thread failed rc=%d\n",rc);return false; }
+    if (rc) {
+        fprintf(stderr,"AA_MIC controller thread failed rc=%d\n",rc);
+        failed_=true;
+        return false;
+    }
     threadOn_=true;
     session.setMicRequestCallback(request,this);
     return true;
@@ -111,18 +95,28 @@ void MicCapture::arm() {
     armed_=true;
     pthread_mutex_unlock(&mutex_);
 }
+bool MicCapture::isOpen() {
+    pthread_mutex_lock(&mutex_);
+    const bool opened=opened_;
+    pthread_mutex_unlock(&mutex_);
+    return opened;
+}
+bool MicCapture::hasFailed() {
+    pthread_mutex_lock(&mutex_);
+    const bool failed=failed_;
+    pthread_mutex_unlock(&mutex_);
+    return failed;
+}
 void MicCapture::closePipes() {
     closeFd(control_);
     closeFd(pcm_);
     used_=0;
     opened_=false;
-    removeMarker(NBT_MIC_OPEN_FILE);
     if (pid_ && closeAt_<0) closeAt_=monotonicMs();
 }
 void MicCapture::markFailure(const char* reason) {
     fprintf(stderr,"AA_MIC %s\n",reason);
     failed_=true;
-    marker(NBT_MIC_FAILED_FILE,reason);
 }
 void MicCapture::request(bool on, void* user) {
     MicCapture* m=static_cast<MicCapture*>(user);
@@ -131,7 +125,6 @@ void MicCapture::request(bool on, void* user) {
         m->wanted_=on;
         ++m->generation_;
         m->failed_=false;
-        removeMarker(NBT_MIC_FAILED_FILE);
         if (!on) m->closePipes();
     }
     pthread_mutex_unlock(&m->mutex_);
@@ -147,7 +140,7 @@ void MicCapture::run() {
         pthread_mutex_lock(&mutex_);
         if (now<0 || removed || (armed_ && !session_->isActive())) {
             if (!disconnected_) fprintf(stderr,"AA_MIC stopping on disconnect or clock failure\n");
-            disconnected_=true;wanted_=false;closePipes();
+            disconnected_=true;wanted_=false;failed_=now<0;closePipes();
         }
         if (quit_) closePipes();
         if (pid_) {
@@ -177,10 +170,7 @@ void MicCapture::run() {
                 if (n>0) {
                     used_+=(size_t)n;
                     if (used_==sizeof(bytes_)) {
-                        if (!opened_) {
-                            opened_=marker(NBT_MIC_OPEN_FILE,"open\n");
-                            if (!opened_) { markFailure("cannot record microphone open state");closePipes();break; }
-                        }
+                        opened_=true;
                         session_->postMicData(bytes_,sizeof(bytes_));
                         used_=0;
                     }
@@ -227,11 +217,12 @@ void MicCapture::run() {
 void MicCapture::stop() {
     if (!threadOn_) return;
     pthread_mutex_lock(&mutex_);
-    quit_=true;wanted_=false;closePipes();
+    quit_=true;wanted_=false;failed_=false;closePipes();
     pthread_mutex_unlock(&mutex_);
     pthread_join(thread_,0);
     threadOn_=false;
-    removeMarker(NBT_MIC_OPEN_FILE);
-    removeMarker(NBT_MIC_FAILED_FILE);
+    pthread_mutex_lock(&mutex_);
+    failed_=false;
+    pthread_mutex_unlock(&mutex_);
 }
 }

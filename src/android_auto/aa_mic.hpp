@@ -16,6 +16,9 @@ public:
     ~MicCapture();
     bool start(AASession& session, StopRequested removed, void* context);
     void arm();
+    bool isOpen();
+    bool hasFailed();
+    // The session must be stopped before this object is destroyed.
     void stop();
 private:
     MicCapture(const MicCapture&);

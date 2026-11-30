@@ -32,6 +32,20 @@ void require(bool ok, const char* message)
         fprintf(stderr, "Capture output: %s\n", message);
         exit(1);
     }
+    void test_mic_opt_in()
+    {
+        char path[]="/tmp/nbt-mic-opt-in-XXXXXX";
+        int fd=mkstemp(path);
+        require(fd>=0, "create microphone opt-in fixture");
+        close(fd);
+        require(wired_mic_enabled(true,path), "regular opt-in enables live microphone");
+        require(!wired_mic_enabled(false,path), "diagnostic capture must not enable microphone");
+        require(unlink(path)==0, "remove microphone opt-in");
+        require(!wired_mic_enabled(true,path), "microphone must default off");
+        require(symlink("/dev/null",path)==0, "create microphone opt-in symlink");
+        require(!wired_mic_enabled(true,path), "symlink must not enable microphone");
+        require(unlink(path)==0, "remove microphone opt-in symlink");
+    }
 }
 
 void expect_bytes(int fd, const void* data, size_t size)
@@ -514,6 +528,7 @@ int main()
     alarm(25);
     signal(SIGPIPE, SIG_IGN);
     require(setenv("NBT_AA_PAD", "24", 1) == 0, "set test padding");
+    test_mic_opt_in();
     test_diagnostic_capture();
     test_live_stream();
     test_live_recovery();
