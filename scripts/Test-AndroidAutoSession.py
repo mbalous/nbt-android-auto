@@ -14,7 +14,7 @@ import tarfile
 import tempfile
 import time
 import uuid
-from aa_session_overlay import harden_session
+from aa_session_overlay import add_voice_callback, harden_session
 from build_all import NBT_AAD_REVISION
 from aa_usb_bundle import add_usb_headers
 
@@ -144,6 +144,8 @@ static int endedAdd(int value) {
     files["reference/src/video_acks.hpp"] = (ROOT / "src/android_auto/video_acks.hpp").read_bytes()
     session_path = "reference/src/aa_session.cpp"
     files[session_path] = harden_session(files[session_path].decode().replace("\r\n", "\n")).encode()
+    session_header = "reference/src/aa_session.hpp"
+    files[session_header] = add_voice_callback(files[session_header].decode().replace("\r\n", "\n")).encode()
     prepare_audio_sources(files)
     files["test_tls_memory.cpp"] = (ROOT / "src/android_auto/test_tls_memory.cpp").read_bytes()
     files["test_session_protocol.cpp"] = (ROOT / "src/android_auto/test_session_protocol.cpp").read_bytes()
