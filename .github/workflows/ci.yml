@@ -110,6 +110,13 @@ jobs:
         mode: [standard, sanitizers]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Fetch pinned NBT-AAD test sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Sq00ky/Supra-iDrive6-Android-Auto
+          ref: cd1d9f87e330f90109068d8ccc3f7fd61f945d89
+          path: .local/reference-nbt-aad
+          persist-credentials: false
       - name: Build and run host tests
         env:
           CXX: clang++
