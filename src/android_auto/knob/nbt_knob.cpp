@@ -143,9 +143,7 @@ pthread_mutex_t g_backMx = PTHREAD_MUTEX_INITIALIZER;
 uint16_t g_ccsSrc = 0, g_ccsDst = 0;
 uint8_t g_ccsCounter = 0;
 bool g_counterKnown = false;
-long long g_ownKeyUntil = 0;
-uint16_t g_ownSrc = 0, g_ownDst = 0, g_ownDevice = 0;
-uint8_t g_ownBit = 0, g_ownDownCounter = 0, g_ownUpCounter = 0;
+uint16_t g_ownDevice = 0;
 TerminalKeys g_terminalKeys;
 uint8_t g_rekey = 0;
 bool g_rekeyReady = false;
@@ -157,17 +155,12 @@ bool filterController(const nbt::most::View& m, void*) {
     // The MOST server can return a transmitted C20 with this client's device as its source.
     const bool self=m.fblock==0xE5 && m.inst==1 && m.fkt==0xC20 && m.op==0xC &&
         g_ownDevice && m.src==g_ownDevice;
-    const bool match=self || (nowMs()<g_ownKeyUntil && m.fblock==0xE5 && m.inst==1 &&
-        m.fkt==0xC20 && m.op==0xC && m.len==7 &&
-        m.src==g_ownSrc && m.dst==g_ownDst &&
-        m.data[0]==1 && m.data[1]==0x1D && m.data[4]==0 && m.data[5]==0 && m.data[6]==g_ownBit &&
-        ((m.data[3]==1 && m.data[2]==g_ownDownCounter) || (m.data[3]==0 && m.data[2]==g_ownUpCounter)));
-    if(!match && m.fblock==0xE5 && m.inst==1 && (m.fkt==0xC20||m.fkt==0xC10) && m.op==0xC &&
+    if(!self && m.fblock==0xE5 && m.inst==1 && (m.fkt==0xC20||m.fkt==0xC10) && m.op==0xC &&
        m.len>=7 && m.data[2]!=0xFF && (!g_ownDevice || m.src!=g_ownDevice)){
         g_ccsSrc=m.src;g_ccsDst=m.dst;g_ccsCounter=m.data[2];g_counterKnown=true;
     }
     pthread_mutex_unlock(&g_backMx);
-    return match;
+    return self;
 }
 
 uint8_t nextCounter(uint8_t c) { c = (uint8_t)(c + 1); return c == 0xFF ? 0 : c; }   // 0xFF = "ignore" (firmware)
@@ -511,7 +504,7 @@ void terminalLink(nbt::most::LinkState state, void*) {
     if(state==nbt::most::kUp)return;
     pthread_mutex_lock(&g_backMx);
     terminalAction(TerminalKeys::CANCEL);
-    g_ccsSrc=g_ccsDst=g_ownDevice=0;g_counterKnown=false;g_ownKeyUntil=0;
+    g_ccsSrc=g_ccsDst=g_ownDevice=0;g_counterKnown=false;
     pthread_mutex_unlock(&g_backMx);
 }
 
@@ -526,8 +519,7 @@ bool sendHmiKey(nbt::most::Client& most, uint8_t bit, bool parking) {
     const uint16_t src=g_ccsSrc, dst=g_ccsDst;
     const uint8_t c1=nextCounter(g_ccsCounter), c2=nextCounter(c1);
     g_ccsCounter=c2;
-    g_ownSrc=src;g_ownDst=dst;g_ownDevice=(uint16_t)most.deviceId();
-    g_ownBit=bit;g_ownDownCounter=c1;g_ownUpCounter=c2;g_ownKeyUntil=nowMs()+1000;
+    g_ownDevice=(uint16_t)most.deviceId();
     pthread_mutex_unlock(&g_backMx);
     if(parking && (access(NBT_AA_LEAVE_FILE,F_OK)==0 || access(NBT_AA_HIDDEN_FILE,F_OK)!=0))
         return false;
