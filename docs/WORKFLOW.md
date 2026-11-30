@@ -24,7 +24,8 @@ the `ssh` command. On WSL, ensure the ENET link-local network (`169.254.199.99`)
 via WSL mirrored networking).
 
 The [serial SSH guide](SSH-ACCESS-SERIAL.md#enabling-ssh) documents the default root password. To enable SSH, see
-[README.md](../README.md#enable-ssh) or the serial guide.
+[README.md](../README.md#enable-ssh) or the serial guide. An upstream contributor also reported success with
+the [Bimmerfest SSH guide](https://www.bimmerfest.com/threads/enable-ssh.1495527/).
 
 The password may have been changed. Treat it as sensitive: do not put it in commands, process arguments, logs, new files
 or responses. For interactive access, use the SSH prompt. For noninteractive access, use a protected pipe or file

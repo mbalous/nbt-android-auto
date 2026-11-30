@@ -16,3 +16,4 @@ the historical builds.
 | `hwvideo-bringup/` | Test scripts used to find the stock hardware video path (Cinemo `NmeDeviceScreen`, VideoApp over MOST) | Led to the current solution (`src/android_auto/knob/nbt_hwvideo.cpp`). |
 | `hello-plugin/` | The first "Hello NBT" menu entry, used to learn the HMI plugin format | Basis of the current plugin (`src/idrive/aa_entry_plugin.cpp`). |
 | `audio/` | Probes for playing sound through the head unit's audio inputs | **Open topic.** Starting point for Android Auto audio, see [docs/AA-AUDIO-PLAN.md](../docs/AA-AUDIO-PLAN.md). |
+| [Upstream audio trials](../docs/history/UPSTREAM-ANDROID-AUTO-AUDIO.md) | Historical bench and USB snap-in trials | Reference only; no trial code or vehicle setup is shipped. |

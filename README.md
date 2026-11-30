@@ -35,6 +35,10 @@ The optional browser audio route and source switching still need vehicle testing
 next session to fall back to Bluetooth. Software volume on `f6` may be attenuated again by the car; see
 [configuration](#configuration-and-diagnostics). The experimental wired microphone and coding viewer are not included.
 
+Android Auto is wired-only in this fork. An upstream user [reported](https://github.com/JayJay3071/nbt-android-auto/issues/3)
+that an external USB wireless Android Auto adapter worked on an F11 with occasional disconnects. That setup has not
+been verified in this fork.
+
 ## Requirements
 
 - Original BMW NBT, not NBT Evo or CIC.
