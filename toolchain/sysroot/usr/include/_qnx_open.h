@@ -1,7 +1,7 @@
 /* Open QNX 6.5.0 x86 sysroot: shared base types.
  * Written for this project from the public QNX 6.5.0 Library Reference and checked against binaries
- * built with the original SDP. Not QNX code. Only what this project needs; ABI-compatible with
- * libc.so.3 on the head unit (i386, little-endian, ILP32). */
+ * built with the original SDP. Not QNX code. Only what this project needs; intended for
+ * libc.so.3 on the head unit (i386, little-endian, ILP32), with ABI coverage still incomplete. */
 #ifndef _QNX_OPEN_H
 #define _QNX_OPEN_H
 #ifdef __cplusplus
