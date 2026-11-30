@@ -3,9 +3,23 @@
 ## This project
 
 NBT Android Auto is licensed under the PolyForm Noncommercial License 1.0.0 (see [LICENSE](LICENSE),
-`SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0`).
+`SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0`), except the GPU watcher described below.
 
 Required Notice: Copyright (c) 2026 the NBT Android Auto contributors
+
+## GPU watcher
+
+`scripts/nbt-aa-gpu-watch.sh` is adapted from Valinet's `scripts/nbt-gpu-watch.sh`, copyright
+(C) 2026 Valentin Radu. It is licensed under GPL-3.0-only; see
+[LICENSE-GPL-3.0.txt](LICENSE-GPL-3.0.txt). It is distributed without warranty.
+
+Additional permission under GNU GPL version 3 section 7: If you modify this program, or any covered
+work, by linking or combining it with the libraries of the BMW NBT head unit (its operating system
+and its NVIDIA multimedia and window libraries, such as `libnmsdk.so`, `libKD.so` and
+`libwal_nvidia.so`, and the libraries they use), containing parts covered by the terms of their own
+licenses, the licensors of this program grant you additional permission to convey the resulting
+work. Corresponding Source for a non-source form of such a combination shall not include the source
+code for the parts of those libraries.
 
 ## NBT-AAD
 

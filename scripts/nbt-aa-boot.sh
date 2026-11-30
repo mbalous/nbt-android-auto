@@ -132,6 +132,14 @@ if test ! -e /fs/ram3/nbt-aa-booted; then
   echo 1 > /fs/ram3/nbt-aa-booted
 fi
 mkdir -p $L
+if test -e "$P/gpu-watch"; then
+  if test -e "$P/incident-logging" && test -f "$P/gpu-watch.sh"; then
+    sh "$P/gpu-watch.sh" </dev/null >>"$LOG" 2>&1 &
+    echo "GPU watcher started pid=$!"
+  else
+    echo 'GPU watcher requires incident-logging and gpu-watch.sh'
+  fi
+fi
 # optional passive MOST trace of the cluster graphics terminal (FBlock 0x82) right after the start, when the NBT creates
 # its drawing instances (touch $P/trace-most; writes $L/most-boot-82.txt, 4 minutes, observe only)
 if test -e $P/trace-most -a -x $R/nbt_knob; then

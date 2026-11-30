@@ -37,6 +37,9 @@ FILES = [
     ('rt/boot.sh', RT + '/boot.sh', '700'),
     ('rt/restart.sh', RT + '/restart.sh', '700'),
     ('rt/incident.sh', RT + '/incident.sh', '700'),
+    ('rt/gpu-watch.sh', RT + '/gpu-watch.sh', '700'),
+    ('rt/NOTICE.md', RT + '/NOTICE.md', '644'),
+    ('rt/LICENSE-GPL-3.0.txt', RT + '/LICENSE-GPL-3.0.txt', '644'),
     ('plugin/libNbtAndroidAuto.so', PLUGIN + '/libNbtAndroidAuto.so', '755'),
     ('plugin/NbtAndroidAuto.xml', PLUGIN + '/NbtAndroidAuto.xml', '644'),
     ('plugin/NbtAndroidAuto_ALL_Texts.zip', PLUGIN + '/NbtAndroidAuto_ALL_Texts.zip', '644'),
@@ -55,8 +58,10 @@ def built_files(built, pem_dir):
             source = pem_dir / leaf
         elif name.startswith('plugin/') and leaf != 'libNbtAndroidAuto.so':
             source = resources / leaf
-        elif leaf in ('boot.sh', 'restart.sh', 'incident.sh'):
+        elif leaf in ('boot.sh', 'restart.sh', 'incident.sh', 'gpu-watch.sh'):
             source = REPO / 'scripts' / ('nbt-aa-' + leaf)
+        elif leaf in ('NOTICE.md', 'LICENSE-GPL-3.0.txt'):
+            source = REPO / leaf
         else:
             source = programs / leaf
         result.append((source, name, target, mode))

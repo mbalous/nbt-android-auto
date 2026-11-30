@@ -482,6 +482,11 @@ def save_logs(nbt, log, target_zip, root=''):
     if code == 0:
         sources.extend(history + '/' + name for name in out.decode('ascii', 'replace').splitlines()
                        if re.fullmatch(r'run-[0-9]{8}-[0-9]{6}-[0-9]+\.txt', name))
+    incidents = root + RT_DIR + '/incidents'
+    code, out, _ = nbt.run("ls '%s'" % incidents, check=False)
+    if code == 0:
+        sources.extend(incidents + '/' + name for name in out.decode('ascii', 'replace').splitlines()
+                       if re.fullmatch(r'[0-9]{8}-[0-9]{6}-gpu-hang-[0-9]+\.txt', name))
     sources += ['/fs/ram3/nbt-aa-plugin.log', '/fs/ram3/nbt-aa-boot.log', '/fs/ram3/nbt-aa-state', '/fs/ram3/nbt-cluster.log',
                 root + RT_DIR + '/VERSION', root + RT_DIR + '/vid.dpi']
     count = 0

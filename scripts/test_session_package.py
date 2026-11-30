@@ -8,6 +8,7 @@ import socket
 import sys
 import tempfile
 import threading
+import zipfile
 from types import SimpleNamespace
 import unittest
 from unittest import mock
@@ -31,6 +32,25 @@ payload = load_module("make_payload", "installer/make_payload.py")
 
 
 class SessionPackageTests(unittest.TestCase):
+    def test_gpu_incidents_are_included_in_log_export(self):
+        name = "20261130-123456-gpu-hang-123.txt"
+        class Nbt:
+            def run(self, command, **kwargs):
+                if command == "ls '%s/incidents'" % installer.RT_DIR:
+                    return 0, (name + "\n../../other.txt\n").encode(), b""
+                if command == "cat '%s/incidents/%s'" % (installer.RT_DIR, name):
+                    return 0, b"gpu evidence", b""
+                return 1, b"", b""
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "logs.zip"
+            installer.save_logs(Nbt(), lambda _: None, target)
+            with zipfile.ZipFile(target) as archive:
+                paths = archive.namelist()
+                path = (installer.RT_DIR + "/incidents/" + name).lstrip("/")
+                self.assertIn(path, paths)
+                self.assertEqual(archive.read(path), b"gpu evidence")
+                self.assertFalse(any("other.txt" in item for item in paths))
+
     def test_exit_focus_events_target_native_main_menu(self):
         root = ET.parse(ROOT / "src/idrive/NbtAndroidAuto.xml").getroot()
         model = root.find(".//raIntModel[@id='96']")
