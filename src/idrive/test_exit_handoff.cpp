@@ -49,6 +49,8 @@ static std::string test_dir;
 static std::string test_path(const char* path)
 {
     const char prefix[] = "/fs/ram3/";
+    const char persist[] = "/var/opt/hmi/data/rw/NbtAndroidAutoRT/";
+    if (strncmp(path, persist, sizeof(persist)-1) == 0) return test_dir + "/" + (path + sizeof(persist)-1);
     return strncmp(path, prefix, sizeof(prefix)-1) == 0 ? test_dir + "/" + (path + sizeof(prefix)-1) : path;
 }
 static int test_open(const char* path, int flags, ...)
@@ -176,6 +178,35 @@ static void test_parking(bmw::PluginApp& app)
     require(!exists(kPdcReturn) && events.size() == count + 1, "return after parking when no driver exit intervened");
 }
 
+static void test_connection_controls(bmw::PluginApp& app)
+{
+    Entry e;
+    e.app = &app;
+    e.back.app = &app;
+    bmw::Parcel parcel;
+    parcel_bool = true;
+    test_unlink(kGateOn);
+    test_unlink(kRequest);
+    g_entrySeen = false;
+    Entry::connectFocus(&e, parcel);
+    require(!exists(kRequest), "restored connect page cannot request a connection");
+    g_entrySeen = true;
+    write_file(kState, "state=running phone=1\n");
+    e.entrySinceMs = now_ms();
+    Entry::connectFocus(&e, parcel);
+    Entry::bootFocus(&e, parcel);
+    require(!exists(kRequest) && !exists(kGateOn), "transient entry cannot connect or change settings");
+    write_file(kState, "state=waiting_for_phone phone=0\n");
+    Entry::bootFocus(&e, parcel);
+    require(exists(kGateOn), "turn automatic connection off");
+    Entry::connectFocus(&e, parcel);
+    require(exists(kRequest), "explicit connect creates a request");
+    test_unlink(kRequest);
+    e.lastBootToggleMs -= 2100;
+    Entry::bootFocus(&e, parcel);
+    require(!exists(kGateOn), "turn automatic connection on");
+}
+
 int main(int argc, char** argv)
 {
     require(argc == 2, "expected private fixture directory");
@@ -233,6 +264,7 @@ int main(int argc, char** argv)
     test_unlink(kLeave);
     test_unlink(kShowRequest);
     test_parking(app);
+    test_connection_controls(app);
     puts("iDrive exit handoff OK");
     return 0;
 }

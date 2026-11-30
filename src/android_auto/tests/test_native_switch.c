@@ -40,6 +40,50 @@ static void test_reset_target(void)
     check_reset(accessory, usb_retry_target(PHONE_ACCESSORY, 0, 3), 0, "different accessory product at same address");
 }
 
+static void gate_assert(int condition, const char* message)
+{
+    if (!condition) {
+        fprintf(stderr, "connection gate: %s\n", message);
+        exit(1);
+    }
+}
+
+static void test_connection_gate(void)
+{
+    char dir[] = "/tmp/nbt-gate-test-XXXXXX";
+    char request[256], grant[256];
+    ConnectionGate gate = {0};
+    FILE* f;
+    gate_assert(mkdtemp(dir) != NULL, "create fixture");
+    snprintf(request, sizeof(request), "%s/request", dir);
+    snprintf(grant, sizeof(grant), "%s/grant", dir);
+
+    f = fopen(request, "w");
+    gate_assert(f && !fclose(f), "create pending request");
+    gate_assert(!connection_gate(&gate, request, grant, 1, 1, 0, 0, 1000), "wait for phone");
+    gate_assert(!connection_gate(&gate, request, grant, 1, 1, 0, 0, 12000), "keep waiting");
+    gate_assert(!access(request, F_OK), "request survives waiting without a phone");
+    gate_assert(!connection_gate(&gate, request, grant, 1, 1, 1, 0, 12500), "ambiguous devices cannot consume request");
+    gate_assert(!access(request, F_OK), "request survives ambiguous inventory");
+    gate_assert(connection_gate(&gate, request, grant, 1, 1, 1, 1, 13000), "grant attached phone");
+    gate_assert(access(request, F_OK) && !access(grant, F_OK), "consume request and record grant");
+    gate_assert(!connection_gate(&gate, request, grant, 1, 1, 0, 0, 14000), "track disappearance");
+    gate_assert(connection_gate(&gate, request, grant, 1, 1, 1, 1, 17000), "retain grant across re-enumeration");
+    gate_assert(!connection_gate(&gate, request, grant, 1, 1, 0, 0, 18000), "start another absence");
+    f = fopen(request, "w");
+    gate_assert(f && !fclose(f), "new request during absence");
+    gate_assert(!connection_gate(&gate, request, grant, 1, 0, 0, 0, 30000), "failed inventory is not an unplug");
+    gate_assert(!access(grant, F_OK), "failed inventory preserves grant");
+    gate_assert(!connection_gate(&gate, request, grant, 1, 1, 0, 0, 31000), "restart absence clock");
+    gate_assert(!connection_gate(&gate, request, grant, 1, 1, 0, 0, 41001), "expire grant after real absence");
+    gate_assert(access(grant, F_OK) && !access(request, F_OK), "expire grant without dropping new request");
+    gate_assert(connection_gate(&gate, request, grant, 1, 1, 1, 1, 42000), "new request authorizes next attachment");
+    gate_assert(!unlink(grant), "remove grant");
+    gate_assert(!connection_gate(&gate, request, grant, 1, 1, 1, 1, 43000), "disabled auto waits without request");
+    gate_assert(connection_gate(&gate, request, grant, 0, 1, 1, 1, 44000), "enabling auto takes effect live");
+    gate_assert(!unlink(grant) && !rmdir(dir), "remove fixture");
+}
+
 int main(void)
 {
     char path[] = "/tmp/nbt-switch-test-XXXXXX";
@@ -57,5 +101,6 @@ int main(void)
     check_switch(path, "AOA_CONNECT_FAILED code=1\n", AOA_SWITCH_RETRY);
     unlink(path);
     test_reset_target();
+    test_connection_gate();
     return 0;
 }

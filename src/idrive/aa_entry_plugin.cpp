@@ -2,7 +2,7 @@
 //
 // The picture is not drawn by this page: nbt_hwvideo shows the hardware video window in front of the HMI (the very
 // first version used a WAL sprite, see experiments/wal-overlay; some comments below still say so). This page
-//   - opening it creates /fs/ram3/nbt-aa-request (native_service waits for it only with gate.mode, now opt-in: $P/gate-on)
+//   - "Connect" requests a connection when automatic connection is disabled ($P/gate-on)
 //   - shows the connection status (from /fs/ram3/nbt-aa-state, written by native_service at least every 2 s):
 //       no phone / phone found, starting / replug needed / device without Android Auto / several devices / service down
 //   - brings Android Auto to the front as soon as it runs: iDrive is moved to the inert hold state 13 (focusEvent 52),
@@ -18,8 +18,7 @@
 //     belonged to the phone, so iDrive is put straight back on 13 (the presenter waits 300 ms before hiding: no blink).
 //   - MENU / MEDIA / NAV / COM / MAP / OPTION leave the page the iDrive way: the overlay hides, the session keeps running
 //     in the background. Multimedia -> Android Auto then brings the running session to the front at once.
-//   - "Start at boot: on/off" (inert page 35): switches the flag file start-at-boot.off in the package; nbt_knob reads it
-//     when the first session of a boot runs and then brings the picture to the front (show request) - or not.
+//   - "Connect automatically: on/off" (inert page 35): switches the persistent gate-on flag.
 //   - "Restart system" (page 33 asks, its button leads to the inert page 34): reboots the head unit with nbt_reset
 //     (UDS 11 01 through the gateway), formerly the separate NbtReboot plugin ("Restart iDrive" under Multimedia).
 // Hold states 13..20 are nested (see "hold states" below). Loop guard: at most 10 hold events per minute.
@@ -93,9 +92,10 @@ const unsigned kEntryState=10, kHoldState=13, kEvHold=52, kFocus=1, kVisible=11,
 // focus handler stores the mode, restarts the service and sends focus event 53 back to page 10
 const unsigned kMode169State=30, kModeWideState=31, kEvEntry=53, kModel169=6, kModelWide=7;
 const unsigned kRestartState=32;                     // "Android Auto neu starten" -> inert page 32, back to 10
-const unsigned kBootState=35, kBootModel=91;         // "Start at boot" -> inert page 35, back to 10
-const char* const kBootOff="/var/opt/hmi/data/rw/NbtAndroidAutoRT/start-at-boot.off";
-bool bootOn() { return access(kBootOff,F_OK)!=0; }   // default: on (no file)
+const unsigned kBootState=35, kBootModel=91;
+const unsigned kConnectState=36;
+const char* const kGateOn="/var/opt/hmi/data/rw/NbtAndroidAutoRT/gate-on";
+bool bootOn() { return access(kGateOn,F_OK)!=0; }
 const unsigned kEvHoldAlt=54;                        // focus event to hold state 13 (fallback when 52 is ignored)
 // The real reason iDrive "ignored" 52 / 54 (car 2026-11-18, HmiMain3D CFocusEvent::perform @0x88fd70b): every focus
 // event object counts its performs and refuses from the 12th on ("FocusEvent counter > 10"; never reset, only apps with
@@ -445,7 +445,6 @@ public:
         if(focused)g_entrySeen=true;
         if(focused&&!e->stopping){
             if(!e->exitPending&&!g_pdcActive)unlink(kLeave);  // the driver came back on purpose
-            touch(kRequest);
             // User report 2026-11-19: "shows connected but does not open when clicking Android Auto". After popups /
             // side panels the 10-per-minute loop guard was used up and refused every hold, also the one the driver asked
             // for by opening the page. The guard is for automatic loops: an entry that our own hold event did not cause
@@ -471,21 +470,38 @@ public:
         }
         return true;
     }
-    // page 35: switch "Start at boot", back to page 10 (not for a page the HMI restores at boot, not twice within 2 s)
+    // Page 35 toggles automatic connection; never apply a restored or transient action.
     static bool bootFocus(void* self,const bmw::Parcel& p) {
         Entry* e=static_cast<Entry*>(self);
         bool focused=false;p.readBool(focused);
-        plog("start at boot page focus",focused);
+        plog("automatic connection page focus",focused);
         if(!focused||e->stopping)return true;
         const long long tm=now_ms();
-        if(!g_entrySeen)plog("start at boot ignored: page 10 not opened in this boot (restored state)",0);
-        else if(tm-e->lastBootToggleMs<2000)plog("start at boot ignored: switched just before",0);
+        if(!g_entrySeen)plog("automatic connection ignored: restored state",0);
+        else if(e->transientEntryAction())plog("automatic connection ignored during entry transition",0);
+        else if(tm-e->lastBootToggleMs<2000)plog("automatic connection ignored: switched just before",0);
         else{
             e->lastBootToggleMs=tm;
-            if(bootOn())touch(kBootOff); else unlink(kBootOff);
-            plog("start at boot now",bootOn()?1:0);
+            if(bootOn()){
+                int fd=open(kGateOn,O_WRONLY|O_CREAT|O_TRUNC,0644);
+                if(fd<0)plog("automatic connection: cannot disable",errno); else close(fd);
+            }else if(unlink(kGateOn)!=0)plog("automatic connection: cannot enable",errno);
+            plog("automatic connection now",bootOn()?1:0);
         }
         e->shownBoot=0;e->app->post(&e->back,400);
+        return true;
+    }
+    static bool connectFocus(void* self,const bmw::Parcel& p) {
+        Entry* e=static_cast<Entry*>(self);
+        bool focused=false;p.readBool(focused);
+        if(!focused||e->stopping)return true;
+        if(!g_entrySeen||e->transientEntryAction())plog("connect ignored: restored or transient state");
+        else{
+            int fd=open(kRequest,O_WRONLY|O_CREAT|O_TRUNC,0644);
+            if(fd<0)plog("connect: cannot write request",errno);
+            else{close(fd);plog("connect requested");}
+        }
+        e->app->post(&e->back,400);
         return true;
     }
     static bool restartFocus(void* self,const bmw::Parcel& p) {
@@ -533,7 +549,7 @@ public:
         e->lastFocusMs=now_ms();
         plog(focused?"hold focus 1, level":"hold focus 0, level",(int)s->idx);
         e->target.start();
-        if(focused&&!e->exitPending&&!g_pdcActive){unlink(kLeave);unlink(kHidden);touch(kRequest);e->ignoredHolds=0;e->startPolling(500);}
+        if(focused&&!e->exitPending&&!g_pdcActive){unlink(kLeave);unlink(kHidden);e->ignoredHolds=0;e->startPolling(500);}
         else if(focused&&g_pdcActive)touch(kHidden);
         else e->check(150);            // decide after the HMI has finished its transition (see Checker)
         return true;
@@ -788,6 +804,8 @@ bmw::IPluginApp* create(bmw::IDispatcher& d,const char* name,const bmw::Bundle& 
     app->addHandler(kRestartState,kFocus,onRestart);
     bmw::ActionDelegate onBoot={&entry,&Entry::bootFocus};
     app->addHandler(kBootState,kFocus,onBoot);
+    bmw::ActionDelegate onConnect={&entry,&Entry::connectFocus};
+    app->addHandler(kConnectState,kFocus,onConnect);
     entry.shownBoot=0;
     for(unsigned i=0;i<kHoldCount;++i){
         bmw::ActionDelegate onHold={&entry.slots[i],&Entry::holdFocus};
