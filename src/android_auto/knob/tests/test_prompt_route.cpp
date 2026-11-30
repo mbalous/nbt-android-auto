@@ -95,6 +95,12 @@ int main(int argc, char** argv) {
     nbt::car::CcsEvent menu = {};
     menu.kind = 1; menu.what = "MENU"; menu.down = 1;
     onKnob(menu, 0);
+    assert(access("tuikey", F_OK) != 0 && access("hidden", F_OK) != 0 && !g_rekey);
+    menu.down = 0;
+    onKnob(menu, 0);
+    g_ccsSrc=0x3002; g_ccsDst=0x2025; g_ccsCounter=41; g_counterKnown=true;
+    menu.down = 1;
+    onKnob(menu, 0);
     assert(access("tuikey", F_OK) == 0 && access("hidden", F_OK) == 0 && g_rekey == 1);
     menu.down = 0; menu.cancel = 1;
     onKnob(menu, 0);

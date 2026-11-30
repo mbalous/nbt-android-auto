@@ -490,6 +490,10 @@ void terminalAction(int action) {
     if(action & TerminalKeys::SHOW)writeKeyFlag(NBT_AA_SHOW);
     if(action & (TerminalKeys::LEAVE_BACK|TerminalKeys::LEAVE_MENU)){
         if(g_rekey){fprintf(stderr,"[Knob] key handoff already pending\n");return;}
+        if(!g_ccsSrc||!g_ccsDst||!g_counterKnown){
+            fprintf(stderr,"[Knob] key handoff unavailable: controller address/counter unknown\n");
+            return;
+        }
         unlink(NBT_AA_REKEY);
         if(!writeKeyFlag(NBT_AA_LEAVE_FILE)||!writeKeyFlag(NBT_AA_HIDDEN_FILE)||!writeKeyFlag(NBT_AA_TUI_KEY)){
             fprintf(stderr,"[Knob] could not request TerminalUI key handoff\n");
