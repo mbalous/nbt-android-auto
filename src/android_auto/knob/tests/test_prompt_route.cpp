@@ -25,6 +25,14 @@ static void wait_for_child() {
 
 int main(int argc, char** argv) {
     assert(argc == 2 && chdir(argv[1]) == 0);
+    bool radioPressed = false;
+    assert(!radioPress(0, radioPressed));
+    assert(radioPress(2, radioPressed));
+    assert(!radioPress(2, radioPressed));
+    assert(!radioPress(1, radioPressed));
+    assert(!radioPress(0, radioPressed));
+    assert(radioPress(1, radioPressed));
+
     write_file("audioconn",
         "#!/bin/sh\n"
         "if test \"$1\" = -b; then\n"

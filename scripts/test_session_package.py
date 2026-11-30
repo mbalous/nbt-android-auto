@@ -5,6 +5,7 @@ import contextlib
 from pathlib import Path
 import re
 import socket
+import subprocess
 import sys
 import tempfile
 import threading
@@ -31,6 +32,21 @@ payload = load_module("make_payload", "installer/make_payload.py")
 
 
 class SessionPackageTests(unittest.TestCase):
+    def test_hmi_resources_normalize_bom_and_crlf(self):
+        source = ROOT / "src/idrive"
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = Path(directory)
+            script = fixture / "make_aa_entry_resources.py"
+            script.write_bytes((source / script.name).read_bytes())
+            output = fixture / "output"
+            expected = {}
+            for name in ("NbtAndroidAuto.xml", "NbtAndroidAuto.manifest"):
+                expected[name] = (source / name).read_bytes().replace(b"\r\n", b"\n").removeprefix(b"\xef\xbb\xbf")
+                (fixture / name).write_bytes(b"\xef\xbb\xbf" + expected[name].replace(b"\n", b"\r\n"))
+            subprocess.run([sys.executable, str(script), str(output)], check=True)
+            for name, data in expected.items():
+                self.assertEqual((output / name).read_bytes(), data)
+
     def test_exit_focus_events_target_native_main_menu(self):
         root = ET.parse(ROOT / "src/idrive/NbtAndroidAuto.xml").getroot()
         model = root.find(".//raIntModel[@id='96']")
@@ -63,6 +79,8 @@ class SessionPackageTests(unittest.TestCase):
             self.assertFalse(any(path.name == "libAppFramework.A.so" for path in out.rglob("*")))
             self.assertFalse(any(path.name == "nbt_a2i_beep" for path in out.rglob("*")))
             self.assertEqual(manifest["build_provenance"]["hmi_link"], "real")
+            maps = [item["target"] for item in manifest["files"] if item["source"].endswith(".map")]
+            self.assertEqual(maps, [installer.RT_DIR + "/mfl-default.map"])
             session = next(item for item in manifest["files"] if item["source"] == "rt/nbt_android_auto")
             executable = Path(session["source"]).name
             self.assertEqual(session["target"], installer.RT_DIR + "/" + executable)

@@ -115,6 +115,7 @@ changing them, unless noted otherwise.
 | `bt-audio` | Use Bluetooth audio instead of USB. |
 | `aa-volume-off` | Disable software media-volume adjustment. |
 | `prompts-off` | Disable prompts over other car audio sources. |
+| `radio-keys` | Opt into the F07 radio-panel skip map. Not yet verified on this fork; an existing `mfl.map` takes precedence. |
 | `video.fps` | Set the video ACK rate limit (0–60; default 20, 0 disables the limit). |
 | `video.gate.off` | Disable decoder-paced video ACKs; the rate limit still applies. |
 | `video.drop-idr` | Experimental: request a fresh keyframe after a video queue drop by briefly cycling phone video focus. Off by default; not yet car-tested. |
