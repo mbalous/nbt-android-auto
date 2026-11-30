@@ -64,6 +64,7 @@ int main(int argc,char** argv) {
     assert(session.bytes()==after_disconnect);
     mic.stop();
     assert(!mic.isOpen() && !mic.hasFailed());
+    session.disconnect();
 
     unlink("a2i-opened");
     gone.store(0);
@@ -77,6 +78,7 @@ int main(int argc,char** argv) {
     failedSession.request(false);
     assert(wait_state(failed,false,false));
     failed.stop();
+    failedSession.disconnect();
 
     unlink("a2i-opened");
     assert(setenv("TEST_MIC_MODE","start-fail",1)==0);
@@ -88,6 +90,32 @@ int main(int argc,char** argv) {
     assert(startFailedSession.bytes()==0);
     startFailedSession.request(false);
     startFailed.stop();
+    startFailedSession.disconnect();
+
+    unlink("a2i-opened");
+    assert(setenv("TEST_MIC_MODE","notify-fail",1)==0);
+    nbt::AASession notifyFailedSession;
+    nbt::MicCapture notifyFailed;
+    assert(notifyFailed.start(notifyFailedSession,removed,&gone));
+    notifyFailed.arm();notifyFailedSession.request(true);
+    assert(wait_state(notifyFailed,false,true));
+    assert(notifyFailedSession.bytes()==0);
+    notifyFailed.stop();
+    notifyFailedSession.disconnect();
+
+    unlink("a2i-opened");
+    assert(setenv("TEST_MIC_MODE","normal",1)==0);
+    nbt::AASession disconnectedSession;
+    nbt::MicCapture disconnected;
+    assert(disconnected.start(disconnectedSession,removed,&gone));
+    disconnected.arm();disconnectedSession.request(true);
+    assert(wait_bytes(disconnectedSession,0) && wait_state(disconnected,true,false));
+    disconnectedSession.disconnect();
+    assert(wait_state(disconnected,false,false));
+    const size_t after_session_end=disconnectedSession.bytes();
+    usleep(100000);
+    assert(disconnectedSession.bytes()==after_session_end);
+    disconnected.stop();
 
     unlink("a2i-opened");
     assert(setenv("TEST_MIC_MODE","blocked",1)==0);
@@ -96,12 +124,15 @@ int main(int argc,char** argv) {
     assert(blocked.start(blockedSession,removed,&gone));
     blocked.arm();blockedSession.request(true);
     assert(wait_file("a2i-blocked",true));
-    blockedSession.disconnect();
     const long long before=monotonicMs();
     blocked.stop();
     const long long elapsed=monotonicMs()-before;
     assert(elapsed>=0 && elapsed<2500);
     assert(blockedSession.bytes()==0);
     assert(!blocked.isOpen() && !blocked.hasFailed());
+    blockedSession.request(false);blockedSession.request(true);
+    usleep(100000);
+    assert(blockedSession.bytes()==0);
+    blockedSession.disconnect();
     return 0;
 }
