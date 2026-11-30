@@ -45,6 +45,8 @@ if want nbt_android_auto; then
     core/audio_*.o
   echo "== nbt_android_auto"
   cd $A
+  # Compile the experimental controller, but do not link or enable it yet.
+  $CXX $AAINC -DNBT_OPEN_TOOLCHAIN -c aa_mic.cpp -o $W/aa_mic.o
   $CC -Wall -Wextra -DNBT_AA_TLS_HANDSHAKE -DNBT_AA_CAPTURE -c nbt_android_auto.c -o $W/nbt_android_auto.o
   $CXX $AAINC aa_video_capture.cpp aa_audio.cpp aa_media_out.cpp tls_usb_probe.cpp \
     $W/nbt_android_auto.o $W/core/aa_cryptor.o $W/libnbt_aa_core.a \
