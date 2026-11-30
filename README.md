@@ -113,6 +113,7 @@ changing them, unless noted otherwise.
 | `prompts-off` | Disable prompts over other car audio sources. |
 | `video.fps` | Set the video ACK rate limit (0–60; default 20, 0 disables the limit). |
 | `video.gate.off` | Disable decoder-paced video ACKs; the rate limit still applies. |
+| `video.trailing-aud` | Experimental: send an early H.264 frame separator on the stock video path. Host parser only; no confirmed head-unit latency improvement. |
 | `video.drop-idr` | Experimental: request a fresh keyframe after a video queue drop by briefly cycling phone video focus. Off by default; not yet car-tested. |
 | `tls-allow-date-errors` | Allow expired or not-yet-valid phone certificates; other certificate checks remain enforced. |
 | `incident-logging` | Enable bounded persistent incident snapshots and event logs. |
