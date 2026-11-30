@@ -24,6 +24,7 @@ PLUGIN = '/var/opt/hmi/data/rw/Plugins/NbtAndroidAuto'
 FILES = [
     ('rt/native_service', RT + '/native_service', '700'),
     ('rt/nbt_android_auto', RT + '/nbt_android_auto', '700'),
+    ('rt/nbt_mic_worker', RT + '/nbt_mic_worker', '700'),
     ('rt/nbt_knob', RT + '/nbt_knob', '700'),
     ('rt/nbt_hwvideo', RT + '/nbt_hwvideo', '700'),
     ('rt/decode_runner', RT + '/decode_runner', '700'),

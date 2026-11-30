@@ -31,9 +31,9 @@ The controller has noticeable video-buffer delay. Its bridge cannot stop iDrive 
 right tilts can also affect the factory split screen. For an uninterrupted picture, turn off the factory split screen
 in iDrive's OPTION menu and select **Full width** on the Android Auto page.
 
-The optional browser audio route and source switching still need vehicle testing. USB audio failures can cause the
-next session to fall back to Bluetooth. Software volume on `f6` may be attenuated again by the car; see
-[configuration](#configuration-and-diagnostics). The experimental wired microphone and coding viewer are not included.
+The optional browser audio route, source switching and wired microphone still need vehicle testing. USB audio failures
+can cause the next session to fall back to Bluetooth. Software volume on `f6` may be attenuated again by the car; see
+[configuration](#configuration-and-diagnostics). The coding viewer is not included.
 
 ## Requirements
 
@@ -111,6 +111,7 @@ changing them, unless noted otherwise.
 | `bt-audio` | Use Bluetooth audio instead of USB. |
 | `aa-volume-off` | Disable software media-volume adjustment. |
 | `prompts-off` | Disable prompts over other car audio sources. |
+| `wired-mic` | Experimental opt-in car microphone for Android Auto; Bluetooth remains the default without this file. |
 | `video.fps` | Set the video ACK rate limit (0–60; default 20, 0 disables the limit). |
 | `video.gate.off` | Disable decoder-paced video ACKs; the rate limit still applies. |
 | `video.drop-idr` | Experimental: request a fresh keyframe after a video queue drop by briefly cycling phone video focus. Off by default; not yet car-tested. |
@@ -120,6 +121,11 @@ changing them, unless noted otherwise.
 
 Baseline logs and restart snapshots are enabled without these switches. Logs can contain phone and vehicle details;
 review them before sharing. More options and the test checklist are in [CAR-TEST-aa-dev.md](CAR-TEST-aa-dev.md).
+
+The wired microphone is opened only for a phone microphone request and does not save raw audio. It tries
+`/output_mono_MIC_Prepro` first, then channel 2 of `/output_multich_0`; endpoint availability, channel assignment,
+gain and cleanup after a blocked A2I call are not vehicle-verified. Remove `wired-mic` and restart the service to
+disable it. Bluetooth calls remain separate.
 
 For a bug report, use **Save diagnostic logs** in the installer and attach the ZIP to an
 [issue](../../issues/new?template=bug_report.md). Include the car model, build year, NBT software level and phone model.
