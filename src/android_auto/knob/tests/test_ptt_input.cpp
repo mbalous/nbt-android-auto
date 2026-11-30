@@ -37,6 +37,8 @@ int main() {
     assert(events.empty());
     value = 1; message.rxMs = 1000;
     input.onPtt(message);
+    message.rxMs = 1010;
+    input.onPtt(message);  // duplicate receiver copy must not restart the hold timer
     value = 0; message.rxMs = 1750;
     input.onPtt(message);
     input.onPtt(message);
