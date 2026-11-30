@@ -46,7 +46,7 @@
 // iDrive alone. Source from the C03 status below (asked for at start); still unknown = treated as AUX.
 // NBT_WHEEL_AUX_ONLY=0: always forward, as before.
 //
-// Start at boot: once per boot, unless start-at-boot.off exists, request that the HMI shows Android Auto.
+// Request the first running session of a boot to be shown.
 //
 // Pause on source change (2026-11-12, user: phone audio over AUX; music should stop when iDrive switches away from AUX).
 // Car trace 2026-11-12 (AUX -> Bluetooth -> AUX -> Radio -> AUX): on every source switch 100E sends FBlock 03 inst 00
@@ -458,11 +458,9 @@ void onSource(const nbt::most::View& m, void*) {
     }
 }
 
-unsigned g_aaButton = 8;
 bool g_favDone = false;          // once per service life
 long long g_favNextCheck = 0;
 const char* const kFavDone = "/fs/ram3/nbt-aa-fav-done";                          // once per boot
-const char* const kFavOff = "/var/opt/hmi/data/rw/NbtAndroidAutoRT/start-at-boot.off";   // menu: "Start at boot" off
 
 // main thread, every 200 ms until done: the service's public state
 // --- phone starts playing while the source is not AUX: switch the source to AUX (see the header) ---
@@ -483,8 +481,7 @@ void playSwitchIfNeeded(nbt::most::Client& most) {
     requestSource(most, g_auxSource);
 }
 
-void favouritesIfNeeded(nbt::most::Client& most) {
-    (void)most;
+void favouritesIfNeeded() {
     if (g_favDone) return;
     const long long now = nowMs();
     if (now < g_favNextCheck) return;
@@ -496,14 +493,13 @@ void favouritesIfNeeded(nbt::most::Client& most) {
     fclose(f);
     buf[n] = 0;
     if (!strstr(buf, "state=running")) return;
-    g_favDone = true;
-    if (access(kFavDone, F_OK) == 0) { printf("[Knob] start at boot: already done in this boot\n"); return; }
+    if (access(kFavDone, F_OK) == 0) { g_favDone = true; return; }
+    if (FILE* s = fopen("/fs/ram3/nbt-aa-show", "w")) fclose(s);
+    else { perror("[Knob] first session show request"); return; }
     if (FILE* m = fopen(kFavDone, "w")) fclose(m);
-    if (access(kFavOff, F_OK) == 0) { printf("[Knob] start at boot: switched off in the menu\n"); return; }
-    if (g_aaButton) {
-        if (FILE* s = fopen("/fs/ram3/nbt-aa-show", "w")) fclose(s);   // the HMI plugin shows the picture (see the header)
-        printf("[Knob] start at boot: Android Auto to the front (show request)\n");
-    }
+    else { perror("[Knob] first session marker"); return; }
+    g_favDone = true;
+    printf("[Knob] first session: Android Auto to the front (show request)\n");
 }
 
 nbt::most::Msg tiltRightMsg(uint16_t src, uint16_t dst, uint8_t counter, bool down) {
@@ -814,8 +810,6 @@ int main(int argc, char** argv) {
     }
     if (!trace && !most.addRoute(0x20, nbt::most::kAny, 0xC08, nbt::most::kOpStatus, &onVolume, NULL))
         printf("[Knob] no room for the volume route\n");
-    g_aaButton = wheelKey("NBT_AA_FAVORITE", 1);        // now only on (show request) / 0 = off
-    if (trace) g_aaButton = 0;
     g_playAux = wheelKey("NBT_PLAY_AUX", 1) != 0 && !trace;
     g_backGuard = wheelKey("NBT_BACK_GUARD", 1) != 0 && !trace;
     g_tiltGuard = wheelKey("NBT_TILT_GUARD", 1) != 0 && !trace;
@@ -858,7 +852,7 @@ int main(int argc, char** argv) {
         if (most.state() != nbt::most::kUp) subscribed = false;
         else if (!subscribed) subscribed = sourceNotification(most, true);   // answered with the current source
         if (!trace) { sendGuardIfPending(most); sendBackIfPending(most); }
-        favouritesIfNeeded(most);
+        if (!trace) favouritesIfNeeded();
         playSwitchIfNeeded(most);
         if (!trace) promptRouteIfNeeded();
         clock_gettime(CLOCK_MONOTONIC, &t);

@@ -54,11 +54,8 @@ if test -e $P/prompts-off; then touch $R/prompts-off; fi
 if test -e $P/bt-audio; then touch $R/bt-audio; fi
 echo 'audio: mode selected by native_service'
 rm -f $R/wal.args $R/shadow.path
-# No gate (user 2026-11-12): the phone is taken at once, the session runs in the background and the picture stays hidden
-# (/fs/ram3/nbt-aa-hidden) until the Android Auto page is opened. The old behaviour (phone only after the page was opened
-# once): touch $P/gate-on
+# The persistent gate-on setting is read live by native_service.
 rm -f $R/gate.mode
-if test -e $P/gate-on; then touch $R/gate.mode; echo 'gate on'; fi
 DPI=140
 if test -f $P/vid.dpi; then DPI=`sed 1q $P/vid.dpi`; fi
 # picture mode (car-tested 2026-11-08), one flag file in $P, none = classic 800x300 stretched to the whole display:
