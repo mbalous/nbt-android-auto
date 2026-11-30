@@ -33,9 +33,9 @@ in iDrive's OPTION menu and select **Full width** on the Android Auto page.
 When the Android Auto page is hidden, the phone is asked to pause video; reopening the page restores video focus and
 requests a fresh picture. This behavior has not yet been validated on a car.
 
-The optional browser audio route and source switching still need vehicle testing. USB audio failures can cause the
-next session to fall back to Bluetooth. Software volume on `f6` may be attenuated again by the car; see
-[configuration](#configuration-and-diagnostics). The experimental wired microphone and coding viewer are not included.
+The optional browser audio route, source switching and wired microphone still need vehicle testing. USB audio failures
+can cause the next session to fall back to Bluetooth. Software volume on `f6` may be attenuated again by the car; see
+[configuration](#configuration-and-diagnostics). The coding viewer is not included.
 
 Android Auto is wired-only in this fork. An upstream user [reported](https://github.com/JayJay3071/nbt-android-auto/issues/3)
 that an external USB wireless Android Auto adapter worked on an F11 with occasional disconnects. That setup has not
@@ -125,6 +125,7 @@ changing them, unless noted otherwise.
 | `aa-volume-off` | Disable software media-volume adjustment. |
 | `prompts-off` | Disable prompts over other car audio sources. |
 | `radio-keys` | Opt into the F07 radio-panel skip map. Not yet verified on this fork; an existing `mfl.map` takes precedence. |
+| `wired-mic` | Experimental opt-in car microphone for Android Auto; Bluetooth remains the default without this file. |
 | `video.fps` | Set the video ACK rate limit (0–60; default 20, 0 disables the limit). |
 | `video.gate.off` | Disable decoder-paced video ACKs; the rate limit still applies. |
 | `video.trailing-aud` | Experimental: send an early H.264 frame separator on the stock video path. Host parser only; no confirmed head-unit latency improvement. |
@@ -137,6 +138,11 @@ Baseline logs and restart snapshots are enabled without these switches. Logs can
 review them before sharing. More options and the test checklist are in [CAR-TEST-aa-dev.md](CAR-TEST-aa-dev.md).
 `usb-events.txt` captures recent USB controller messages around session transitions seen by the log watcher.
 It can include unrelated bus events and can miss very short sessions.
+
+The wired microphone is opened only for a phone microphone request and does not save raw audio. It tries
+`/output_mono_MIC_Prepro` first, then channel 2 of `/output_multich_0`; endpoint availability, channel assignment,
+gain and cleanup after a blocked A2I call are not vehicle-verified. Remove `wired-mic` and restart the service to
+disable it. Bluetooth calls remain separate.
 
 For a bug report, use **Save diagnostic logs** in the installer and attach the ZIP to an
 [issue](../../issues/new?template=bug_report.md). Include the car model, build year, NBT software level and phone model.

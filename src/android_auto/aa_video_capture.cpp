@@ -15,6 +15,7 @@
 //   AASession navigation callback --> nav_status() --> /fs/ram3/nbt-aa-native/nav.state
 #include "aa_video_capture.h"
 #include "aa_audio.hpp"
+#include "aa_mic.hpp"
 #include "aa_session.hpp"
 #include "aa_media_out.hpp"
 #include "keyframe_ask.hpp"
@@ -36,6 +37,21 @@
 #include <vector>
 
 namespace {
+
+bool wired_mic_enabled(bool live, const char* path)
+{
+    if (!live) return false;
+    struct stat st;
+    if (lstat(path, &st)) {
+        if (errno != ENOENT) fprintf(stderr, "AA_MIC opt-in check failed errno=%d\n", errno);
+        return false;
+    }
+    if (!S_ISREG(st.st_mode)) {
+        fprintf(stderr, "AA_MIC opt-in is not a regular file\n");
+        return false;
+    }
+    return true;
+}
 
 // ===== Android Auto navigation status (channel 10) -> nav.state for nbt_cluster (2026-11-08) ==========================
 //
@@ -1304,6 +1320,12 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
         return 3;
     }
     nbt::AASession session;
+    // Stop the session before destroying its microphone callback target.
+    nbt::MicCapture mic;
+    const bool wired_mic = wired_mic_enabled(c.live, "/var/opt/hmi/data/rw/NbtAndroidAutoRT/wired-mic");
+    const bool mic_started = wired_mic && mic.start(session, stop_requested, context);
+    if (wired_mic && !mic_started)
+        fprintf(stderr, "AA_MIC controller unavailable; no wired microphone this session\n");
     session.setVideoFrameCallback(video, &c);
     session.setCodecConfigCallback(config, &c);
     bool media_audio_started = false;
@@ -1361,12 +1383,14 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
         close(c.index);
         return 3;
     }
+    if (mic_started) mic.arm();
     pthread_t thread, writer;
     int thread_error;
     bool have_writer = false;
     if (c.live) {
         if ((thread_error = pthread_create(&writer, 0, live_writer, &c)) != 0) {
             printf("AA_VIDEO_CAPTURE_START_FAILED worker=live_writer rc=%d\n", thread_error);
+            mic.stop();
             nbt::mediaout::stop();
             session.stop();
             aa_audio::shutdown();
@@ -1385,6 +1409,7 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
             pthread_mutex_unlock(&c.queue.m);
             pthread_join(writer, 0);
         }
+        mic.stop();
         nbt::mediaout::stop();
         session.stop();
         aa_audio::shutdown();
@@ -1595,6 +1620,7 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
     pthread_mutex_unlock(&c.mutex);
     printf("AA_VIDEO_CAPTURE_STOP reason=%s local_shutdown=%s uptime_ms=%lld\n",
            stop_reason, bye_reason ? bye_reason : "none", now_ms());
+    mic.stop();
     shutdown(c.socket, SHUT_RDWR);
     if (cancel)
         cancel(context, clean_shutdown);
