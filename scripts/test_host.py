@@ -53,6 +53,7 @@ def main():
             ("src/android_auto/tests/test_video_capture_output.cpp", [],
              ["-pthread", "-I", str(ROOT / "src/android_auto/tests/fake")]),
             ("src/android_auto/tests/test_video_acks.cpp", [], ["-pthread"]),
+            ("src/android_auto/tests/test_mic_resampler.cpp", [], ["-lm"]),
             ("src/android_auto/tests/test_fifo_http.cpp", [], ["-pthread"]),
             ("src/android_auto/tests/test_video_supervisor.c", [], ["-pthread"]),
             ("src/idrive/test_exit_handoff.cpp", [str(work)],
