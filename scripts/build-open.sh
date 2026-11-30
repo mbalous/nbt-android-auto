@@ -28,7 +28,7 @@ want() { case " $PROGRAMS " in *" $1 "*) return 0;; esac; return 1; }
 
 if want nbt_android_auto; then
   echo "== Mbed TLS 3.6.7 static libraries"
-  if ! (cd mbedtls-3.6.7 && make lib CC="$CC" AR=$AR CFLAGS='-O2 -D_QNX_SOURCE -std=gnu99' >$W/mbedtls-build.log 2>&1); then
+  if ! (cd mbedtls-3.6.7 && make -j2 lib CC="$CC" AR=$AR CFLAGS='-O2 -D_QNX_SOURCE -std=gnu99' >$W/mbedtls-build.log 2>&1); then
     tail -20 $W/mbedtls-build.log; exit 1
   fi
   echo "== NBT-AAD core: libnbt_aa_core.a"
