@@ -1,4 +1,6 @@
 #define NBT_AA_STATE_FILE "state"
+#define NBT_AA_MEDIA_FILE "media"
+#define NBT_AA_SOURCE_FILE "source"
 #define NBT_AA_PROMPT_REQ "prompt"
 #define NBT_AA_PROMPT_READY "ready"
 #define NBT_AA_HIDDEN_FILE "hidden"
@@ -100,6 +102,40 @@ int main(int argc, char** argv) {
     onKnob(nav, 0);
     assert(g_sent == before_nav && access("leave", F_OK) == 0 && access("hidden", F_OK) == 0);
     assert(unlink("leave") == 0);
+
+    char state[96];
+    snprintf(state, sizeof(state), "state=running\nsession=1\npid=%ld\n", (long)getpid());
+    write_file("state", state);
+    write_file("media", "2\n");
+    g_auxSource = 0xf6;
+    g_auxPause = false;
+    g_lastSource = -1;
+    uint8_t table[] = {0, 0, 0, 0xf6, 0, 0, 0x93, 0};
+    nbt::most::View source = {};
+    source.fkt = 0xC03; source.data = table; source.len = sizeof(table);
+    onSource(source, 0);
+    const unsigned before_call = g_sent;
+    interruptionIfNeeded();
+    assert(g_sent == before_call); // 093 is not a verified call connection
+    table[6] = 0x90;
+    onSource(source, 0);
+    g_interruptNext = 0;
+    interruptionIfNeeded();
+    assert(g_sent == before_call + 1);
+    char call_keys[32] = {};
+    assert(read(input[0], call_keys, sizeof(call_keys) - 1) > 0);
+    assert(!strcmp(call_keys, "K 85 1\nK 85 0\n"));
+    write_file("media", "3\n");
+    g_interruptNext = 0;
+    interruptionIfNeeded();
+    interruptUserAction();
+    source.len = 5;
+    onSource(source, 0);
+    pthread_mutex_lock(&g_interruptMx);
+    assert(g_interruption.poll(nowMs() + 2100, runningSession(), g_auxSource, 3, false) == nbt::Interruption::None);
+    pthread_mutex_unlock(&g_interruptMx);
+    assert(g_sent == before_call + 1);
+    unlink("media");
     close(input[0]);
     close(input[1]);
     g_fd = -1;
