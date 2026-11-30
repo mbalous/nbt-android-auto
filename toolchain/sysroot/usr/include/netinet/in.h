@@ -21,12 +21,14 @@ struct sockaddr_in6 { _Uint8t sin6_len; sa_family_t sin6_family; in_port_t sin6_
 #define INADDR_NONE ((in_addr_t)0xffffffff)
 #define INET_ADDRSTRLEN 16
 #define INET6_ADDRSTRLEN 46
-#define __qnx_swap16(x) ((_Uint16t)((((_Uint16t)(x) & 0xffU) << 8) | (((_Uint16t)(x) >> 8) & 0xffU)))
-#define __qnx_swap32(x) ((_Uint32t)((((_Uint32t)(x) & 0xffU) << 24) | (((_Uint32t)(x) & 0xff00U) << 8) | \
-                                    (((_Uint32t)(x) >> 8) & 0xff00U) | (((_Uint32t)(x) >> 24) & 0xffU)))
-#define htons(x) __qnx_swap16(x)
-#define ntohs(x) __qnx_swap16(x)
-#define htonl(x) __qnx_swap32(x)
-#define ntohl(x) __qnx_swap32(x)
+static __inline__ _Uint16t htons(_Uint16t x) {
+  return (_Uint16t)((x << 8) | (x >> 8));
+}
+static __inline__ _Uint16t ntohs(_Uint16t x) { return htons(x); }
+static __inline__ _Uint32t htonl(_Uint32t x) {
+  return ((x & 0xffU) << 24) | ((x & 0xff00U) << 8) |
+         ((x >> 8) & 0xff00U) | ((x >> 24) & 0xffU);
+}
+static __inline__ _Uint32t ntohl(_Uint32t x) { return htonl(x); }
 __END_DECLS
 #endif

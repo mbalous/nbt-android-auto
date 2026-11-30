@@ -62,6 +62,10 @@ needed before considering the open toolchain for releases.
 - The headers cover what this project uses. A new system API (PPS, Screen, ...) needs its
   declarations added in `sysroot/` and its symbols added to the stubs. Check new struct layouts against an
   SDP-built binary first.
+- The headers do **not** implement QNX's `_FILE_OFFSET_BITS=64` mode: `off_t` and `struct stat` remain in the
+  32-bit-offset form, and large-file function redirection is not implemented. Mbed TLS's Makefile defines this
+  macro, so its file-related code requires separate review; setting it does not enable large-file support here.
+  See the [QNX 6.5 `stat` reference](https://www.qnx.com/developers/docs/6.5.0SP1.update/com.qnx.doc.neutrino_lib_ref/s/stat.html).
 
 The default open build checks that every selected output is present and nonempty. `--programs` selects a
 space-separated subset; unknown names fail rather than producing a misleading success. Use

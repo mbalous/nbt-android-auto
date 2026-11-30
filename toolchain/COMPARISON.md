@@ -104,6 +104,10 @@ not proof that descriptors can be serialized using `sizeof` or that USB and HMI 
 Rebuilding the same staged sources with an isolated copy of the pre-fix header produced byte-identical binaries for
 all 10 then-supported open outputs; the copied compiler/sysroot differed only in that header.
 
+The probe now also reports default-mode file, time, mutex and socket layouts for future paired comparisons. These
+additional fields have not yet been compared on the VM. The open headers do not implement `_FILE_OFFSET_BITS=64`;
+the default-mode comparison cannot validate large-file ABI.
+
 A subsequent fresh open/SDP comparison on the current worktree had matching prepared-source hashes for 10 common
 programs. The worktree was dirty, so the report correctly labels it observational; the SDP-only outputs were
 `accessory_window`, `nbt_key` and `nbt_a2i_beep`. Among the remaining differences, the open C++ executables omit

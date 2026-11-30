@@ -1,5 +1,9 @@
 #include <sys/types.h>
+#include <sys/stat.h>
+#include <sys/select.h>
+#include <sys/socket.h>
 #include <sys/usbdi.h>
+#include <netinet/in.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -112,6 +116,30 @@ int main(int argc, char **argv)
     int fd = open("abi-probe-file-that-must-not-exist", O_RDONLY);
     require(fd == -1 && errno == ENOENT, "main libc errno");
     puts("errno threads and libc OK");
+
+    SIZE(off_t);
+    SIZE(ino_t);
+    SIZE(blkcnt_t);
+    SIZE(struct stat);
+    OFFSET(struct stat, st_ino);
+    OFFSET(struct stat, st_size);
+    OFFSET(struct stat, st_mode);
+    OFFSET(struct stat, st_mtime);
+    OFFSET(struct stat, st_blocks);
+    SIZE(struct timeval);
+    SIZE(fd_set);
+    CONSTANT(FD_SETSIZE);
+    SIZE(pthread_mutex_t);
+    SIZE(pthread_cond_t);
+    SIZE(struct sockaddr);
+    SIZE(struct sockaddr_in);
+    OFFSET(struct sockaddr_in, sin_family);
+    OFFSET(struct sockaddr_in, sin_port);
+    OFFSET(struct sockaddr_in, sin_addr);
+    SIZE(struct sockaddr_in6);
+    OFFSET(struct sockaddr_in6, sin6_family);
+    OFFSET(struct sockaddr_in6, sin6_port);
+    OFFSET(struct sockaddr_in6, sin6_addr);
 
     SIZE(usbd_device_ident_t);
     SIZE(usbd_device_instance_t);
