@@ -4,6 +4,7 @@
 #define NBT_AA_VOICE_FILE "voice-marker"
 #include "../aa_media_out.cpp"
 #include <assert.h>
+#include <atomic>
 
 using namespace nbt::mediaout;
 
@@ -33,6 +34,15 @@ static int fake_close(void** h) { *h = 0; return 0; }
 static int fake_notify(void*) { return 0; }
 static int fake_getbuf(void*, void**, size_t*) { return kNoBuffer; }
 static int fake_write(void*, const void*, size_t, uint32_t) { return 0; }
+static std::atomic<bool> producing(false);
+static void* produce_audio(void*) {
+    const int16_t pcm[] = {1234, -1234};
+    while (producing.load()) {
+        onAudio(9, (const uint8_t*)pcm, sizeof(pcm));
+        usleep(1000);
+    }
+    return 0;
+}
 
 int main(int argc, char** argv) {
     assert(argc == 2 && chdir(argv[1]) == 0);
@@ -42,8 +52,10 @@ int main(int argc, char** argv) {
     snprintf(g_prompt.endpoint, sizeof(g_prompt.endpoint), "fake");
     g_running = true; g_stop = false; g_voiceEnabled = true;
     file(kSourceFile, "garbage\n");
-    pthread_t writer;
-    assert(pthread_create(&writer, 0, promptWriter, 0) == 0);
+    g_main.h = (void*)1;
+    assert(pthread_create(&g_mainThread, 0, mainWriter, 0) == 0);
+    assert(pthread_create(&g_promptThread, 0, promptWriter, 0) == 0);
+    g_promptThreadOn = true;
 
     onVoice(true);
     assert(wait_file(NBT_AA_VOICE_FILE, true));
@@ -89,11 +101,13 @@ int main(int argc, char** argv) {
     onMicOpen(false);
     assert(wait_file(NBT_AA_VOICE_FILE, false));
 
-    pthread_mutex_lock(&g_mx);
-    g_stop = true;
-    pthread_mutex_unlock(&g_mx);
-    assert(pthread_join(writer, 0) == 0);
-    g_running = false;
+    producing.store(true);
+    pthread_t producer;
+    assert(pthread_create(&producer, 0, produce_audio, 0) == 0);
+    usleep(50000);
+    stop();
+    producing.store(false);
+    assert(pthread_join(producer, 0) == 0);
     const unsigned remaining = g_s[S_MEDIA].count;
     onAudio(9, (const uint8_t*)pcm, sizeof(pcm));
     assert(g_s[S_MEDIA].count == remaining);
