@@ -15,15 +15,27 @@ namespace {
 typedef int (*OpenFn)(void**, const MicA2ICfg*);
 typedef int (*HandleFn)(void*);
 typedef int (*BufferFn)(void*, void**, size_t*);
+typedef int (*CloseFn)(void**);
 
-void emit(const int16_t* samples, size_t count, void*) {
+pthread_mutex_t stop_mutex = PTHREAD_MUTEX_INITIALIZER;
+bool stopping = false;
+
+bool stopRequested() {
+    pthread_mutex_lock(&stop_mutex);
+    const bool stop = stopping;
+    pthread_mutex_unlock(&stop_mutex);
+    return stop;
+}
+
+void emit(const int16_t* samples, size_t count, void* context) {
+    if (stopRequested()) return;
     const size_t bytes = count * sizeof(*samples);
     ssize_t n;
     do { n = write(3, samples, bytes); } while (n < 0 && errno == EINTR);
     if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) return;
     if (n != (ssize_t)bytes) {
         fprintf(stderr, "AA_MIC worker: PCM pipe write failed: %d\n", errno);
-        _exit(4);
+        *static_cast<bool*>(context) = true;
     }
 }
 
@@ -39,7 +51,8 @@ void* capture(void*) {
     HandleFn start = (HandleFn)dlsym(lib, "A2I_Client_Start");
     HandleFn notify = (HandleFn)dlsym(lib, "A2I_Client_GetNotification");
     BufferFn get_buffer = (BufferFn)dlsym(lib, "A2I_Client_GetBuffer");
-    if (!open_client || !start || !notify || !get_buffer) {
+    CloseFn close_client = (CloseFn)dlsym(lib, "A2I_Client_Close");
+    if (!open_client || !start || !notify || !get_buffer || !close_client) {
         fprintf(stderr, "AA_MIC worker: required A2I symbols missing\n");
         _exit(3);
     }
@@ -51,8 +64,8 @@ void* capture(void*) {
     const uint32_t cookies[] = {0, 0x0ABABABAu};
     void* handle = 0;
     unsigned selected = 0;
-    for (unsigned i = 0; i < sizeof(sources)/sizeof(sources[0]) && !handle; ++i) {
-        for (unsigned j = 0; j < sizeof(cookies)/sizeof(cookies[0]) && !handle; ++j) {
+    for (unsigned i = 0; i < sizeof(sources)/sizeof(sources[0]) && !handle && !stopRequested(); ++i) {
+        for (unsigned j = 0; j < sizeof(cookies)/sizeof(cookies[0]) && !handle && !stopRequested(); ++j) {
             MicA2ICfg cfg;
             memset(&cfg, 0, sizeof(cfg));
             cfg.magic=0x02000000; cfg.direction=1; cfg.field_08=1; cfg.mode=2; cfg.buffer_size=2048;
@@ -65,29 +78,51 @@ void* capture(void*) {
             else fprintf(stderr, "AA_MIC worker: open %s failed rc=%d\n", sources[i].name, rc);
         }
     }
-    if (!handle) _exit(3);
-    const int rc=start(handle);
-    if (rc) { fprintf(stderr, "AA_MIC worker: A2I start failed rc=%d\n", rc); _exit(3); }
-    const Source& source=sources[selected];
-    fprintf(stderr, "AA_MIC worker: capturing %s at %u Hz channel %u\n", source.name, source.rate, source.pick+1);
-    MicResampler converter(source.rate, source.channels, (int)source.pick, 4, emit, 0);
-    for (;;) {
-        const int status=notify(handle);
-        if (status) { fprintf(stderr, "AA_MIC worker: notification failed rc=%d\n", status); _exit(3); }
-        void* buffer=0; size_t bytes=0;
-        const int result=get_buffer(handle, &buffer, &bytes);
-        if (result || !buffer || !bytes || bytes > 1048576 || bytes % (sizeof(int16_t)*source.channels)) {
-            fprintf(stderr, "AA_MIC worker: invalid capture buffer rc=%d size=%lu\n", result, (unsigned long)bytes);
-            _exit(3);
-        }
-        converter.feed(static_cast<const int16_t*>(buffer), bytes/(sizeof(int16_t)*source.channels));
+    if (!handle) {
+        if (stopRequested()) return 0;
+        _exit(3);
     }
+    bool failed = false;
+    if (!stopRequested()) {
+        const int rc=start(handle);
+        if (rc) {
+            fprintf(stderr, "AA_MIC worker: A2I start failed rc=%d\n", rc);
+            failed = true;
+        } else {
+            const Source& source=sources[selected];
+            fprintf(stderr, "AA_MIC worker: capturing %s at %u Hz channel %u\n", source.name, source.rate, source.pick+1);
+            bool output_failed = false;
+            MicResampler converter(source.rate, source.channels, (int)source.pick, 4, emit, &output_failed);
+            while (!stopRequested()) {
+                const int status=notify(handle);
+                if (stopRequested()) break;
+                if (status) { fprintf(stderr, "AA_MIC worker: notification failed rc=%d\n", status); failed=true; break; }
+                void* buffer=0; size_t bytes=0;
+                const int result=get_buffer(handle, &buffer, &bytes);
+                if (stopRequested()) break;
+                if (result || !buffer || !bytes || bytes > 1048576 || bytes % (sizeof(int16_t)*source.channels)) {
+                    fprintf(stderr, "AA_MIC worker: invalid capture buffer rc=%d size=%lu\n", result, (unsigned long)bytes);
+                    failed=true; break;
+                }
+                converter.feed(static_cast<const int16_t*>(buffer), bytes/(sizeof(int16_t)*source.channels));
+                if (output_failed) { failed=true; break; }
+            }
+        }
+    }
+    if (failed) alarm(1);
+    const int close_result=close_client(&handle);
+    if (close_result) {
+        fprintf(stderr, "AA_MIC worker: A2I close failed rc=%d\n", close_result);
+        failed=true;
+    }
+    if (failed) _exit(3);
     return 0;
 }
 }
 
 int main() {
     signal(SIGPIPE, SIG_IGN);
+    signal(SIGALRM, SIG_DFL);
     const int flags=fcntl(3, F_GETFL);
     if (flags<0 || fcntl(3, F_SETFL, flags|O_NONBLOCK)<0) {
         fprintf(stderr, "AA_MIC worker: cannot configure PCM pipe\n");
@@ -103,6 +138,12 @@ int main() {
     char command;
     do { n=read(0, &command, 1); } while (n<0 && errno==EINTR);
     if (n<0) fprintf(stderr, "AA_MIC worker: lifetime pipe read failed: %d\n", errno);
-    // Terminate the entire process even if the A2I thread is blocked.
-    _exit(n==0 || (n==1 && command=='Q') ? 0 : 2);
+    pthread_mutex_lock(&stop_mutex);
+    stopping=true;
+    pthread_mutex_unlock(&stop_mutex);
+    // A2I may block indefinitely, including during close.
+    alarm(1);
+    const int joined=pthread_join(thread, 0);
+    if (joined) fprintf(stderr, "AA_MIC worker: pthread_join failed rc=%d\n", joined);
+    return !joined && (n==0 || (n==1 && command=='Q')) ? 0 : 2;
 }

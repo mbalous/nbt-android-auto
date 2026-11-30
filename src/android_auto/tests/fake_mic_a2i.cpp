@@ -24,10 +24,24 @@ extern "C" int A2I_Client_Start(void*) {
     const char* mode=getenv("TEST_MIC_MODE");
     return mode && !strcmp(mode,"start-fail") ? 7 : 0;
 }
+extern "C" int A2I_Client_Close(void** handle) {
+    const char* marker=getenv("TEST_MIC_CLOSED");
+    FILE* f=marker ? fopen(marker,"w") : 0;
+    if (marker && !f) return 9;
+    if (f) fclose(f);
+    *handle=0;
+    return 0;
+}
 extern "C" int A2I_Client_GetNotification(void*) {
     const char* mode=getenv("TEST_MIC_MODE");
     if (mode && !strcmp(mode,"notify-fail")) return 8;
-    if (mode && !strcmp(mode,"blocked")) for (;;) pause();
+    if (mode && !strcmp(mode,"blocked")) {
+        const char* marker=getenv("TEST_MIC_BLOCKED");
+        FILE* f=marker ? fopen(marker,"w") : 0;
+        if (marker && !f) return 9;
+        if (f) fclose(f);
+        for (;;) pause();
+    }
     usleep(10000);
     return 0;
 }

@@ -80,6 +80,13 @@ def main():
                 ("src/android_auto/tests/test_mic_worker.cpp", worker_test, [])):
             subprocess.run([cxx, *flags, *extra, str(ROOT / source), "-o", str(output)], check=True)
         subprocess.run([str(worker_test), str(worker), str(library), str(work / "mic-opened")], check=True)
+        controller_test = work / "test_mic_controller"
+        subprocess.run([cxx, *flags, "-pthread", "-I", str(ROOT / "src/android_auto/tests/mic_fake"),
+                        '-DNBT_MIC_WORKER="%s"' % worker, '-DNBT_MIC_OPEN_FILE="mic-open"',
+                        '-DNBT_MIC_FAILED_FILE="mic-failed"',
+                        str(ROOT / "src/android_auto/tests/test_mic_controller.cpp"), "-o", str(controller_test)],
+                       check=True)
+        subprocess.run([str(controller_test), str(worker), str(library), str(work)], check=True)
 
 
 if __name__ == "__main__":

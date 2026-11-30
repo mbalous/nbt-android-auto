@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string>
 #include <string.h>
 #include <sys/select.h>
 #include <sys/wait.h>
@@ -70,6 +71,12 @@ static void end(Child& child, bool success=true) {
     close(child.pcm);
     assert(WIFEXITED(status) && (WEXITSTATUS(status)==0)==success);
 }
+static void end_blocked(Child& child) {
+    close(child.control);
+    int status=wait_child(child.pid);
+    close(child.pcm);
+    assert(WIFSIGNALED(status) && WTERMSIG(status)==SIGALRM);
+}
 static bool marker_exists(const char* path) {
     for (int i=0;i<300;++i) { if (access(path,F_OK)==0) return true; usleep(10000); }
     return false;
@@ -80,6 +87,12 @@ int main(int argc, char** argv) {
     const char* worker=argv[1];
     assert(setenv("NBT_MIC_TEST_LIBRARY",argv[2],1)==0);
     assert(setenv("TEST_MIC_MARKER",argv[3],1)==0);
+    const std::string closed=std::string(argv[3])+".closed";
+    const std::string blocked_marker=std::string(argv[3])+".blocked";
+    assert(setenv("TEST_MIC_CLOSED",closed.c_str(),1)==0);
+    assert(setenv("TEST_MIC_BLOCKED",blocked_marker.c_str(),1)==0);
+    unlink(closed.c_str());
+    unlink(blocked_marker.c_str());
     unlink(argv[3]);
     Child idle=start_worker(worker);
     usleep(100000);
@@ -99,6 +112,16 @@ int main(int argc, char** argv) {
     assert(marker && fgets(name,sizeof(name),marker) && fclose(marker)==0);
     assert(strstr(name,"/output_multich_0"));
     end(active);
+    assert(access(closed.c_str(),F_OK)==0);
+
+    unlink(closed.c_str());
+    assert(setenv("TEST_MIC_MODE","start-fail",1)==0);
+    Child start_failure=start_worker(worker);
+    begin(start_failure);
+    assert(readable(start_failure.pcm));
+    assert(read(start_failure.pcm,pcm,sizeof(pcm))==0);
+    end(start_failure,false);
+    assert(access(closed.c_str(),F_OK)==0);
 
     unlink(argv[3]);
     assert(setenv("TEST_MIC_MODE","open-fail",1)==0);
@@ -111,10 +134,12 @@ int main(int argc, char** argv) {
     assert(setenv("TEST_MIC_MODE","blocked",1)==0);
     Child blocked=start_worker(worker);
     begin(blocked);
-    assert(marker_exists(argv[3]));
-    end(blocked);
+    assert(marker_exists(blocked_marker.c_str()));
+    end_blocked(blocked);
 
     unlink(argv[3]);
+    unlink(blocked_marker.c_str());
+    unlink(closed.c_str());
     int output[2], ready[2];
     assert(pipe(output)==0 && pipe(ready)==0);
     pid_t supervisor=fork();
@@ -132,7 +157,7 @@ int main(int argc, char** argv) {
     char msg=0;
     assert(read(ready[0],&msg,1)==1 && msg=='R');
     close(ready[0]);
-    assert(marker_exists(argv[3]));
+    assert(marker_exists(blocked_marker.c_str()));
     assert(kill(supervisor,SIGKILL)==0);
     int status=0;
     assert(waitpid(supervisor,&status,0)==supervisor && WIFSIGNALED(status));
@@ -140,5 +165,7 @@ int main(int argc, char** argv) {
     assert(read(output[0],pcm,sizeof(pcm))==0);
     close(output[0]);
     unlink(argv[3]);
+    unlink(closed.c_str());
+    unlink(blocked_marker.c_str());
     return 0;
 }
