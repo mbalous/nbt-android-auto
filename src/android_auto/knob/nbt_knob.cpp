@@ -96,6 +96,7 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
+#include <atomic>
 #include <vector>
 
 #ifndef NBT_AA_STATE_FILE
@@ -248,12 +249,13 @@ void wheelKeyLine(unsigned key, int down, const char* what) {
 }
 
 unsigned g_auxSource = 0xBB;
-int g_lastSource = -1;          // -1 unknown until the first status, -2 no main source (empty table)
+std::atomic<int> g_lastSource(-1); // -1 unknown until the first status, -2 no main source (empty table)
 bool g_wheelAuxOnly = true;
 
 bool wheelAllowed(const char* what) {
-    if (!g_wheelAuxOnly || g_lastSource < 0 || g_lastSource == (int)g_auxSource) return true;
-    printf("[Wheel] %s ignored: source %02X is not the Android Auto source %02X\n", what, g_lastSource, g_auxSource);
+    const int source = g_lastSource.load();
+    if (!g_wheelAuxOnly || source < 0 || source == (int)g_auxSource) return true;
+    printf("[Wheel] %s ignored: source %02X is not the Android Auto source %02X\n", what, source, g_auxSource);
     return false;
 }
 
@@ -343,6 +345,9 @@ void interruptLink(nbt::most::LinkState state, void*) {
     g_bmwVoiceButton.reset();
     g_interruptAuxState = -1;
     pthread_mutex_unlock(&g_interruptMx);
+    g_wePaused = false;
+    g_lastSource = -1;
+    if (unlink(NBT_AA_SOURCE_FILE) && errno != ENOENT) perror("[Source] cannot clear status on link loss");
 }
 
 void onBmwVoiceButton(const nbt::most::View& m, void*) {
@@ -507,8 +512,8 @@ bool isMainSource(unsigned id) {
 }
 
 void onSource(const nbt::most::View& m, void*) {
-    if (m.fkt != 0xC03 || m.len < 2) return;
-    if ((m.len - 2) % 3 || m.len > 2 + 3 * 128) {
+    if (m.fkt != 0xC03) return;
+    if (m.len < 2 || (m.len - 2) % 3 || m.len > 2 + 3 * 128) {
         fprintf(stderr, "[Interruption] malformed source table; discarding interruption state\n");
         interruptLink(nbt::most::kDetached, 0);
         return;
@@ -587,8 +592,9 @@ void playSwitchIfNeeded(nbt::most::Client& most) {
     const bool interrupted = g_interruption.holding();
     pthread_mutex_unlock(&g_interruptMx);
     if (!mediaStartedPlaying(mediaState(), interrupted || (running && nbt::voiceMarkerLive()))) return;
-    if (g_lastSource == -1 || g_lastSource == (int)g_auxSource || !running) return;   // -2 (no source): switch
-    printf("[Source] phone plays while the source is %02X\n", g_lastSource < 0 ? 0xFF : g_lastSource);
+    const int source = g_lastSource.load();
+    if (source == -1 || source == (int)g_auxSource || !running) return;   // -2 (no source): switch
+    printf("[Source] phone plays while the source is %02X\n", source < 0 ? 0xFF : source);
     requestSource(most, g_auxSource);
 }
 
