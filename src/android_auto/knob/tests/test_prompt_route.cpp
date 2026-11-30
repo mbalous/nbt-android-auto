@@ -45,6 +45,12 @@ int main(int argc, char** argv) {
     write_file("voice", dead);
     assert(!nbt::voiceMarkerLive());
     nbt::removeVoiceMarker();
+    g_prevMedia = -1;
+    assert(!mediaStartedPlaying(3, false));
+    assert(!mediaStartedPlaying(2, true));
+    assert(!mediaStartedPlaying(2, false));
+    assert(!mediaStartedPlaying(3, false));
+    assert(mediaStartedPlaying(2, false));
     bool radioPressed = false;
     assert(!radioPress(0, radioPressed));
     assert(radioPress(2, radioPressed));
