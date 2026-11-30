@@ -10,6 +10,17 @@ typedef struct {
     long long absent_since;
 } ConnectionGate;
 
+/* A stopped supervisor cannot observe an unplug, so its previous grant is no
+ * longer tied to a known attachment. Keep any explicit pending request. */
+static int connection_gate_start(const char* grant)
+{
+    if (unlink(grant) && errno != ENOENT) {
+        perror("connection gate: clear stale grant");
+        return 0;
+    }
+    return 1;
+}
+
 /* A pending request is separate from the grant for the current attachment. Only consume
  * it after an unambiguous phone is present; never discard a request during an absence. */
 static int connection_gate(ConnectionGate* gate, const char* request, const char* grant,

@@ -81,7 +81,15 @@ static void test_connection_gate(void)
     gate_assert(!unlink(grant), "remove grant");
     gate_assert(!connection_gate(&gate, request, grant, 1, 1, 1, 1, 43000), "disabled auto waits without request");
     gate_assert(connection_gate(&gate, request, grant, 0, 1, 1, 1, 44000), "enabling auto takes effect live");
-    gate_assert(!unlink(grant) && !rmdir(dir), "remove fixture");
+    f = fopen(request, "w");
+    gate_assert(f && !fclose(f), "create request before restart");
+    gate_assert(connection_gate_start(grant), "clear unobservable attachment on restart");
+    gate_assert(access(grant, F_OK) && !access(request, F_OK), "restart retains only explicit request");
+    gate_assert(connection_gate(&gate, request, grant, 1, 1, 1, 1, 45000), "pending request survives restart");
+    gate_assert(connection_gate_start(grant) && connection_gate_start(grant), "restart handles missing grant");
+    gate_assert(!connection_gate(&gate, request, grant, 1, 1, 1, 1, 46000), "restart requires fresh authorization");
+    gate_assert(!connection_gate_start(dir), "restart fails closed when grant cannot be removed");
+    gate_assert(!rmdir(dir), "remove fixture");
 }
 
 int main(void)
