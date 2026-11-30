@@ -35,12 +35,7 @@ public:
     }
 
     int tick(bool visible, bool running, long long now) {
-        if (!running) {
-            const bool wasHeld=back_||menu_;
-            back_=false;
-            menu_=false;
-            return wasHeld?CANCEL:0;
-        }
+        if (!running) return reset();
         if (back_ && !long_ && visible != backVisible_) {
             back_=false;
             return 0;
@@ -50,6 +45,11 @@ public:
             return backVisible_ ? LEAVE_BACK : SHOW;
         }
         return 0;
+    }
+    int reset() {
+        const bool wasHeld=back_||menu_;
+        back_=false; menu_=false; long_=false;
+        return wasHeld?CANCEL:0;
     }
     bool backHeld() const { return back_; }
     bool menuHeld() const { return menu_; }

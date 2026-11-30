@@ -28,4 +28,10 @@ int main() {
     assert(keys.back(true,false,true,true,8000)==TerminalKeys::CONSUME);
     assert(keys.tick(true,false,8100)==TerminalKeys::CANCEL);
     assert(keys.tick(true,false,8200)==0);
+    assert(keys.menu(true,false,true,true)==(TerminalKeys::CONSUME|TerminalKeys::LEAVE_MENU));
+    assert(keys.reset()==TerminalKeys::CANCEL && !keys.menuHeld());
+    assert(keys.reset()==0);
+    assert(keys.back(true,false,true,true,9000)==TerminalKeys::CONSUME);
+    assert(keys.reset()==TerminalKeys::CANCEL && !keys.backHeld());
+    assert(keys.tick(true,true,9800)==0);
 }

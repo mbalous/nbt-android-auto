@@ -507,6 +507,7 @@ void terminalAction(int action) {
 void terminalLink(nbt::most::LinkState state, void*) {
     if(state==nbt::most::kUp)return;
     pthread_mutex_lock(&g_backMx);
+    g_terminalKeys.reset();
     terminalAction(TerminalKeys::CANCEL);
     g_ccsSrc=g_ccsDst=g_ownDevice=0;g_counterKnown=false;
     pthread_mutex_unlock(&g_backMx);
@@ -609,8 +610,15 @@ void onKnob(const nbt::car::CcsEvent& ev, void*) {
     const bool back=!strcmp(ev.what,"BACK"), menu=!strcmp(ev.what,"MENU");
     const bool visible=access(NBT_AA_HIDDEN_FILE,F_OK)!=0;
     if(!visible && !ev.cancel && strcmp(ev.what,"PTT") &&
-       ((ev.kind==1 && ev.down) || (ev.kind==2 && ev.delta)))
+       ((ev.kind==1 && ev.down) || (ev.kind==2 && ev.delta))) {
         writeKeyFlag(NBT_AA_LEAVE_FILE);
+        pthread_mutex_lock(&g_backMx);
+        if(g_rekey){
+            g_terminalKeys.reset();
+            terminalAction(TerminalKeys::CANCEL);
+        }
+        pthread_mutex_unlock(&g_backMx);
+    }
     if(ev.kind==1 && (back||menu)){
         const bool running=sessionRunning();
         pthread_mutex_lock(&g_backMx);
