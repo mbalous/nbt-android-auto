@@ -92,6 +92,14 @@ def main():
                         str(ROOT / "src/android_auto/tests/test_mic_controller.cpp"), "-o", str(controller_test)],
                        check=True)
         subprocess.run([str(controller_test), str(worker), str(library), str(work)], check=True)
+        mic_voice_test = work / "test_mic_voice"
+        subprocess.run([cxx, *flags, "-pthread", "-ldl",
+                        "-I", str(ROOT / "src/android_auto/tests/mic_fake"),
+                        "-I", str(ROOT / ".local/reference-nbt-aad/milestone-7/src"),
+                        '-DNBT_MIC_WORKER="%s"' % worker,
+                        str(ROOT / "src/android_auto/tests/test_mic_voice.cpp"), "-o", str(mic_voice_test)],
+                       check=True)
+        subprocess.run([str(mic_voice_test), str(worker), str(library), str(work)], check=True)
 
 
 if __name__ == "__main__":
