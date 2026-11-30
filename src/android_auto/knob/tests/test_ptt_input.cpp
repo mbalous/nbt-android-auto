@@ -50,6 +50,13 @@ int main() {
     value = 0; message.rxMs = 3000;
     input.onPtt(message);
     assert(events.size() == 2);
+    value = 1; message.rxMs = 4000;
+    input.onPtt(message);
+    message.rxMs = 6000; // previous release was lost
+    input.onPtt(message);
+    value = 0; message.rxMs = 6010;
+    input.onPtt(message);
+    assert(events.size() == 2);
 
     input.setControllerFilter(filter, NULL);
     uint8_t ccs[] = {1, 0x1d, 42, 1, 0, 0, 2};
