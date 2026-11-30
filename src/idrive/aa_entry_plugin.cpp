@@ -357,6 +357,8 @@ public:
     void start() { if(!active&&app){active=true;app->post(this,0);} }
     void run();
 };
+bmw::Parcel* g_fullscreenOn=0;
+bmw::Parcel* g_fullscreenOff=0;
 class Entry : public bmw::Runnable {
 public:
     bmw::PluginApp* app;
@@ -377,9 +379,9 @@ public:
     }
     bool holdFocused() const { return focusMask!=0; }
     void fullscreen(bool enabled) {
-        static bmw::Parcel* on=new bmw::Parcel(true);
-        static bmw::Parcel* off=new bmw::Parcel(false);
-        app->setProperty(kHoldState,kFullscreenProperty,enabled?*on:*off);
+        if(!g_fullscreenOn)g_fullscreenOn=new bmw::Parcel(true);
+        if(!g_fullscreenOff)g_fullscreenOff=new bmw::Parcel(false);
+        app->setProperty(kHoldState,kFullscreenProperty,enabled?*g_fullscreenOn:*g_fullscreenOff);
     }
     bool transientEntryAction() const {
         bool sessionRunning=false;
