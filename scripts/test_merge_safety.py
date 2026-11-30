@@ -271,6 +271,49 @@ class IncidentTests(unittest.TestCase):
             self.assertFalse(unfinished.exists())
             self.assertTrue(record.exists())
 
+    def test_service_history_and_usb_excerpt_are_bounded(self):
+        source = (ROOT / "scripts/nbt-aa-boot.sh").read_text()
+        functions = source[source.index("capture_usb_events()"):source.index("\n(\n  last=''")]
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = Path(directory)
+            script = fixture / "diagnostics.sh"
+            script.write_text(functions + """
+P=$1
+H=$P/history
+L=$P/logs
+R=$P/runtime
+mkdir -p "$L" "$R"
+sloginfo() {
+    echo 'unrelated message'
+    awk 'BEGIN { for (i=0;i<60;i++) print "EHCI test event " i }'
+}
+SERVICE_PID=70
+RUN_STARTED=20261130-120000
+i=1
+while test "$i" -le 20; do
+    SERVICE_PID=$i
+    RUN_FILE=$H/run-$RUN_STARTED-$SERVICE_PID.txt
+    record_service_run 'state=running phone=1 session=1'
+    record_service_run 'service ended'
+    capture_usb_events start 1
+    capture_usb_events end 1
+    i=$((i+1))
+done
+""")
+            subprocess.run(["sh", str(script), directory], check=True)
+            runs = list((fixture / "history").glob("run-*.txt"))
+            self.assertEqual(len(runs), 16)
+            for run in runs:
+                self.assertIn("state=running", run.read_text())
+                self.assertIn("service ended", run.read_text())
+                self.assertLess(run.stat().st_size, 8192)
+            usb = (fixture / "logs/usb-events.txt").read_text()
+            self.assertIn("phase=start session=20-1", usb)
+            self.assertIn("phase=end session=20-1", usb)
+            self.assertIn("EHCI test event 59", usb)
+            self.assertNotIn("unrelated", usb)
+            self.assertLessEqual(len(usb.splitlines()), 322)
+
 
 class FlashTests(unittest.TestCase):
     def test_build_default_never_contacts_car(self):

@@ -76,7 +76,8 @@ fi
 echo "picture mode $MODE, dpi $DPI"
 cd $R
 NBT_VID_DPI=$DPI NBT_VID_INSETS=0,180,0,0 LD_LIBRARY_PATH=/opt/mm/lib:/opt/mm/lib/cinemo:/lib:/usr/lib ./native_service </dev/null >/dev/null 2>&1 &
-echo "native_service started pid=$!"
+SERVICE_PID=$!
+echo "native_service started pid=$SERVICE_PID"
 
 # Android Auto turn-by-turn in the instrument cluster (arrow, distance, street, road shield, lanes; nbt_cluster draws only
 # while the phone guides and yields to the iDrive navigation). Disable: touch $P/cluster-off
@@ -95,7 +96,7 @@ fi
 # Rotated once per head-unit BOOT, not per service start (boot.sh also runs on every service restart: that used to
 # throw away the logs of the drive that needed the restart). /fs/ram3 is empty after a boot, so a marker there tells
 # a new boot from a restart. The last 15 boots are kept in history/boot-<n> (logs.prev = the previous boot, as before);
-# scripts/nbt_pull_logs.py on the Mac fetches all of it.
+# scripts/nbt_pull_logs.py fetches all of it.
 L=$P/logs
 H=$P/history
 if test ! -e /fs/ram3/nbt-aa-booted; then
@@ -137,12 +138,73 @@ if test -e $P/trace-cluster -a -f $P/cluster-trace.sh; then
   sh $P/cluster-trace.sh 3600 </dev/null >/dev/null 2>&1 &
   echo "cluster trace started pid=$!"
 fi
+
+capture_usb_events() {
+  phase=$1 session_id=$2
+  # Recent bus context, not proof that each line belongs to this session.
+  (
+    umask 077
+    {
+      if test -f "$L/usb-events.txt"; then tail -280 "$L/usb-events.txt"; fi
+      printf '\n%s phase=%s session=%s-%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$phase" "$SERVICE_PID" "$session_id"
+      sloginfo 2>/dev/null | awk '/EHCI|OHCI|CLASS_|Removal Callback|error control urb/ { print substr($0, 1, 200) }' | tail -40
+    } > "$L/.usb-events-$SERVICE_PID.tmp" &&
+      mv "$L/.usb-events-$SERVICE_PID.tmp" "$L/usb-events.txt"
+  ) || echo 'cannot save USB event excerpt'
+}
+
+record_service_run() {
+  note=$1
+  (
+    umask 077
+    mkdir -p "$H" || exit 1
+    {
+      printf 'service=%s started=%s\n' "$SERVICE_PID" "$RUN_STARTED"
+      if test -f "$RUN_FILE"; then
+        sed -n '2,25p' "$RUN_FILE" | sed '/^--- event tail ---$/,$d' | tail -19
+      fi
+      printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$note"
+      echo '--- event tail ---'
+      if test -f "$P/events.log"; then
+        awk '/ session=[0-9]+ (session end:|session running|service stop)/ { print substr($0, 1, 240) }' \
+          "$P/events.log" | tail -12
+      fi
+      if test -f "$R/http.log"; then
+        echo '--- HTTP bridge ---'
+        tail -10 "$R/http.log" | cut -c 1-240
+      fi
+    } > "$RUN_FILE.tmp" && mv "$RUN_FILE.tmp" "$RUN_FILE" || exit 1
+    n=0
+    ls -td "$H"/run-????????-??????-*.txt 2>/dev/null | while IFS= read -r file; do
+      test "$file" != "$RUN_FILE" || continue
+      pid=${file##*-}
+      case "${pid%.txt}" in ''|*[!0-9]*) continue ;; esac
+      n=$((n+1))
+      if test "$n" -gt 15; then rm -f "$file" || exit 1; fi
+    done
+  ) || echo 'cannot save or prune service run history'
+}
+
 (
   last=''
-  while test -e $R/service.lock -o -z "$last"; do
-    s=`cat /fs/ram3/nbt-aa-state 2>/dev/null | tr '\n' ' '`
-    if test "$s" != "$last"; then
+  last_session=''
+  RUN_STARTED=$(date '+%Y%m%d-%H%M%S')
+  RUN_FILE=$H/run-$RUN_STARTED-$SERVICE_PID.txt
+  while kill -0 "$SERVICE_PID" 2>/dev/null; do
+    status=$(cat "$R/status.txt" 2>/dev/null)
+    owner=$(printf '%s\n' "$status" | sed -n 's/^pid=//p')
+    s=$(printf '%s\n' "$status" | sed '/^pid=/d' | tr '\n' ' ')
+    if test "$owner" = "$SERVICE_PID" && test "$s" != "$last"; then
       last="$s"
+      session=$(printf '%s\n' "$status" | sed -n 's/^session=//p')
+      case "$session" in ''|*[!0-9]*) session='' ;; esac
+      running=''
+      case "$s" in state=running\ *) running=$session ;; esac
+      if test "$last_session" != "$running"; then
+        if test -n "$last_session"; then capture_usb_events end "$last_session"; fi
+        if test -n "$running"; then capture_usb_events start "$running"; fi
+        last_session=$running
+      fi
       echo "`date '+%Y-%m-%d %H:%M:%S'` $s" >> $L/states.txt
       cp /fs/ram3/nbt-aa-plugin.log /fs/ram3/nbt-aa-boot.log $L/ 2>/dev/null
       for k in capture decoder hwvideo; do
@@ -152,6 +214,7 @@ fi
       tail -200 $R/knob.log > $L/knob-tail.log 2>/dev/null
       tail -100 /fs/ram3/nbt-cluster.log > $L/cluster-tail.log 2>/dev/null
       sloginfo 2>/dev/null | grep -e DisplayManagerScreen -e nvideocapture -e 'WindowVisible' -e 'zorder' -e 'NVRM' -e watchdog -e nme -e Nme -e NME -e udio | tail -60 > $L/slog-tail.txt
+      if test -e "$P/extended-log-history"; then record_service_run "$s"; fi
     fi
     # iDrive (HmiMain3D) restarted without a head-unit boot: the HMI plugin leaves this flag (aa_entry_plugin.cpp)
     if test -e "$P/incident-logging" && test -e /fs/ram3/nbt-aa-hmi-restart; then
@@ -160,5 +223,7 @@ fi
     fi
     sleep 5
   done
+  if test -n "$last_session"; then capture_usb_events end "$last_session"; fi
+  if test -e "$P/extended-log-history"; then record_service_run 'service ended'; fi
   echo "`date '+%Y-%m-%d %H:%M:%S'` service ended" >> $L/states.txt
 ) </dev/null >/dev/null 2>&1 &
