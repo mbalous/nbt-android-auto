@@ -19,8 +19,7 @@ No separate Android Auto interface is needed. NBT Evo and CIC are not supported.
 ## What works
 
 - **Video:** 800×480 through the stock video path, with full-width and 16:9 picture modes.
-- **Controls:** turn, tilt and press the iDrive controller to navigate; BACK goes back. NAV brings Android Auto
-  forward and, when already open, switches to its audio or toggles playback.
+- **Controls:** turn, tilt and press the iDrive controller to navigate; BACK goes back. NAV stays with iDrive.
 - **Audio:** USB audio uses the `f6` source by default. Calls and the microphone still use Bluetooth.
 - **Navigation:** a compatible 6WB cluster can show Google Maps guidance, including arrows, distance and street names.
   BMW navigation takes priority. Lane display has not yet been confirmed with a real phone.
