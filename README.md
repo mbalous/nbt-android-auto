@@ -131,10 +131,12 @@ changing them, unless noted otherwise.
 | `video.drop-idr` | Experimental: request a fresh keyframe after a video queue drop by briefly cycling phone video focus. Off by default; not yet car-tested. |
 | `tls-allow-date-errors` | Allow expired or not-yet-valid phone certificates; other certificate checks remain enforced. |
 | `incident-logging` | Enable bounded persistent incident snapshots and event logs. |
-| `extended-log-history` | Enable bounded persistent boot-log history, starting at the next head-unit boot. |
+| `extended-log-history` | Keep bounded service-run records in `history/` and boot-log history starting at the next head-unit boot. |
 
 Baseline logs and restart snapshots are enabled without these switches. Logs can contain phone and vehicle details;
 review them before sharing. More options and the test checklist are in [CAR-TEST-aa-dev.md](CAR-TEST-aa-dev.md).
+`usb-events.txt` captures recent USB controller messages around session transitions seen by the log watcher.
+It can include unrelated bus events and can miss very short sessions.
 
 For a bug report, use **Save diagnostic logs** in the installer and attach the ZIP to an
 [issue](../../issues/new?template=bug_report.md). Include the car model, build year, NBT software level and phone model.

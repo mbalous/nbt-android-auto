@@ -245,7 +245,8 @@ static void plog_line(const char* fmt, const char* a, unsigned session)
     FILE* f;
     time_t now = time(0);
     char when[32];
-    if (access(PERSIST_DIR "/incident-logging", F_OK)) return;
+    if (access(PERSIST_DIR "/incident-logging", F_OK) &&
+        access(PERSIST_DIR "/extended-log-history", F_OK)) return;
     plog_rotate();
     f = fopen(PERSIST_LOG, "a");
     if (!f)
