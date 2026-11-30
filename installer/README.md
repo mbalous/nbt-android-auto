@@ -30,8 +30,12 @@ The installer does not migrate old files automatically.
    python3 installer/nbt_aa_installer.py                  # GUI (requires tkinter + X11/Wayland/WSLg)
    python3 installer/nbt_aa_installer.py --cli install    # terminal (works headless on Linux/WSL)
    ```
-4. Enter the IP address and password, then install.
-5. Restart iDrive.
+4. Enter the IP address and password, then install. For the full head-unit restart, enter the ZGW IPv4 address
+   or use **Search** over link-local ENET. With the field blank, the installer keeps an existing valid address
+   or looks for a gateway. CLI: `--gateway IP`.
+5. To load the new menu entry, use **Restart NBT** and confirm the reset when safe, or use `--cli restart`.
+   This restarts the head unit through the ZGW and interrupts radio and navigation. The install flag `--restart`
+   still restarts the Android Auto service only.
 6. Connect the phone over USB and select **Multimedia → Android Auto**.
 
 ## Android Auto features on the NBT
@@ -54,8 +58,8 @@ The installer does not migrate old files automatically.
 In **Widescreen** mode, switch off the iDrive split screen (OPTION → split screen off). Otherwise, tilting right twice
 quickly opens the side panel.
 
-**Uninstall** removes exactly the two installed folders. **Save diagnostic logs** downloads the logs as a ZIP, for
-example to attach to a bug report.
+**Uninstall** removes exactly the two installed folders. **Save diagnostic logs** downloads the logs as a ZIP,
+including `versions.txt` with the NBT and HMI versions and head-unit clock.
 
 ## Files written to the NBT
 
