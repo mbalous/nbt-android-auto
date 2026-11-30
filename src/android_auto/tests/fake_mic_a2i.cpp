@@ -1,19 +1,12 @@
-#include <stdint.h>
+#include "../mic_a2i.hpp"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
-#pragma pack(push, 4)
-struct A2ICfg {
-    uint32_t magic, direction, field_08, mode, buffer_size, channels, bytes_per_sample, sample_rate, field_20;
-    const char* endpoint_name;
-    uint32_t channel_type, field_2c, sample_bits, field_34, timeout_ms, reserved[4];
-};
-#pragma pack(pop)
 static int16_t samples[1024];
 
-extern "C" int A2I_Client_Open(void** handle, const A2ICfg* cfg) {
+extern "C" int A2I_Client_Open(void** handle, const MicA2ICfg* cfg) {
     const char* mode=getenv("TEST_MIC_MODE");
     if (mode && (!strcmp(mode, "open-fail") ||
                  (!strcmp(mode, "fallback") && cfg->channels==1))) return 5;

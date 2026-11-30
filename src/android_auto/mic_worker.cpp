@@ -1,5 +1,6 @@
 // Isolated A2I microphone worker. Descriptor 0 is the parent's lifetime pipe; descriptor 3 carries PCM.
 #include "mic_resampler.hpp"
+#include "mic_a2i.hpp"
 #include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -11,14 +12,7 @@
 #include <unistd.h>
 
 namespace {
-#pragma pack(push, 4)
-struct A2ICfg {
-    uint32_t magic, direction, field_08, mode, buffer_size, channels, bytes_per_sample, sample_rate, field_20;
-    const char* endpoint_name;
-    uint32_t channel_type, field_2c, sample_bits, field_34, timeout_ms, reserved[4];
-};
-#pragma pack(pop)
-typedef int (*OpenFn)(void**, const A2ICfg*);
+typedef int (*OpenFn)(void**, const MicA2ICfg*);
 typedef int (*HandleFn)(void*);
 typedef int (*BufferFn)(void*, void**, size_t*);
 
@@ -59,7 +53,7 @@ void* capture(void*) {
     unsigned selected = 0;
     for (unsigned i = 0; i < sizeof(sources)/sizeof(sources[0]) && !handle; ++i) {
         for (unsigned j = 0; j < sizeof(cookies)/sizeof(cookies[0]) && !handle; ++j) {
-            A2ICfg cfg;
+            MicA2ICfg cfg;
             memset(&cfg, 0, sizeof(cfg));
             cfg.magic=0x02000000; cfg.direction=1; cfg.field_08=1; cfg.mode=2; cfg.buffer_size=2048;
             cfg.channels=sources[i].channels; cfg.bytes_per_sample=2; cfg.sample_rate=sources[i].rate;
