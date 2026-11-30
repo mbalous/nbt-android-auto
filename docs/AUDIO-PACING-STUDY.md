@@ -7,7 +7,8 @@ fork's 48 kHz stereo output, 100 ms prebuffer, 500 ms queue limit and 200 ms cut
 The phone contributes 10 ms of audio every 10 ms; the modeled device consumes at a
 constant rate and returns a buffer only after playing it. The writer initially primes
 two packets in all configurations. Each simulation lasts 10 seconds, with either no
-delay or a periodic 8 ms or 30 ms writer blackout every two seconds.
+delay or a periodic 8 ms or 30 ms writer blackout every two seconds. Within each tick
+the writer can issue multiple calls before sleeping, as in the actual loop.
 
 The CI artifact records modeled writer wakeups and notification polls, writes, stream
 queue levels, queue cuts, source and device underruns, and estimated input-to-playback
