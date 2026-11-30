@@ -39,6 +39,13 @@ Android Auto is wired-only in this fork. An upstream user [reported](https://git
 that an external USB wireless Android Auto adapter worked on an F11 with occasional disconnects. That setup has not
 been verified in this fork.
 
+[Valinet reported](https://github.com/valinet/nbt-android-auto/blob/0b6e1aee0acc2d8c58b5fdbaaf237adabadd4f51/docs/WIRELESS.md)
+testing an E-Boda AA30 adapter in an F30. The adapter starts its own Android Auto session when no phone is connected
+and reconnects over USB when the phone connects or its wireless link drops. This was limited testing, and that fork
+accepted unverified certificates; compatibility with this fork's certificate verification has not been established.
+If the wireless link drops, check the phone's battery optimization and Wi-Fi settings and the adapter's firmware.
+Do not disable certificate verification.
+
 ## Requirements
 
 - Original BMW NBT, not NBT Evo or CIC.
