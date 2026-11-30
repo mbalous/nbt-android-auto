@@ -12,18 +12,20 @@ Every file is written as <name>.tmp, read back and compared byte by byte, and on
 running HMI never sees a half-written file. Uninstall removes exactly these two directories.
 
 GUI:  python3 nbt_aa_installer.py
-CLI:  python3 nbt_aa_installer.py --cli install|uninstall|logs [--host 169.254.199.99]
+CLI:  python3 nbt_aa_installer.py --cli install|uninstall|logs|restart [--host 169.254.199.99]
 Needs: Python 3.8+ with tkinter (GUI) and paramiko (pip install "paramiko>=3.4,<4").
 """
 import argparse
 import getpass
 import hashlib
 import io
+import ipaddress
 import json
 import os
 import queue
 import re
 import socket
+import struct
 import sys
 import threading
 import time
@@ -56,9 +58,12 @@ T = {
     'install': 'Install / Update',
     'uninstall': 'Uninstall',
     'logs': 'Save diagnostic logs',
+    'restart': 'Restart NBT',
+    'gateway': 'Gateway IPv4 address',
+    'confirm_restart': 'Restart the entire NBT through the car gateway now? Radio and navigation will be interrupted.',
     'intro': 'Connect the laptop to the car via Ethernet (ENET), ignition on, enter IP and root password.',
     'confirm_uninstall': 'Really remove Android Auto from the NBT?',
-    'done_install': 'Done. Now restart iDrive (hold the power button for about 30 s). Then: Multimedia -> Android Auto.',
+    'done_install': 'Done. Restart the NBT to load the menu entry: Multimedia -> Android Auto.',
     'done_uninstall': 'Removed. The menu entry is gone after the next iDrive restart.',
     'busy': 'Please wait ...',
     'no_paramiko': 'The Python package "paramiko" is missing: pip install paramiko',
@@ -284,14 +289,124 @@ def preflight(nbt, log, root):
         raise InstallError('The HMI data directory is read-only.')
 
 
-def install(nbt, log, root='', force=False, restart=False, allow_qnx_hmi_stubs=False):
+def gateway_address(value):
+    value = value.strip()
+    if not value:
+        return ''
+    try:
+        ip = ipaddress.IPv4Address(value)
+    except ValueError as exc:
+        raise InstallError('Gateway must be an IPv4 address.') from exc
+    if ip.is_unspecified or ip.is_loopback or ip.is_multicast or value == '255.255.255.255':
+        raise InstallError('Gateway must be a unicast address on the vehicle network.')
+    return str(ip)
+
+
+def discover_gateway(host, timeout=3.0):
+    """Find one ZGW on the link-local ENET interface used to reach the NBT."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as route:
+        route.connect((host, 9))
+        local = ipaddress.IPv4Address(route.getsockname()[0])
+        peer = route.getpeername()[0]
+    if not local.is_link_local:
+        raise InstallError('Gateway search requires a link-local ENET interface; enter its address manually.')
+    deadline = time.monotonic() + timeout
+    gateways = set()
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        probe.bind((str(local), 0))
+        probe.sendto(struct.pack('>IH', 0, 0x11), ('169.254.255.255', 6811))
+        while (remaining := deadline - time.monotonic()) > 0:
+            probe.settimeout(remaining)
+            try:
+                data, (sender, _) = probe.recvfrom(512)
+            except socket.timeout:
+                break
+            if sender not in (peer, str(local)) and ipaddress.IPv4Address(sender).is_link_local:
+                if b'DIAGADR' in data[6:] and b'BMWVIN' in data[6:]:
+                    gateways.add(sender)
+    if len(gateways) > 1:
+        raise InstallError('Multiple gateways answered; enter the correct address manually.')
+    return next(iter(gateways), '')
+
+
+def select_gateway(nbt, log, root, gateway, host):
+    if gateway:
+        return gateway_address(gateway), True
+    code, data, _ = nbt.run("cat '%s%s/gateway'" % (root, RT_DIR), check=False)
+    if code == 0:
+        try:
+            stored = gateway_address(data.decode('ascii', 'replace'))
+            if stored:
+                return stored, False
+        except InstallError:
+            log('Stored gateway address is invalid.')
+    if host and not root:
+        try:
+            found = discover_gateway(host)
+            if found:
+                return found, True
+            log('No gateway answered the ENET search.')
+        except (OSError, InstallError) as exc:
+            log('Gateway search failed: %s' % exc)
+    return '', False
+
+
+def restart_nbt(nbt, log, gateway='', host='', root=''):
+    if root:
+        raise InstallError('Restart NBT is disabled with a test root.')
+    helper = RT_DIR + '/nbt_reset'
+    if nbt.run("test -x '%s'" % helper, check=False)[0] != 0:
+        raise InstallError('Install the NBT reset helper before restarting.')
+    address, _ = select_gateway(nbt, log, root, gateway, host)
+    if not address:
+        raise InstallError('Gateway unavailable. Enter the gateway IPv4 address.')
+    try:
+        code, out, err = nbt.run(
+            "LD_LIBRARY_PATH=/lib:/usr/lib:/opt/sys/lib:/boot/lib:/opt/hmi/lib '%s' '%s'" % (helper, address),
+            timeout=30, check=False)
+    except (InstallError, paramiko.SSHException, EOFError, OSError) as exc:
+        raise InstallError('NBT restart unconfirmed; verify the head unit before retrying.') from exc
+    if code != 0:
+        reason = {1: 'Gateway communication failed', 2: 'NBT refused the reset'}.get(code, 'NBT restart unconfirmed')
+        detail = (err or out).decode('utf-8', 'replace').strip()
+        raise InstallError('%s%s.' % (reason, ': ' + detail if detail else ''))
+    log('NBT accepted the diagnostic reset.')
+
+
+def read_versions(nbt, log, root=''):
+    hmi_path = root + '/opt/hmi/data/ro/version.txt'
+    code, data, _ = nbt.run("cat '%s'" % hmi_path, check=False)
+    hmi = ' '.join(data.decode('utf-8', 'replace').split())[:160] if code == 0 else ''
+    software = clock = ''
+    if not root:
+        code, data, _ = nbt.run("sloginfo 2>/dev/null | grep 'Application Version:' | tail -1", check=False)
+        if code == 0:
+            match = re.search(r'Application Version:\s*(\S+)', data.decode('utf-8', 'replace'))
+            software = match.group(1) if match else ''
+        code, data, _ = nbt.run("date '+%Y-%m-%d %H:%M:%S %Z'", check=False)
+        if code == 0:
+            clock = data.decode('utf-8', 'replace').strip()
+    lines = ['NBT software: ' + (software or 'unavailable'), 'HMI version: ' + (hmi or 'unavailable'),
+             'NBT clock: ' + (clock or 'unavailable')]
+    year = re.match(r'^(\d{4})-', clock)
+    if year and int(year.group(1)) < 2020:
+        lines.append('Warning: head-unit clock is before 2020; Android Auto may fail to connect.')
+    for line in lines:
+        log(line)
+    return '\n'.join(lines) + '\n'
+
+
+def install(nbt, log, root='', force=False, restart=False, allow_qnx_hmi_stubs=False, gateway='', host=''):
     manifest = load_manifest()
     check_install_allowed(manifest, allow_qnx_hmi_stubs)
+    gateway = gateway_address(gateway)
     log('Package %s, %d files' % (manifest.get('version', '?'), len(manifest['files'])))
     if 'build_provenance' in manifest:
         provenance = manifest['build_provenance']
         log('Build: %s, HMI link: %s (%s)' %
             (provenance['toolchain'], provenance['hmi_link'], provenance['build_id']))
+    read_versions(nbt, log, root)
     preflight(nbt, log, root)
     nbt.run("chmod 700 '%s'" % (root + RT_DIR))
     # the manifest of the plugin goes last: the HMI must never see a half package
@@ -320,6 +435,10 @@ def install(nbt, log, root='', force=False, restart=False, allow_qnx_hmi_stubs=F
     nbt.run("test -f '%s' || echo 100 > '%s'" % (dpi, dpi))
     nbt.run("rm -f '%s/disabled'" % (root + RT_DIR))
     nbt.run("echo '%s' > '%s/VERSION'" % (manifest.get('version', '?'), root + RT_DIR))
+    address, write_gateway = select_gateway(nbt, log, root, gateway, host)
+    if write_gateway:
+        nbt.put((address + '\n').encode('ascii'), root + RT_DIR + '/gateway', '600')
+        log('Stored NBT reset gateway: ' + address)
     _, out, _ = nbt.run("ls -l '%s' '%s'" % (root + RT_DIR, root + PLUGIN_DIR), check=False)
     log(out.decode('utf-8', 'replace').rstrip())
     if restart and not root:
@@ -362,6 +481,7 @@ def save_logs(nbt, log, target_zip, root=''):
                 root + RT_DIR + '/VERSION', root + RT_DIR + '/vid.dpi']
     count = 0
     with zipfile.ZipFile(target_zip, 'w', zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr('versions.txt', read_versions(nbt, log, root))
         for path in sources:
             code, data, _ = nbt.run("cat '%s'" % path, check=False)
             if code == 0:
@@ -380,6 +500,9 @@ ACTIONS = {'install': install, 'uninstall': uninstall}
 def run_cli(args):
     if args.cli == 'install':
         check_install_allowed(load_manifest(), args.allow_qnx_hmi_stubs)
+    if args.cli == 'restart' and args.root:
+        raise InstallError('Restart NBT is disabled with a test root.')
+    gateway = gateway_address(args.gateway)
     if paramiko is None:
         sys.exit(tr('no_paramiko'))
     password = None if args.key else getpass.getpass('%s %s@%s: ' % (tr('password'), args.user, args.host))
@@ -389,10 +512,12 @@ def run_cli(args):
         if args.cli == 'logs':
             save_logs(nbt, print, args.output or 'nbt-aa-logs-%s.zip' % time.strftime('%Y%m%d-%H%M%S'),
                       args.root)
+        elif args.cli == 'restart':
+            restart_nbt(nbt, print, gateway=gateway, host=args.host)
         else:
             if args.cli == 'install':
                 install(nbt, print, args.root, force=args.force, restart=args.restart,
-                        allow_qnx_hmi_stubs=args.allow_qnx_hmi_stubs)
+                        allow_qnx_hmi_stubs=args.allow_qnx_hmi_stubs, gateway=gateway, host=args.host)
             else:
                 ACTIONS[args.cli](nbt, print, args.root)
     finally:
@@ -416,11 +541,14 @@ def run_gui(args):
         var = tk.StringVar(value=default)
         ttk.Entry(frame, textvariable=var, show=show, width=32).grid(row=row, column=1, sticky='w', pady=2)
         fields[key] = var
+    ttk.Label(frame, text=tr('gateway')).grid(row=5, column=0, sticky='w')
+    fields['gateway'] = tk.StringVar(value=args.gateway)
+    ttk.Entry(frame, textvariable=fields['gateway'], width=32).grid(row=5, column=1, sticky='w')
     buttons = ttk.Frame(frame)
-    buttons.grid(row=5, column=0, columnspan=4, sticky='w', pady=10)
+    buttons.grid(row=6, column=0, columnspan=4, sticky='w', pady=10)
     output = scrolledtext.ScrolledText(frame, height=16, state='disabled', font=('Courier', 9))
-    output.grid(row=6, column=0, columnspan=4, sticky='nsew')
-    frame.rowconfigure(6, weight=1)
+    output.grid(row=7, column=0, columnspan=4, sticky='nsew')
+    frame.rowconfigure(7, weight=1)
     frame.columnconfigure(3, weight=1)
     messages = queue.Queue()
     widgets = []
@@ -428,12 +556,22 @@ def run_gui(args):
     def log(text):
         messages.put(str(text))
 
+    def set_busy(busy):
+        for widget in widgets:
+            widget.configure(state='disabled' if busy else 'normal')
+
     def pump():
         while not messages.empty():
             item = messages.get()
             if item == '\0done':
-                for widget in widgets:
-                    widget.configure(state='normal')
+                set_busy(False)
+                continue
+            if isinstance(item, tuple):
+                fields['gateway'].set(item[0])
+                continue
+            if item == '\0installed':
+                if messagebox.askyesno(APP_NAME, tr('confirm_restart')):
+                    start('restart')
                 continue
             output.configure(state='normal')
             output.insert('end', item + '\n')
@@ -458,24 +596,28 @@ def run_gui(args):
             return
         try:
             port = int(fields['port'].get())
-        except ValueError:
-            messagebox.showerror(tr('error'), 'Port?')
+            gateway = gateway_address(fields['gateway'].get()) if action in ('install', 'restart') else ''
+        except (ValueError, InstallError) as exc:
+            messagebox.showerror(tr('error'), str(exc))
             return
         host, user, password = fields['host'].get().strip(), fields['user'].get().strip(), fields['password'].get()
-        for widget in widgets:
-            widget.configure(state='disabled')
+        set_busy(True)
         log('--- ' + time.strftime('%H:%M:%S') + ' ' + tr('busy'))
 
         def work():
             nbt = None
+            installed = False
             try:
                 nbt = Nbt(host, port, user, password=password or None, key_file=args.key, log=log,
                           known_hosts=args.known_hosts)
                 if action == 'logs':
                     save_logs(nbt, log, extra, args.root)
+                elif action == 'restart':
+                    restart_nbt(nbt, log, gateway=gateway, host=host, root=args.root)
                 else:
                     if action == 'install':
-                        install(nbt, log, args.root, allow_qnx_hmi_stubs=allow_stubs)
+                        install(nbt, log, args.root, allow_qnx_hmi_stubs=allow_stubs, gateway=gateway, host=host)
+                        installed = not args.root
                     else:
                         ACTIONS[action](nbt, log, args.root)
             except InstallError as exc:
@@ -486,6 +628,8 @@ def run_gui(args):
                 if nbt:
                     nbt.close()
                 messages.put('\0done')
+                if installed:
+                    messages.put('\0installed')
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -493,14 +637,45 @@ def run_gui(args):
         if messagebox.askyesno(APP_NAME, tr('confirm_uninstall')):
             start('uninstall')
 
+    def search():
+        host = fields['host'].get().strip()
+        if not host or args.root:
+            log('Gateway search requires an NBT address and is unavailable with a test root.')
+            return
+        set_busy(True)
+
+        def work():
+            try:
+                address = discover_gateway(host)
+                if address:
+                    messages.put((address,))
+                    log('Found NBT reset gateway: ' + address)
+                else:
+                    log('No gateway answered the ENET search.')
+            except (OSError, InstallError) as exc:
+                log('Gateway search failed: %s' % exc)
+            finally:
+                messages.put('\0done')
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def do_restart():
+        if args.root:
+            messagebox.showerror(tr('error'), 'Restart NBT is disabled with a test root.')
+        elif messagebox.askyesno(APP_NAME, tr('confirm_restart')):
+            start('restart')
+
     def do_logs():
         target = filedialog.asksaveasfilename(defaultextension='.zip',
                                               initialfile='nbt-aa-logs-%s.zip' % time.strftime('%Y%m%d-%H%M%S'))
         if target:
             start('logs', target)
 
+    search_button = ttk.Button(frame, text='Search', command=search)
+    search_button.grid(row=5, column=2)
+    widgets.append(search_button)
     for column, (key, command) in enumerate([('install', lambda: start('install')), ('uninstall', do_uninstall),
-                                             ('logs', do_logs)]):
+                                             ('logs', do_logs), ('restart', do_restart)]):
         button = ttk.Button(buttons, text=tr(key), command=command)
         button.grid(row=0, column=column, padx=(0, 8))
         widgets.append(button)
@@ -517,11 +692,12 @@ def run_gui(args):
 
 def main():
     parser = argparse.ArgumentParser(description=APP_NAME)
-    parser.add_argument('--cli', choices=['install', 'uninstall', 'logs'], help='run without a window')
+    parser.add_argument('--cli', choices=['install', 'uninstall', 'logs', 'restart'], help='run without a window')
     parser.add_argument('--host', default=DEFAULT_HOST)
     parser.add_argument('--port', type=int, default=22)
     parser.add_argument('--user', default='root')
     parser.add_argument('--output', help='logs: target zip file')
+    parser.add_argument('--gateway', default='', help='install/restart: vehicle gateway IPv4 address')
     parser.add_argument('--force', action='store_true', help='install: write every file, also the unchanged ones')
     parser.add_argument('--restart', action='store_true',
                         help='install: run restart.sh after verifying so runtime updates take effect immediately')
