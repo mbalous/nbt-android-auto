@@ -151,7 +151,7 @@ static int endedAdd(int value) {
     files["test_session_protocol.cpp"] = (ROOT / "src/android_auto/test_session_protocol.cpp").read_bytes()
     for name in ['tls_usb_probe.h', 'tls_usb_probe.cpp', 'test_tls_usb_probe.cpp', 'nbt_android_auto.c',
                  'aa_video_capture.h', 'aa_video_capture.cpp', 'aa_audio.hpp', 'aa_audio.cpp',
-                 'aa_media_out.hpp', 'aa_media_out.cpp', 'test_video_capture.cpp']:
+                 'aa_media_out.hpp', 'aa_media_out.cpp', 'voice_session.hpp', 'test_video_capture.cpp']:
         files[name] = (ROOT / 'src/android_auto' / name).read_bytes()
     add_usb_headers(files, ".")
     cxx = "qcc -V4.4.2,gcc_ntox86_cpp -lang-c++ -O1 -Wall -D_QNX_SOURCE -Wc,-std=gnu++0x -Imbedtls-3.6.7/include -Ireference/src -Ireference/include"

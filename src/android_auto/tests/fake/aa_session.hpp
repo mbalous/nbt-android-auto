@@ -31,6 +31,7 @@ public:
     void setVideoFocusCallback(void (*)(bool, uint32_t, void*), void*) { abort(); }
     void setAudioFrameCallback(void (*)(uint8_t, const uint8_t*, size_t, uint64_t, void*), void*) { abort(); }
     void setAudioStateCallback(void (*)(uint8_t, bool, uint32_t, uint32_t, void*), void*) { abort(); }
+    void setVoiceSessionCallback(void (*)(bool, void*), void*) { abort(); }
     void setDeferredAudioAcks(bool) { abort(); }
     bool start(int) { abort(); }
     void stop() { abort(); }
