@@ -17,9 +17,9 @@
            every id in this file must be unique, see model 70) -->
       <hmiAction id="80" target="33"/>
       <hmiAction id="81" target="34"/>
-      <!-- "Start at boot" on/off (Android Auto to the front at the first session, see nbt_knob.cpp) -> inert page 35, whose
-           focus switches the flag file start-at-boot.off and sends focus event 53 back to 10 -->
+      <!-- Automatic connection on/off -> page 35, whose focus toggles gate-on. -->
       <hmiAction id="90" target="35"/>
+      <hmiAction id="98" target="36"/>
     </actions>
     <models>
       <textIdModel id="3" textId="1" preinst="false"/>
@@ -45,6 +45,7 @@
       <textIdModel id="94" textId="33" preinst="false"/>
       <textIdModel id="95" textId="34" preinst="false"/>
       <raIntModel id="96" modelType="NativeStateID" value="1"/>
+      <textIdModel id="99" textId="35" preinst="false"/>
     </models>
     <events>
       <focusEvent id="52" target="13"/>
@@ -582,11 +583,17 @@
       <hmiState id="10" textModel="3" text="Android Auto">
         <components>
           <label id="11" model="4" text="Telefon per USB verbinden"><properties><property id="2" value="false"/></properties></label>
+          <button id="97" action="98" model="99" text="Connect"/>
           <button id="61" action="26" model="6" text="Split screen"/>
           <button id="62" action="27" model="7" text="Full width"/>
-          <button id="92" action="90" model="91" text="Start at boot: on"/>
+          <button id="92" action="90" model="91" text="Connect automatically: on"/>
           <button id="68" action="28" model="25" text="Android Auto neu starten"/>
           <button id="86" action="80" model="82" text="System neu starten"/>
+        </components>
+      </hmiState>
+      <hmiState id="36" parentId="10" textModel="3" text="Android Auto">
+        <components>
+          <label id="100" model="4" text="Starting Android Auto ..."/>
         </components>
       </hmiState>
       <!-- picture mode pages: nothing selectable, the plugin returns to page 10 at once -->
@@ -600,7 +607,7 @@
           <label id="67" model="23" text="Bildmodus gespeichert"/>
         </components>
       </hmiState>
-      <hmiState id="35" parentId="10" textModel="95" text="Start at boot">
+      <hmiState id="35" parentId="10" textModel="95" text="Connect automatically">
         <components>
           <label id="93" model="94" text="Setting saved"/>
         </components>

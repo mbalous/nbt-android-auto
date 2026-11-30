@@ -19,7 +19,7 @@
  *   hw.mode     hardware video path (the normal mode today)
  *   center800   phone canvas 800x480 1:1 in the middle of the display      split800  same, at the left edge
  *   anamorph    phone canvas 800x480 stretched 1.6x horizontally ("wide")  res720    1280x720 canvas, cropped
- *   gate.mode   only touch the phone after the HMI page was opened
+ *   gate.mode   experimental runtime override: require an HMI connection request
  *   bt-audio    Bluetooth sound instead of Android Auto sound
  *   aa-audio    browser audio route instead of the default f6 media source (optional connection id)
  *   prompts-off disable prompts over other car sources in f6 mode
@@ -43,6 +43,7 @@
 
 #include "service_lock.h"
 #include "aoa_reenumeration.h"
+#include "connection_gate.h"
 #include "video_recovery.h"
 
 #ifndef RUNTIME_DIR
@@ -560,6 +561,7 @@ static Child spawn(char* const args[], const char* input, const char* log)
  * States: waiting_for_phone, several_devices, waiting_for_hmi, connecting, unsupported_device, replug_required,
  *         starting_decoder, running, draining, stopped. */
 static int g_phone_present;
+static int g_phone_scan_ok;
 static long long g_last_report;
 static char g_last_state[32];
 
@@ -666,8 +668,13 @@ static int find_phone(int* bus, int* device)
     UsbDev dev[64];
     unsigned cls[64];
     int have_cls[64];
-    if (!f)
+    int scan_error, status;
+    static int reported_error;
+    g_phone_scan_ok = 0;
+    if (!f) {
+        if (!reported_error) { perror("native_service: USB inventory"); reported_error = 1; }
         return 0;
+    }
     while (fgets(line, sizeof(line), f)) {
         int d;
         unsigned x;
@@ -702,7 +709,15 @@ static int find_phone(int* bus, int* device)
             have_cls[cur] = 1;
         }
     }
-    pclose(f);
+    scan_error = ferror(f);
+    status = pclose(f);
+    if (scan_error || status == -1 || !WIFEXITED(status) || WEXITSTATUS(status) != 0 || overflow) {
+        if (!reported_error) fprintf(stderr, "native_service: USB inventory failed or overflowed\n");
+        reported_error = 1;
+        return 0;
+    }
+    reported_error = 0;
+    g_phone_scan_ok = 1;
 
     /* forget ignored devices that are gone */
     for (i = 0; i < g_ignored_n;) {
@@ -744,8 +759,6 @@ static int find_phone(int* bus, int* device)
         } else
             found_aoa = u->p;
     }
-    if (overflow)
-        return 0;
     return matches == 1 ? result : 0;
 }
 
@@ -996,7 +1009,8 @@ int main(int argc, char** argv)
     UsbRetry retry = {PHONE_NONE, {0, 0, 0, 0}};
     int recovered = 0; /* pid of a native_service whose stale lock we took over */
     long long absent_since = 0;
-    int live = 0, wal = 0, gate = 0, hw = 0, res720 = 0, center = 0, ana = 0, right = 0; /* mode switches */
+    ConnectionGate connection = {0};
+    int live = 0, wal = 0, hw = 0, res720 = 0, center = 0, ana = 0, right = 0; /* mode switches */
     unsigned session = 0;
     char bus_text[16], device_text[16], shadow[200], walargs[160], *wargv[16];
 
@@ -1126,7 +1140,6 @@ int main(int argc, char** argv)
         wargv[0] = "./nbt_wal_present";
         split(walargs, wargv + 1, 15);
     }
-    gate = access("gate.mode", F_OK) == 0;
     /* Hardware video mode (hw.mode, car-proven path 2026-11-07): the decoder renders into the stock video window
      * (decode_runner "screen"), nbt_hwvideo asks VideoApp for the video connection and shows it in front of iDrive.
      * No YUV FIFO, no RGBA conversion, no WAL sprites. Takes precedence over wal.args. */
@@ -1203,17 +1216,24 @@ int main(int argc, char** argv)
         int video_started = 0, capture_state = SUMMARY_CAPTURE_NOT_STARTED, capture_evidence_safe = 1;
         long long session_began;
         audio_route_cleanup();
-        /* Optional HMI gate (file gate.mode in the runtime directory): the phone is only touched after the Android Auto
-         * page in the HMI was opened, which creates /fs/ram3/nbt-aa-request (see src/idrive/aa_entry_plugin.cpp). */
-        if (gate && access(HMI_REQUEST_FILE, F_OK)) {
-            find_phone(&bus, &device);
-            report("waiting_for_hmi", session);
-            sleep(1);
-            continue;
-        }
         type = find_phone(&bus, &device);
         if (stopping)
             break;
+        {
+            const int gated = !access(PKG_DIR "gate-on", F_OK) || !access("gate.mode", F_OK);
+            const int allowed = connection_gate(&connection, HMI_REQUEST_FILE, "connection.granted",
+                                                gated, g_phone_scan_ok, g_phone_present, type != PHONE_NONE, ms());
+            if (!g_phone_scan_ok) {
+                report("waiting_for_phone", session);
+                sleep(2);
+                continue;
+            }
+            if (type && !allowed) {
+                report("waiting_for_hmi", session);
+                sleep(1);
+                continue;
+            }
+        }
         if (!type) {
             retry.type = PHONE_NONE;
             /* gone for more than 10 s: really unplugged (a USB reset of ours only makes it vanish for a moment) */
