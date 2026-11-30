@@ -79,6 +79,9 @@ class SessionPackageTests(unittest.TestCase):
         settings = root.find(".//hmiState[@id='40']")
         self.assertIsNotNone(settings)
         self.assertEqual(settings.get("parentId"), "13")
+        prompt_setting = settings.find("./components/button[@action='763']")
+        self.assertIsNotNone(prompt_setting)
+        self.assertEqual(root.find(".//hmiAction[@id='763']").get("target"), "42")
         for event_id in range(740, 745):
             self.assertEqual(sum(node.get("id") == str(event_id) for node in root.iter()
                                  if node.tag != "property"), 1)

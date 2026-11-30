@@ -276,6 +276,16 @@ static void test_terminal_focus(bmw::PluginApp& app)
     Entry::settingsFocus(&e,yes);
     require(e.settingsFocused && e.back.settings && exists(kHidden) && exists(kLeave),
             "opening settings hides projection and cancels automatic return");
+    test_unlink(kPromptsOff);
+    e.entrySinceMs=now_ms();
+    Entry::promptsFocus(&e,yes);
+    require(!exists(kPromptsOff), "transient entry cannot change prompt setting");
+    e.entrySinceMs-=1100;
+    Entry::promptsFocus(&e,yes);
+    require(exists(kPromptsOff), "disable other-source prompts");
+    e.lastPromptsToggleMs-=2100;
+    Entry::promptsFocus(&e,yes);
+    require(!exists(kPromptsOff), "enable other-source prompts");
     const size_t before_settings=events.size();
     e.back.app=&app;
     e.back.run();

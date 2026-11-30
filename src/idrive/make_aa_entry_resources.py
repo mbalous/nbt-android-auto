@@ -54,6 +54,9 @@ ENGLISH = {
     34: 'Connect automatically',
     35: 'Connect',
     36: 'Settings',
+    37: 'Other-source prompts: on',
+    38: 'Other-source prompts: off',
+    39: 'Restart to apply',
 }
 languages = ['de', 'en-UK', 'en-US', 'es-US', 'es-ES', 'fr-FR', 'fr-CA', 'it', 'pt', 'ru']
 with zipfile.ZipFile(output / 'NbtAndroidAuto_ALL_Texts.zip', 'w', zipfile.ZIP_DEFLATED) as archive:

@@ -28,6 +28,7 @@
       </combinedAction>
       <raAction id="744"/>
       <hmiAction id="745" target="40"/>
+      <hmiAction id="763" target="42"/>
     </actions>
     <models>
       <textIdModel id="3" textId="1" preinst="false"/>
@@ -55,6 +56,8 @@
       <raIntModel id="96" modelType="NativeStateID" value="1"/>
       <textIdModel id="99" textId="35" preinst="false"/>
       <textIdModel id="746" textId="36" preinst="false"/>
+      <textIdModel id="765" textId="37" preinst="false"/>
+      <textIdModel id="767" textId="39" preinst="false"/>
     </models>
     <events>
       <actionEvent id="740" action="741"/>
@@ -614,10 +617,16 @@
       <hmiState id="40" parentId="13" textModel="746" text="Settings">
         <components>
           <button id="747" action="90" model="91" text="Connect automatically: on"/>
+          <button id="764" action="763" model="765" text="Other-source prompts: on"/>
           <button id="748" action="26" model="6" text="Split screen"/>
           <button id="749" action="27" model="7" text="Full width"/>
           <button id="760" action="28" model="25" text="Restart Android Auto"/>
           <button id="761" action="80" model="82" text="Restart system"/>
+        </components>
+      </hmiState>
+      <hmiState id="42" parentId="40" textModel="746" text="Settings">
+        <components>
+          <label id="766" model="767" text="Restart to apply"/>
         </components>
       </hmiState>
       <hmiState id="36" parentId="10" textModel="3" text="Android Auto">

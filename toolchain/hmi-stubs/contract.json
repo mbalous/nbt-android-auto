@@ -22,7 +22,7 @@
   "libc_imports": [
     "__get_errno_ptr", "access", "atoi", "clock_gettime", "close", "environ", "open",
     "pthread_attr_destroy", "pthread_attr_init", "pthread_attr_setdetachstate", "pthread_create",
-    "read", "sigemptyset", "sigfillset", "snprintf", "spawn", "sscanf", "stat", "strstr",
+    "read", "rename", "sigemptyset", "sigfillset", "snprintf", "spawn", "sscanf", "stat", "strstr",
     "time", "unlink", "write"
   ],
   "weak_imports": ["_Jv_RegisterClasses", "__deregister_frame_info", "__register_frame_info"],

@@ -90,10 +90,11 @@ const unsigned kEntryState=10, kHoldState=13, kFocus=1, kStatusModel=4;
 // focus handler stores the mode, restarts the service and sends focus event 53 back to page 10
 const unsigned kMode169State=30, kModeWideState=31, kEvEntry=53, kModel169=6, kModelWide=7;
 const unsigned kRestartState=32;                     // "Android Auto neu starten" -> inert page 32, back to 10
-const unsigned kSettingsState=40;
+const unsigned kSettingsState=40, kPromptsState=42, kPromptsModel=765;
 const unsigned kBootState=35, kBootModel=91;
 const unsigned kConnectState=36;
 const char* const kGateOn="/var/opt/hmi/data/rw/NbtAndroidAutoRT/gate-on";
+const char* const kPromptsOff="/var/opt/hmi/data/rw/NbtAndroidAutoRT/prompts-off";
 bool bootOn() { return access(kGateOn,F_OK)!=0; }
 // The real reason iDrive "ignored" 52 / 54 (car 2026-11-18, HmiMain3D CFocusEvent::perform @0x88fd70b): every focus
 // event object counts its performs and refuses from the 12th on ("FocusEvent counter > 10"; never reset, only apps with
@@ -103,7 +104,7 @@ const unsigned kEvPoolFirst=200, kEvPoolCount=500, kEvPoolUses=10;   // 500 (use
 // text ids in NbtAndroidAuto_ALL_Texts.zip (make_aa_entry_resources.py)
 enum { kTxtConnectUsb=2, kTxtNoPhone=3, kTxtStarting=4, kTxtRunning=5, kTxtReplug=6, kTxtUnsupported=7,
        kTxtServiceDown=8, kTxtSeveral=9, kTxt169=11, kTxtWide=12, kTxt169On=16, kTxtWideOn=17,
-       kTxtBootOn=31, kTxtBootOff=32 };
+       kTxtBootOn=31, kTxtBootOff=32, kTxtPromptsOn=37, kTxtPromptsOff=38 };
 void touch(const char* path) { int fd=open(path,O_WRONLY|O_CREAT|O_TRUNC,0644); if(fd>=0)close(fd); }
 // --- automatic start of the Android Auto service (boot.sh of the persistent package), like the NBT-AAD reference:
 // QNX spawn() into a new process group, no zombie, stdin/out/err /dev/null. Rate-limited to one start per 30 s.
@@ -370,7 +371,7 @@ public:
     bmw::PluginApp* app;
     bool stopping, polling, entryFocused, settingsFocused, running, opened, openPending;
     unsigned focusMask;
-    unsigned shownText; int shownMode, shownBoot; long long lastBootToggleMs; long window; unsigned holds, ignoredHolds; long lastAutoHold; long long lastHoldMs, lastFocusMs, entrySinceMs;
+    unsigned shownText; int shownMode, shownBoot, shownPrompts; long long lastBootToggleMs, lastPromptsToggleMs; long window; unsigned holds, ignoredHolds; long lastAutoHold; long long lastHoldMs, lastFocusMs, entrySinceMs;
     long lastGuardReset;
     Checker checker;
     KeyWatch keyWatch;
@@ -379,7 +380,7 @@ public:
     TargetPoll target;
     HoldSlot slots[kHoldCount];
     Entry():app(0),stopping(false),polling(false),entryFocused(false),settingsFocused(false),running(false),opened(false),openPending(false),focusMask(0),
-            shownText(0),shownMode(0),shownBoot(0),lastBootToggleMs(-100000),window(0),holds(0),ignoredHolds(0),lastAutoHold(0),lastHoldMs(-100000),lastFocusMs(0),entrySinceMs(-100000),lastGuardReset(-1000),showUntilMs(0),showRetryAtMs(0),evIdx(kEvPoolCount-1),evUses(kEvPoolUses),evIgnoredSeen(0),exitPending(false),exitDeadlineMs(0),exitRetryMs(0),exitUses(0) {
+            shownText(0),shownMode(0),shownBoot(0),shownPrompts(0),lastBootToggleMs(-100000),lastPromptsToggleMs(-100000),window(0),holds(0),ignoredHolds(0),lastAutoHold(0),lastHoldMs(-100000),lastFocusMs(0),entrySinceMs(-100000),lastGuardReset(-1000),showUntilMs(0),showRetryAtMs(0),evIdx(kEvPoolCount-1),evUses(kEvPoolUses),evIgnoredSeen(0),exitPending(false),exitDeadlineMs(0),exitRetryMs(0),exitUses(0) {
         checker.e=this; keyWatch.e=this; verifier.e=this; target.e=this;
         for(unsigned i=0;i<kHoldCount;++i){slots[i].e=this;slots[i].idx=i;}
     }
@@ -445,6 +446,8 @@ public:
         }
         int boot=bootOn()?1:2;
         if(boot!=shownBoot){bmw::TextID tb(boot==1?kTxtBootOn:kTxtBootOff);app->updateModel(kBootModel,tb);shownBoot=boot;}
+        int prompts=access(kPromptsOff,F_OK)!=0?1:2;
+        if(prompts!=shownPrompts){bmw::TextID tx(prompts==1?kTxtPromptsOn:kTxtPromptsOff);app->updateModel(kPromptsModel,tx);shownPrompts=prompts;}
         long t=now_s();
         if(running&&entryFocused&&!holdFocused()&&t-lastAutoHold>=10){lastAutoHold=t;hold("hold (entry page, retry)");}
         app->post(this,500);
@@ -532,6 +535,23 @@ public:
             else{close(fd);plog("connect requested");}
         }
         e->app->post(&e->back,400);
+        return true;
+    }
+    static bool promptsFocus(void* self,const bmw::Parcel& p) {
+        Entry* e=static_cast<Entry*>(self);
+        bool focused=false;p.readBool(focused);
+        if(!focused||e->stopping)return true;
+        const long long tm=now_ms();
+        if(!g_entrySeen||e->transientEntryAction())plog("prompts setting ignored: restored or transient state");
+        else if(tm-e->lastPromptsToggleMs<2000)plog("prompts setting ignored: switched just before");
+        else{
+            e->lastPromptsToggleMs=tm;
+            if(access(kPromptsOff,F_OK)!=0){
+                int fd=open(kPromptsOff,O_WRONLY|O_CREAT|O_TRUNC,0644);
+                if(fd<0)plog("prompts setting: cannot disable",errno);else close(fd);
+            }else if(unlink(kPromptsOff)!=0)plog("prompts setting: cannot enable",errno);
+        }
+        e->shownPrompts=0;e->app->post(&e->back,400);
         return true;
     }
     static bool restartFocus(void* self,const bmw::Parcel& p) {
@@ -871,10 +891,12 @@ bmw::IPluginApp* create(bmw::IDispatcher& d,const char* name,const bmw::Bundle& 
     app->addHandler(kConnectState,kFocus,onConnect);
     bmw::ActionDelegate onSettings={&entry,&Entry::settingsFocus};
     app->addHandler(kSettingsState,kFocus,onSettings);
+    bmw::ActionDelegate onPrompts={&entry,&Entry::promptsFocus};
+    app->addHandler(kPromptsState,kFocus,onPrompts);
     bmw::ActionDelegate onTui={&entry,&tuiAction},onOpenApp={&entry,&openAppAction};
     app->addHandler(kTuiAction,onTui);
     app->addHandler(kOpenAppAction,onOpenApp);
-    entry.shownBoot=0;
+    entry.shownBoot=0;entry.shownPrompts=0;
     for(unsigned i=0;i<kHoldCount;++i){
         bmw::ActionDelegate onHold={&entry.slots[i],&Entry::holdFocus};
         app->addHandler(kHoldState+i,kFocus,onHold);
