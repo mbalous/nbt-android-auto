@@ -535,15 +535,20 @@ def run_gui(args):
     frame.pack(fill='both', expand=True)
     ttk.Label(frame, text=tr('intro'), wraplength=600).grid(row=0, column=0, columnspan=4, sticky='w', pady=(0, 10))
     fields = {}
+    widgets = []
     for row, (key, default, show) in enumerate([('host', args.host, ''), ('port', str(args.port), ''),
                                                  ('user', args.user, ''), ('password', '', '*')], start=1):
         ttk.Label(frame, text=tr(key)).grid(row=row, column=0, sticky='w', pady=2)
         var = tk.StringVar(value=default)
-        ttk.Entry(frame, textvariable=var, show=show, width=32).grid(row=row, column=1, sticky='w', pady=2)
+        entry = ttk.Entry(frame, textvariable=var, show=show, width=32)
+        entry.grid(row=row, column=1, sticky='w', pady=2)
+        widgets.append(entry)
         fields[key] = var
     ttk.Label(frame, text=tr('gateway')).grid(row=5, column=0, sticky='w')
     fields['gateway'] = tk.StringVar(value=args.gateway)
-    ttk.Entry(frame, textvariable=fields['gateway'], width=32).grid(row=5, column=1, sticky='w')
+    gateway_entry = ttk.Entry(frame, textvariable=fields['gateway'], width=32)
+    gateway_entry.grid(row=5, column=1, sticky='w')
+    widgets.append(gateway_entry)
     buttons = ttk.Frame(frame)
     buttons.grid(row=6, column=0, columnspan=4, sticky='w', pady=10)
     output = scrolledtext.ScrolledText(frame, height=16, state='disabled', font=('Courier', 9))
@@ -551,7 +556,6 @@ def run_gui(args):
     frame.rowconfigure(7, weight=1)
     frame.columnconfigure(3, weight=1)
     messages = queue.Queue()
-    widgets = []
 
     def log(text):
         messages.put(str(text))

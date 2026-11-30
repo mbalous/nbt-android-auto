@@ -217,6 +217,28 @@ class SessionPackageTests(unittest.TestCase):
 
 
 class GatewayInstallerTests(unittest.TestCase):
+    def test_gateway_search_uses_enet_and_rejects_multiple_replies(self):
+        route, probe = mock.MagicMock(), mock.MagicMock()
+        route.getsockname.return_value = ("169.254.2.1", 0)
+        route.getpeername.return_value = ("169.254.199.99", 9)
+        packet = b"\x00" * 6 + b"DIAGADR BMWVIN"
+        for replies, expected in (
+            ([(packet, ("169.254.199.99", 6811)), (b"unrelated", ("169.254.2.2", 6811)),
+              (packet, ("169.254.2.3", 6811))], "169.254.2.3"),
+            ([(packet, ("169.254.2.3", 6811)), (packet, ("169.254.2.4", 6811))], None),
+        ):
+            probe.recvfrom.side_effect = [*replies, socket.timeout()]
+            with mock.patch.object(installer.socket, "socket", side_effect=[route, probe]):
+                route.__enter__.return_value = route
+                probe.__enter__.return_value = probe
+                if expected:
+                    self.assertEqual(installer.discover_gateway("nbt"), expected)
+                else:
+                    with self.assertRaisesRegex(installer.InstallError, "Multiple gateways"):
+                        installer.discover_gateway("nbt")
+            probe.bind.assert_called_with(("169.254.2.1", 0))
+            self.assertEqual(probe.sendto.call_args.args[1], ("169.254.255.255", 6811))
+
     def test_gateway_precedence_and_test_root(self):
         nbt = mock.Mock()
         nbt.run.return_value = (0, b"169.254.10.20\n", b"")
