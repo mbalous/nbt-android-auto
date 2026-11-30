@@ -19,19 +19,23 @@ cleanup() {
     kill "$WATCH_PID" 2>/dev/null
     wait "$WATCH_PID" 2>/dev/null
   fi
-  rm -f "$LOCK/baseline"
   rm -f "$LOCK/events"
   rmdir "$LOCK" || echo 'cannot remove GPU watcher lock' >&2
 }
 trap cleanup 0
 trap 'exit 1' 1 2 15
-if ! sloginfo -s 2 > "$LOCK/baseline"; then
+if ! mkfifo "$LOCK/events"; then echo 'cannot create GPU watcher FIFO' >&2; exit 1; fi
+sloginfo -s 2 > "$LOCK/events" &
+WATCH_PID=$!
+base=$(awk '/NvGpuNotifierWait|Notifier wait timeout|stuck semaphore/ { n++ } END { print n+0 }' < "$LOCK/events")
+count_status=$?
+wait "$WATCH_PID"
+log_status=$?
+WATCH_PID=
+if test "$count_status" -ne 0 || test "$log_status" -ne 0; then
   echo 'GPU watcher cannot read initial system log' >&2
   exit 1
 fi
-base=$(awk '/NvGpuNotifierWait|Notifier wait timeout|stuck semaphore/ { n++ } END { print n+0 }' "$LOCK/baseline")
-rm -f "$LOCK/baseline"
-if ! mkfifo "$LOCK/events"; then echo 'cannot create GPU watcher FIFO' >&2; exit 1; fi
 sloginfo -w -s 2 > "$LOCK/events" &
 WATCH_PID=$!
 seen=0

@@ -78,7 +78,8 @@ class IncidentTests(unittest.TestCase):
             base.write_text("old NvGpuNotifierWait\n")
             stream.write_text("old NvGpuNotifierWait\nnew Notifier wait timeout\nnew stuck semaphore\n")
             slog = bin_dir / "sloginfo"
-            slog.write_text('#!/bin/sh\nif test "$1" = -w; then cat "$STREAM"; else cat "$BASE"; fi\n')
+            slog.write_text('#!/bin/sh\nif test "$1" = -w; then cat "$STREAM"; '
+                            'else test -p /dev/stdout || exit 1; cat "$BASE"; fi\n')
             slog.chmod(0o700)
             pidin = bin_dir / "pidin"
             pidin.write_text("#!/bin/sh\nexit 0\n")
