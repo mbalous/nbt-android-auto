@@ -131,7 +131,7 @@ struct Stream {
 enum { S_MEDIA, S_GUIDE, S_SYSTEM, S_N };
 Stream g_s[S_N];
 pthread_mutex_t g_mx = PTHREAD_MUTEX_INITIALIZER;
-volatile bool g_stop = false;
+bool g_stop = false;              // under g_mx
 bool g_running = false;
 void* g_lib = 0;
 open_t a_open; handle_t a_notify; close_t a_close; getbuf_t a_getbuf; write_t a_write; err_t a_err;
@@ -271,10 +271,17 @@ void logStats() {
     pthread_mutex_unlock(&g_mx);
 }
 
+bool stopping() {
+    pthread_mutex_lock(&g_mx);
+    const bool stop = g_stop;
+    pthread_mutex_unlock(&g_mx);
+    return stop;
+}
+
 void* mainWriter(void*) {
     unsigned long long writes = 0;
     long long nextLog = nowMs() + 10000;
-    while (!g_stop) {
+    while (!stopping()) {
         if (pump(g_main, mixMain)) ++writes;
         if (nowMs() >= nextLog) { nextLog = nowMs() + 30000; logStats(); }
     }
@@ -304,7 +311,7 @@ int carSource() {
 void* promptWriter(void*) {
     bool requested = false, gaveUp = false;
     long long requestedAt = 0, lastPrompt = 0, nextCheck = 0;
-    while (!g_stop) {
+    while (!stopping()) {
         const long long now = nowMs();
         if (now >= nextCheck) {
             nextCheck = now + 50;
@@ -391,7 +398,10 @@ void setVolume(int percent) {
 void setConsumedCallback(ConsumedFn fn, void* user) { g_consumed = fn; g_consumedUser = user; }
 
 bool start(const char* endpoint) {
-    if (g_running) return true;
+    pthread_mutex_lock(&g_mx);
+    const bool running = g_running;
+    pthread_mutex_unlock(&g_mx);
+    if (running) return true;
     g_lib = dlopen("/opt/sys/lib/liba2i_client.so", RTLD_NOW);
     if (!g_lib) g_lib = dlopen("liba2i_client.so", RTLD_NOW);
     if (!g_lib) { printf("AA_MEDIA_OUT no liba2i_client.so: %s\n", dlerror()); return false; }
@@ -416,8 +426,8 @@ bool start(const char* endpoint) {
     pthread_mutex_lock(&g_mx);
     g_voice.clear();
     g_voiceEnabled = g_voiceMarked = g_voiceRouted = g_elsewhere = g_ready = false;
-    pthread_mutex_unlock(&g_mx);
     g_stop = false;
+    pthread_mutex_unlock(&g_mx);
     if (pthread_create(&g_mainThread, 0, mainWriter, 0)) {
         printf("AA_MEDIA_OUT no writer thread\n");
         closeOut(g_main);
@@ -432,33 +442,34 @@ bool start(const char* endpoint) {
     }
     pthread_mutex_lock(&g_mx);
     g_voiceEnabled = g_promptThreadOn;
-    pthread_mutex_unlock(&g_mx);
     g_running = true;
+    pthread_mutex_unlock(&g_mx);
     return true;
 }
 
 void stop() {
-    if (!g_running) return;
     pthread_mutex_lock(&g_mx);
+    if (!g_running) { pthread_mutex_unlock(&g_mx); return; }
+    g_running = false;
     g_voiceEnabled = false;
     g_voice.clear();
     g_voiceRouted = false;
     if (g_voiceMarked) removeVoiceMarker();
     g_voiceMarked = false;
-    pthread_mutex_unlock(&g_mx);
     g_stop = true;
+    pthread_mutex_unlock(&g_mx);
     pthread_join(g_mainThread, 0);
     if (g_promptThreadOn) pthread_join(g_promptThread, 0);
     g_promptThreadOn = false;
     closeOut(g_main);
-    g_running = false;
     printf("AA_MEDIA_OUT closed\n");
 }
 
 void onAudio(uint8_t channel, const uint8_t* pcm, size_t len) {
     const int i = streamFor(channel);
-    if (i < 0 || !g_running) return;
+    if (i < 0) return;
     pthread_mutex_lock(&g_mx);
+    if (!g_running) { pthread_mutex_unlock(&g_mx); return; }
     if (i == S_MEDIA && len) g_voice.audio(nowMs());
     g_s[i].push(pcm, len);
     pthread_mutex_unlock(&g_mx);
@@ -490,8 +501,9 @@ void onMicOpen(bool open) {
 
 void onState(uint8_t channel, bool started, uint32_t rate, uint32_t channels) {
     const int i = streamFor(channel);
-    if (i < 0 || !g_running) return;
+    if (i < 0) return;
     pthread_mutex_lock(&g_mx);
+    if (!g_running) { pthread_mutex_unlock(&g_mx); return; }
     Stream& t = g_s[i];
     t.active = started;
     if (started) {
@@ -501,8 +513,9 @@ void onState(uint8_t channel, bool started, uint32_t rate, uint32_t channels) {
     } else if (t.count) {
         t.waiting = false;           // the stream ended: play the rest even if it is shorter than the reserve
     }
+    const unsigned actualRate = t.rate, actualChannels = t.channels;
     pthread_mutex_unlock(&g_mx);
-    printf("AA_MEDIA_OUT %s stream %s (%u Hz, %u ch)\n", t.name, started ? "started" : "stopped", t.rate, t.channels);
+    printf("AA_MEDIA_OUT %s stream %s (%u Hz, %u ch)\n", t.name, started ? "started" : "stopped", actualRate, actualChannels);
 }
 
 } // namespace mediaout
