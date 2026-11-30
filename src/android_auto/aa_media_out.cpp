@@ -11,6 +11,12 @@
 #include <time.h>
 #include <unistd.h>
 
+#ifndef NBT_AA_SOURCE_FILE
+#define NBT_AA_SOURCE_FILE "/fs/ram3/nbt-aa-source"
+#define NBT_AA_PROMPT_REQ "/fs/ram3/nbt-aa-prompt"
+#define NBT_AA_PROMPT_READY "/fs/ram3/nbt-aa-prompt-ready"
+#endif
+
 namespace nbt {
 namespace mediaout {
 namespace {
@@ -143,9 +149,9 @@ void* g_consumedUser = 0;
 // amplifier plays while connection b8 (browser, interrupting: the main source is muted meanwhile) is built. nbt_knob
 // owns the MOST link: it writes the current main source to kSourceFile, builds b8 while kPromptReq exists and writes
 // kPromptReady once the amplifier has built it; until then the prompt waits (up to kPromptWaitMs).
-const char* const kSourceFile = "/fs/ram3/nbt-aa-source";       // nbt_knob: main source (hex) or "none"
-const char* const kPromptReq = "/fs/ram3/nbt-aa-prompt";         // here: a prompt waits, b8 wanted
-const char* const kPromptReady = "/fs/ram3/nbt-aa-prompt-ready"; // nbt_knob: b8 is built
+const char* const kSourceFile = NBT_AA_SOURCE_FILE;       // nbt_knob: main source (hex) or "none"
+const char* const kPromptReq = NBT_AA_PROMPT_REQ;         // here: a prompt waits, b8 wanted
+const char* const kPromptReady = NBT_AA_PROMPT_READY;     // nbt_knob: b8 is built
 const long long kPromptWaitMs = 2500, kPromptTailMs = 800;
 unsigned g_aaSource = 0xf6;        // NBT_AUX_SOURCE: Android Auto's source
 bool g_elsewhere = false;          // prompts go to the prompt output (decided between prompts), under g_mx
@@ -282,10 +288,16 @@ int carSource() {
     if (!f) return -1;
     char b[16] = {0};
     const bool ok = fgets(b, sizeof(b), f) != 0;
+    const bool complete = strchr(b, '\n') || feof(f);
     fclose(f);
     if (!ok) return -1;
-    if (!strncmp(b, "none", 4)) return -2;
-    return (int)strtoul(b, 0, 16);
+    if (complete && (!strcmp(b, "none\n") || !strcmp(b, "none"))) return -2;
+    unsigned source = 0;
+    char extra;
+    if (complete && sscanf(b, "%x %c", &source, &extra) == 1 && source <= 0xffff) return (int)source;
+    static bool logged = false;
+    if (!logged) { fprintf(stderr, "AA_MEDIA_OUT invalid source status; keeping main output\n"); logged = true; }
+    return -1;
 }
 
 // prompt control + prompt output (opened only while a prompt goes over b8)
