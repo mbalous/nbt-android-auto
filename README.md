@@ -31,9 +31,23 @@ The controller has noticeable video-buffer delay. Its bridge cannot stop iDrive 
 right tilts can also affect the factory split screen. For an uninterrupted picture, turn off the factory split screen
 in iDrive's OPTION menu and select **Full width** on the Android Auto page.
 
+When the Android Auto page is hidden, the phone is asked to pause video; reopening the page restores video focus and
+requests a fresh picture. This behavior has not yet been validated on a car.
+
 The optional browser audio route and source switching still need vehicle testing. USB audio failures can cause the
 next session to fall back to Bluetooth. Software volume on `f6` may be attenuated again by the car; see
 [configuration](#configuration-and-diagnostics). The experimental wired microphone and coding viewer are not included.
+
+Android Auto is wired-only in this fork. An upstream user [reported](https://github.com/JayJay3071/nbt-android-auto/issues/3)
+that an external USB wireless Android Auto adapter worked on an F11 with occasional disconnects. That setup has not
+been verified in this fork.
+
+[Valinet reported](https://github.com/valinet/nbt-android-auto/blob/0b6e1aee0acc2d8c58b5fdbaaf237adabadd4f51/docs/WIRELESS.md)
+testing an E-Boda AA30 adapter in an F30. The adapter starts its own Android Auto session when no phone is connected
+and reconnects over USB when the phone connects or its wireless link drops. This was limited testing, and that fork
+accepted unverified certificates; compatibility with this fork's certificate verification has not been established.
+If the wireless link drops, check the phone's battery optimization and Wi-Fi settings and the adapter's firmware.
+Do not disable certificate verification.
 
 ## Requirements
 
@@ -111,15 +125,19 @@ changing them, unless noted otherwise.
 | `bt-audio` | Use Bluetooth audio instead of USB. |
 | `aa-volume-off` | Disable software media-volume adjustment. |
 | `prompts-off` | Disable prompts over other car audio sources. |
+| `radio-keys` | Opt into the F07 radio-panel skip map. Not yet verified on this fork; an existing `mfl.map` takes precedence. |
 | `video.fps` | Set the video ACK rate limit (0–60; default 20, 0 disables the limit). |
 | `video.gate.off` | Disable decoder-paced video ACKs; the rate limit still applies. |
+| `video.trailing-aud` | Experimental: send an early H.264 frame separator on the stock video path. Host parser only; no confirmed head-unit latency improvement. |
 | `video.drop-idr` | Experimental: request a fresh keyframe after a video queue drop by briefly cycling phone video focus. Off by default; not yet car-tested. |
 | `tls-allow-date-errors` | Allow expired or not-yet-valid phone certificates; other certificate checks remain enforced. |
 | `incident-logging` | Enable bounded persistent incident snapshots and event logs. |
-| `extended-log-history` | Enable bounded persistent boot-log history, starting at the next head-unit boot. |
+| `extended-log-history` | Keep bounded service-run records in `history/` and boot-log history starting at the next head-unit boot. |
 
 Baseline logs and restart snapshots are enabled without these switches. Logs can contain phone and vehicle details;
 review them before sharing. More options and the test checklist are in [CAR-TEST-aa-dev.md](CAR-TEST-aa-dev.md).
+`usb-events.txt` captures recent USB controller messages around session transitions seen by the log watcher.
+It can include unrelated bus events and can miss very short sessions.
 
 For a bug report, use **Save diagnostic logs** in the installer and attach the ZIP to an
 [issue](../../issues/new?template=bug_report.md). Include the car model, build year, NBT software level and phone model.

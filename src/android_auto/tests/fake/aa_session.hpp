@@ -16,6 +16,7 @@ public:
     uint64_t token;
     pthread_mutex_t mutex;
     std::vector<uint64_t> consumed;
+    std::vector<bool> videoFocus;
     void setVideoAckGate(bool) { abort(); }
     uint64_t currentVideoToken() const { return token; }
     void postVideoConsumed(uint64_t value) {
@@ -35,7 +36,7 @@ public:
     void stop() { abort(); }
     bool isActive() const { abort(); }
     bool byeAndWait(uint32_t) { abort(); }
-    void postVideoFocus(bool) { abort(); }
+    void postVideoFocus(bool projected) { videoFocus.push_back(projected); }
     void postAudioConsumed(uint8_t, size_t) { abort(); }
     void postNightMode(bool) { abort(); }
     void postRelativeEvent(unsigned, int) { abort(); }

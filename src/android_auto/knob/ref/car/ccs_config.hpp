@@ -11,7 +11,6 @@
 //   NBT_KEY_<SLOT>=n       Android keycode for a hard key, 0 = ignore
 //                          (SLOT = MENU OPTIONS BACK COM MEDIA NAV MAP;
 //                           defaults 3 HOME, 0, 4 BACK, 5 CALL, 65537 MEDIA, 65538 NAV, 65538 NAV)
-//   NBT_PTT_ASSISTANT=1    a long press of the steering-wheel voice button starts the Google Assistant
 
 #include "car/ccs_decoder.hpp"
 #include "nbt_env.hpp"
@@ -28,9 +27,7 @@ struct CcsConfig {
     bool     invert;
     bool     slotSet[CCS_SLOTS];    // false: the decoder's default key stays
     uint32_t slotKey[CCS_SLOTS];
-    bool     pttAssistant;
-
-    CcsConfig() : inst(0x03), ccsInst(0x01), invert(false), pttAssistant(false) {
+    CcsConfig() : inst(0x03), ccsInst(0x01), invert(false) {
         for (int s = 0; s < CCS_SLOTS; ++s) { slotSet[s] = false; slotKey[s] = 0; }
     }
 };
@@ -48,8 +45,6 @@ inline CcsConfig readCcsConfig() {
         e = getenv(name);
         if (e && *e) { c.slotSet[s] = true; c.slotKey[s] = (uint32_t)strtoul(e, NULL, 0); }
     }
-    e = getenv("NBT_PTT_ASSISTANT");
-    c.pttAssistant = e && e[0] == '1';
     return c;
 }
 

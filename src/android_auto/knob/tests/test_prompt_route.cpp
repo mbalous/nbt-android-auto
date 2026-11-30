@@ -1,6 +1,7 @@
 #define NBT_AA_STATE_FILE "state"
 #define NBT_AA_PROMPT_REQ "prompt"
 #define NBT_AA_PROMPT_READY "ready"
+#define NBT_AA_HIDDEN_FILE "hidden"
 #define main nbt_knob_main
 #include "../nbt_knob.cpp"
 #undef main
@@ -25,6 +26,50 @@ static void wait_for_child() {
 
 int main(int argc, char** argv) {
     assert(argc == 2 && chdir(argv[1]) == 0);
+    bool radioPressed = false;
+    assert(!radioPress(0, radioPressed));
+    assert(radioPress(2, radioPressed));
+    assert(!radioPress(2, radioPressed));
+    assert(!radioPress(1, radioPressed));
+    assert(!radioPress(0, radioPressed));
+    assert(radioPress(1, radioPressed));
+
+    int input[2];
+    assert(pipe(input) == 0);
+    g_fd = input[1];
+    write_file("hidden", "");
+    write_file("state", "state=stopped\n");
+    nbt::car::CcsEvent ptt = {};
+    ptt.kind = 1; ptt.keycode = nbt::AAK_SEARCH; ptt.what = "PTT"; ptt.down = 1;
+    const unsigned sent = g_sent;
+    onKnob(ptt, 0);
+    ptt.down = 0;
+    onKnob(ptt, 0);
+    assert(g_sent == sent);
+    write_file("state", "state=running\n");
+    ptt.down = 1;
+    onKnob(ptt, 0);
+    ptt.down = 0;
+    onKnob(ptt, 0);
+    char keys[32] = {};
+    const ssize_t size = read(input[0], keys, sizeof(keys) - 1);
+    assert(size > 0 && !strcmp(keys, "K 84 1\nK 84 0\n"));
+    uint8_t value = 0x7f;
+    nbt::most::View wheel = {};
+    wheel.fkt = 0xC30; wheel.data = &value; wheel.len = 1;
+    onWheel(wheel, 0);
+    value = 0x80;
+    onWheel(wheel, 0);
+    value = 0x7e;
+    onWheel(wheel, 0);
+    char wheel_keys[48] = {};
+    const ssize_t wheel_size = read(input[0], wheel_keys, sizeof(wheel_keys) - 1);
+    assert(wheel_size > 0 && !strcmp(wheel_keys, "K 88 1\nK 88 0\nK 87 1\nK 87 0\n"));
+    close(input[0]);
+    close(input[1]);
+    g_fd = -1;
+    assert(unlink("hidden") == 0);
+
     write_file("audioconn",
         "#!/bin/sh\n"
         "if test \"$1\" = -b; then\n"

@@ -245,7 +245,8 @@ static void plog_line(const char* fmt, const char* a, unsigned session)
     FILE* f;
     time_t now = time(0);
     char when[32];
-    if (access(PERSIST_DIR "/incident-logging", F_OK)) return;
+    if (access(PERSIST_DIR "/incident-logging", F_OK) &&
+        access(PERSIST_DIR "/extended-log-history", F_OK)) return;
     plog_rotate();
     f = fopen(PERSIST_LOG, "a");
     if (!f)
@@ -927,7 +928,6 @@ static int recover_video_chain(Child* http, Child* decoder, Child* frames, Child
     unsigned seen;
     char state[32];
     int fifo, opened = 0;
-    const char* bg_focus = getenv("NBT_AA_BG_FOCUS");
     printf("AA_VIDEO_RECOVERY session=%s generation=%u state=requested uptime_ms=%lld\n", token, generation, ms());
     if (!video_recovery_publish(NBT_VIDEO_CONTROL, token, generation, "pause"))
         return video_recovery_failed(token, generation, "request_pause", errno);
@@ -970,7 +970,7 @@ static int recover_video_chain(Child* http, Child* decoder, Child* frames, Child
                 limit = ms() + 10000;
             }
         }
-        if (opened && bg_focus && !strcmp(bg_focus, "1") && !access("/fs/ram3/nbt-aa-hidden", F_OK))
+        if (opened && !access("/fs/ram3/nbt-aa-hidden", F_OK))
             limit = ms() + 10000;
         else if (ms() >= limit)
             break;
@@ -1131,6 +1131,7 @@ int main(int argc, char** argv)
      * (decode_runner "screen"), nbt_hwvideo asks VideoApp for the video connection and shows it in front of iDrive.
      * No YUV FIFO, no RGBA conversion, no WAL sprites. Takes precedence over wal.args. */
     hw = access("hw.mode", F_OK) == 0 && access("nbt_hwvideo", X_OK) == 0;
+    setenv("NBT_AA_TRAILING_AUD", hw && !*shadow && access(PKG_DIR "video.trailing-aud", F_OK) == 0 ? "1" : "0", 1);
     /* res720 (hardware mode only): the phone sends 1280x720 and draws into rows 0..479 (1280x480, the display shape);
      * the decoder crops these rows. Sharper vertically than 800x300; the capture stays 800x480. */
     res720 = hw && access("res720", F_OK) == 0;

@@ -25,6 +25,7 @@ def package_files(source: Path) -> list[tuple[Path, str, str]]:
         (source / "nbt_hwvideo", f"{RT_DIR}/nbt_hwvideo", "700"),
         (source / "decode_runner", f"{RT_DIR}/decode_runner", "700"),
         (source / "nbt_cluster", f"{RT_DIR}/nbt_cluster", "700"),
+        (ROOT / "config" / "mfl-default.map", f"{RT_DIR}/mfl-default.map", "644"),
         (source / "NbtAndroidAuto" / "libNbtAndroidAuto.so", f"{PLUGIN_DIR}/libNbtAndroidAuto.so", "755"),
         (source / "NbtAndroidAuto" / "NbtAndroidAuto.xml", f"{PLUGIN_DIR}/NbtAndroidAuto.xml", "644"),
         (source / "NbtAndroidAuto" / "NbtAndroidAuto_ALL_Texts.zip",
