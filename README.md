@@ -144,10 +144,9 @@ The wired microphone is opened only for a phone microphone request and does not 
 gain and cleanup after a blocked A2I call are not vehicle-verified. Remove `wired-mic` and restart the service to
 disable it. Bluetooth calls remain separate.
 
-With `f6` audio and prompts over other sources enabled, a phone voice session requests the existing `b8` prompt route
-while another source is selected and sends the Assistant's media-channel answer there. A short, bounded tail covers
-late audio; ordinary music stays on the main output. This adapts Valinet `c441cfd` and `db23f40` and has not been
-vehicle-tested on this fork. Bluetooth audio and configurations without the prompt output are unchanged.
+Experimental voice routing requests the `b8` prompt route during phone voice sessions when another source is selected.
+The media channel carries both speech and music, so music may also be sent through `b8`. This adapts Valinet
+`c441cfd` and `db23f40`; it has not been vehicle-tested and is not ready to merge.
 
 For a bug report, use **Save diagnostic logs** in the installer and attach the ZIP to an
 [issue](../../issues/new?template=bug_report.md). Include the car model, build year, NBT software level and phone model.

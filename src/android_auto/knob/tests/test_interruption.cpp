@@ -45,6 +45,14 @@ int main() {
     i.source(0xf6, 0, true, false, 1000);
     assert(i.poll(1000, session, 0xf6, 2, false) == Interruption::Pause);
     i.pauseSent(true);
+    assert(i.poll(2500, session, 0xf6, 3, false) == Interruption::None);
+    i.source(0xf6, 0, false, false, 2600);
+    assert(i.poll(4600, session, 0xf6, 3, false) == Interruption::None);
+
+    i.reset();
+    i.source(0xf6, 0, true, false, 1000);
+    assert(i.poll(1000, session, 0xf6, 2, false) == Interruption::Pause);
+    i.pauseSent(true);
     assert(i.poll(1100, session, 0xf6, 3, false) == Interruption::None);
     i.userAction();
     i.source(0xf6, 0, false, false, 1200);

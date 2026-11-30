@@ -72,8 +72,9 @@ public:
             attempted_ = true;
         }
         if (pending_) {
-            if (mediaState == 3) { pending_ = false; owned_ = true; }
-            else if (mediaState != 2 || now - sentAt_ >= 1500) pending_ = false;
+            if (now - sentAt_ >= 1500) pending_ = false;
+            else if (mediaState == 3) { pending_ = false; owned_ = true; }
+            else if (mediaState != 2) pending_ = false;
         }
         if (owned_ && mediaState != 3) owned_ = false;
         if (active()) {
