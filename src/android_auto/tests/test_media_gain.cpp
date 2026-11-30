@@ -38,6 +38,20 @@ int main() {
     voice.request(false, 6100);
     check(voice.active(8599, true), "queued voice may finish within the bound");
     check(!voice.active(8600, true), "voice tail is bounded even with queued audio");
+    voice.clear();
+    voice.microphone(true, 9000);
+    voice.request(true, 9100);
+    voice.request(false, 9200);
+    check(voice.active(15000), "open microphone holds the voice window after STOP");
+    voice.microphone(false, 15000);
+    check(voice.active(15399), "microphone closure starts the voice tail");
+    check(!voice.active(15400), "voice tail ends after microphone closure");
+    voice.request(true, 16000);
+    voice.microphone(true, 16100);
+    voice.microphone(false, 16200);
+    check(voice.active(20000), "voice request holds the window after microphone closure");
+    voice.request(false, 20000);
+    check(!voice.active(20400), "voice tail ends after final holder releases");
 
     g_voice.request(true, 1000);
     g_voiceRouted = g_elsewhere = true;

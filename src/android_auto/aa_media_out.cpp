@@ -476,6 +476,18 @@ void onVoice(bool active) {
     pthread_mutex_unlock(&g_mx);
 }
 
+void onMicOpen(bool open) {
+    pthread_mutex_lock(&g_mx);
+    if (g_voiceEnabled) {
+        const long long now = nowMs();
+        if (!open || g_voiceMarked || writeVoiceMarker()) {
+            if (open) g_voiceMarked = true;
+            g_voice.microphone(open, now);
+        }
+    }
+    pthread_mutex_unlock(&g_mx);
+}
+
 void onState(uint8_t channel, bool started, uint32_t rate, uint32_t channels) {
     const int i = streamFor(channel);
     if (i < 0 || !g_running) return;
