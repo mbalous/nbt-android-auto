@@ -69,7 +69,8 @@ pid_t launch(int control, int pcm) {
 
 namespace nbt {
 MicCapture::MicCapture()
-    : session_(0), removed_(0), context_(0), threadOn_(false), armed_(false), quit_(false), disconnected_(false),
+    : session_(0), removed_(0), context_(0), openCallback_(0), openContext_(0),
+      threadOn_(false), armed_(false), quit_(false), disconnected_(false),
       wanted_(false), failed_(false), generation_(0), childGeneration_(0), pid_(0), control_(-1), pcm_(-1),
       closeAt_(-1), startAt_(-1), killed_(false), opened_(false), used_(0) {
     pthread_mutex_init(&mutex_,0);
@@ -95,6 +96,12 @@ void MicCapture::arm() {
     armed_=true;
     pthread_mutex_unlock(&mutex_);
 }
+void MicCapture::setOpenCallback(OpenCallback cb, void* context) {
+    pthread_mutex_lock(&mutex_);
+    if (armed_) fprintf(stderr,"AA_MIC cannot change open callback after arming\n");
+    else { openCallback_=cb;openContext_=context; }
+    pthread_mutex_unlock(&mutex_);
+}
 bool MicCapture::isOpen() {
     pthread_mutex_lock(&mutex_);
     const bool opened=opened_;
@@ -111,7 +118,10 @@ void MicCapture::closePipes() {
     closeFd(control_);
     closeFd(pcm_);
     used_=0;
-    opened_=false;
+    if (opened_) {
+        opened_=false;
+        if (openCallback_) openCallback_(false,openContext_);
+    }
     if (pid_ && closeAt_<0) closeAt_=monotonicMs();
 }
 void MicCapture::markFailure(const char* reason) {
@@ -170,7 +180,10 @@ void MicCapture::run() {
                 if (n>0) {
                     used_+=(size_t)n;
                     if (used_==sizeof(bytes_)) {
-                        opened_=true;
+                        if (!opened_) {
+                            opened_=true;
+                            if (openCallback_) openCallback_(true,openContext_);
+                        }
                         session_->postMicData(bytes_,sizeof(bytes_));
                         used_=0;
                     }
