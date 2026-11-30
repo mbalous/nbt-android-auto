@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Pull the Android Auto logs from the NBT and summarise what went wrong.
 
-Run on the Mac after driving, with the ENET cable in and ignition on (SSH must already be open on the NBT):
+Run on Linux or WSL with the vehicle parked, the ENET cable in and ignition on (SSH must already be open on the NBT):
 
     python3 scripts/nbt_pull_logs.py                 # pull + summary (asks for the NBT root password once)
     python3 scripts/nbt_pull_logs.py --summary DIR   # summary of an earlier pull again, no car needed
 
 Everything is read-only on the car: one SSH session prints the files, nothing is changed or deleted there.
-Fetched: events.log (+ .1), boots.log, logs/, logs.prev/, history/ (last 15 boots), incidents/, session-summaries/,
+Fetched: events.log (+ .1), boots.log, logs/, logs.prev/, history/ (boot and service-run history), incidents/, session-summaries/,
 snapshots/, the RAM logs of the current boot (/fs/ram3/nbt-aa-*), and the QNX system log, process list and free flash
 space right now.
 Saved to .local/car-logs/<time>/ (git-ignored: it can contain phone names and car details), with summary.md.
