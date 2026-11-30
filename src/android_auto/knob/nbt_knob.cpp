@@ -108,6 +108,12 @@
 #define NBT_AA_REKEY "/fs/ram3/nbt-aa-rekey"
 #define NBT_AA_SHOW "/fs/ram3/nbt-aa-show"
 #endif
+#ifndef NBT_AA_PDC_MENU
+#define NBT_AA_PDC_MENU "/fs/ram3/nbt-aa-pdc-menu"
+#define NBT_AA_PDC_MENU_ACK "/fs/ram3/nbt-aa-pdc-menu-ack"
+#define NBT_AA_PDC_MENU_ACK_TMP "/fs/ram3/nbt-aa-pdc-menu-ack.tmp"
+#define NBT_AA_PDC_STATUS "/fs/ram3/nbt-aa-pdc"
+#endif
 
 namespace {
 volatile sig_atomic_t g_stop = 0;
@@ -152,7 +158,7 @@ bool filterController(const nbt::most::View& m, void*) {
         m.fkt==0xC20 && m.op==0xC && m.len==7 && m.src==g_ownSrc && m.dst==g_ownDst &&
         m.data[0]==1 && m.data[1]==0x1D && m.data[4]==0 && m.data[5]==0 && m.data[6]==g_ownBit &&
         ((m.data[3]==1 && m.data[2]==g_ownDownCounter) || (m.data[3]==0 && m.data[2]==g_ownUpCounter));
-    if(!match && m.fblock==0xE5 && m.inst==1 && m.fkt==0xC20 && m.op==0xC &&
+    if(!match && m.fblock==0xE5 && m.inst==1 && (m.fkt==0xC20||m.fkt==0xC10) && m.op==0xC &&
        m.len>=7 && m.data[2]!=0xFF){
         g_ccsSrc=m.src;g_ccsDst=m.dst;g_ccsCounter=m.data[2];g_counterKnown=true;
     }
@@ -505,6 +511,64 @@ void terminalLink(nbt::most::LinkState state, void*) {
     pthread_mutex_unlock(&g_backMx);
 }
 
+bool sendHmiKey(nbt::most::Client& most, uint8_t bit, bool parking) {
+    pthread_mutex_lock(&g_backMx);
+    if((parking && (g_rekey||g_terminalKeys.backHeld()||g_terminalKeys.menuHeld())) ||
+       !g_ccsSrc||!g_ccsDst||!g_counterKnown || most.state()!=nbt::most::kUp){
+        pthread_mutex_unlock(&g_backMx);
+        fprintf(stderr,"[Knob] key handoff failed: controller busy or address/counter unknown\n");
+        return false;
+    }
+    const uint16_t src=g_ccsSrc, dst=g_ccsDst;
+    const uint8_t c1=nextCounter(g_ccsCounter), c2=nextCounter(c1);
+    g_ccsCounter=c2;
+    g_ownSrc=src;g_ownDst=dst;g_ownBit=bit;g_ownDownCounter=c1;g_ownUpCounter=c2;g_ownKeyUntil=nowMs()+1000;
+    pthread_mutex_unlock(&g_backMx);
+    if(parking && (access(NBT_AA_LEAVE_FILE,F_OK)==0 || access(NBT_AA_HIDDEN_FILE,F_OK)!=0))
+        return false;
+    const bool down=most.send(hardKeyMsg(src,dst,c1,true,bit));
+    usleep(100000);
+    const bool up=most.send(hardKeyMsg(src,dst,c2,false,bit));
+    if(!down||!up)fprintf(stderr,"[Knob] key handoff failed: press=%d release=%d\n",down,up);
+    return down&&up;
+}
+
+bool parkingInactive() {
+    int fd=open(NBT_AA_PDC_STATUS,O_RDONLY);
+    if(fd<0)return false;
+    char text[160];const ssize_t n=read(fd,text,sizeof(text)-1);
+    close(fd);
+    if(n<=0)return false;
+    text[n]=0;
+    const char* d=text;while(*d&&(*d<'0'||*d>'9'))++d;
+    return *d && atoi(d)==2;
+}
+
+void parkingMenuIfNeeded(nbt::most::Client& most) {
+    int fd=open(NBT_AA_PDC_MENU,O_RDONLY);
+    if(fd<0)return;
+    char text[40];const ssize_t n=read(fd,text,sizeof(text)-1);
+    close(fd);
+    if(unlink(NBT_AA_PDC_MENU)!=0){perror("[Knob] parking MENU request remove");return;}
+    if(n<=0){fprintf(stderr,"[Knob] invalid parking MENU request\n");return;}
+    text[n]=0;long long token=0;char extra;
+    const long long now=nowMs();
+    if(sscanf(text,"%lld %c",&token,&extra)!=1||token>now||now-token>=2500||
+       !sessionRunning()||!parkingInactive()||access(NBT_AA_LEAVE_FILE,F_OK)==0){
+        fprintf(stderr,"[Knob] parking MENU request expired or cancelled\n");return;
+    }
+    if(!sendHmiKey(most,0x01,true))return;
+    fd=open(NBT_AA_PDC_MENU_ACK_TMP,O_WRONLY|O_CREAT|O_TRUNC,0644);
+    if(fd<0){perror("[Knob] parking MENU acknowledgement");return;}
+    const int size=snprintf(text,sizeof(text),"%lld\n",token);
+    const bool written=write(fd,text,(size_t)size)==size;
+    const bool closed=close(fd)==0;
+    if(!written||!closed||rename(NBT_AA_PDC_MENU_ACK_TMP,NBT_AA_PDC_MENU_ACK)!=0){
+        perror("[Knob] parking MENU acknowledgement");
+        unlink(NBT_AA_PDC_MENU_ACK_TMP);
+    }
+}
+
 void terminalKeysIfNeeded(nbt::most::Client& most) {
     const bool running=sessionRunning();
     const bool visible=access(NBT_AA_HIDDEN_FILE,F_OK)!=0;
@@ -531,16 +595,9 @@ void terminalKeysIfNeeded(nbt::most::Client& most) {
         return;
     }
     const uint8_t bit=g_rekey;
-    const uint16_t src=g_ccsSrc, dst=g_ccsDst;
-    const bool known=g_counterKnown;
-    const uint8_t c1=nextCounter(g_ccsCounter), c2=nextCounter(c1);
-    g_ccsCounter=c2;g_rekey=0;g_rekeyReady=false;
-    g_ownSrc=src;g_ownDst=dst;g_ownBit=bit;g_ownDownCounter=c1;g_ownUpCounter=c2;g_ownKeyUntil=now+1000;
+    g_rekey=0;g_rekeyReady=false;
     pthread_mutex_unlock(&g_backMx);
-    if(!src||!dst||!known){fprintf(stderr,"[Knob] key handoff failed: controller address or counter unknown\n");return;}
-    if(!most.send(hardKeyMsg(src,dst,c1,true,bit)))fprintf(stderr,"[Knob] key handoff press failed\n");
-    usleep(100000);
-    if(!most.send(hardKeyMsg(src,dst,c2,false,bit)))fprintf(stderr,"[Knob] key handoff release failed\n");
+    sendHmiKey(most,bit,false);
 }
 
 void onKnob(const nbt::car::CcsEvent& ev, void*) {
@@ -549,8 +606,11 @@ void onKnob(const nbt::car::CcsEvent& ev, void*) {
     int n;
     const bool idriveKey = !ev.keycode || !strcmp(ev.what, "NAV");
     const bool back=!strcmp(ev.what,"BACK"), menu=!strcmp(ev.what,"MENU");
+    const bool visible=access(NBT_AA_HIDDEN_FILE,F_OK)!=0;
+    if(!visible && !ev.cancel && strcmp(ev.what,"PTT") &&
+       ((ev.kind==1 && ev.down) || (ev.kind==2 && ev.delta)))
+        writeKeyFlag(NBT_AA_LEAVE_FILE);
     if(ev.kind==1 && (back||menu)){
-        const bool visible=access(NBT_AA_HIDDEN_FILE,F_OK)!=0;
         const bool running=sessionRunning();
         pthread_mutex_lock(&g_backMx);
         int action=back?g_terminalKeys.back(ev.down,ev.cancel,visible,running,nowMs()):
@@ -853,7 +913,7 @@ int main(int argc, char** argv) {
         usleep(20000);
         if (most.state() != nbt::most::kUp) subscribed = false;
         else if (!subscribed) subscribed = sourceNotification(most, true);   // answered with the current source
-        if (!trace) terminalKeysIfNeeded(most);
+        if (!trace) { terminalKeysIfNeeded(most); parkingMenuIfNeeded(most); }
         if (!trace) favouritesIfNeeded();
         playSwitchIfNeeded(most);
         if (!trace) promptRouteIfNeeded();

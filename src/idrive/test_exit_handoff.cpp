@@ -67,15 +67,18 @@ static int test_open(const char* path, int flags, ...)
 static int test_unlink(const char* path) { return unlink(test_path(path).c_str()); }
 static int test_access(const char* path, int mode) { return access(test_path(path).c_str(), mode); }
 static int test_stat(const char* path, struct stat* st) { return stat(test_path(path).c_str(), st); }
+static int test_rename(const char* from, const char* to) { return rename(test_path(from).c_str(), test_path(to).c_str()); }
 #define open test_open
 #define unlink test_unlink
 #define access test_access
 #define stat(path, st) test_stat(path, st)
+#define rename test_rename
 #include "aa_entry_plugin.cpp"
 #undef open
 #undef unlink
 #undef access
 #undef stat
+#undef rename
 
 static std::vector<unsigned> events;
 static std::vector<bool> fullscreen;
@@ -189,10 +192,33 @@ static void test_parking(bmw::PluginApp& app)
     e.focusMask = 0;
     e.lastHoldMs = now_ms();
     e.target.run();
-    require(exists(kPdcReturn) && events.size() == count, "defer parking return during focus rate limit");
-    e.lastHoldMs = now_ms() - 1100;
+    require(exists(kPdcMenu) && e.target.pdcStep == 1 && events.size() == count,
+            "request MENU before attempting parking return");
+    char ack[40];
+    snprintf(ack, sizeof(ack), "%lld\n", e.target.pdcToken);
+    write_file(kPdcMenuAck, ack);
     e.target.run();
-    require(!exists(kPdcReturn) && events.size() == count + 1, "return after parking when no driver exit intervened");
+    require(e.target.pdcStep == 2 && events.size() == count, "wait after acknowledged MENU");
+    e.target.pdcAtMs = now_ms() - 1;
+    e.target.run();
+    require(e.target.pdcStep == 2 && events.size() == count, "defer parking return during focus rate limit");
+    e.lastHoldMs = now_ms() - 1100;
+    e.target.pdcAtMs = now_ms() - 1;
+    e.target.run();
+    require(e.target.pdcStep == 0 && events.size() == count + 1,
+            "return after MENU when no driver exit intervened");
+
+    test_unlink(kLeave);
+    test_unlink(kHidden);
+    e.focusMask = 1;
+    pdcStateChanged(1);
+    pdcStateChanged(2);
+    e.focusMask = 0;
+    e.target.run();
+    require(e.target.pdcStep == 1, "start second parking return");
+    write_file(kLeave, "");
+    e.target.run();
+    require(e.target.pdcStep == 0 && !exists(kPdcMenu), "driver navigation cancels pending MENU");
 }
 
 static void test_connection_controls(bmw::PluginApp& app)

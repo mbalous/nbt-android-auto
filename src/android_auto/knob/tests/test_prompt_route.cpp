@@ -6,6 +6,10 @@
 #define NBT_AA_TUI_KEY "tuikey"
 #define NBT_AA_REKEY "rekey"
 #define NBT_AA_SHOW "show"
+#define NBT_AA_PDC_MENU "pdc-menu"
+#define NBT_AA_PDC_MENU_ACK "pdc-menu-ack"
+#define NBT_AA_PDC_MENU_ACK_TMP "pdc-menu-ack.tmp"
+#define NBT_AA_PDC_STATUS "pdc"
 #define main nbt_knob_main
 #include "../nbt_knob.cpp"
 #undef main
@@ -111,6 +115,17 @@ int main(int argc, char** argv) {
     assert(g_ccsCounter==44);
     terminalLink(nbt::most::kDetached, 0);
     assert(!g_counterKnown && !g_ccsSrc && !g_ownKeyUntil);
+    assert(!parkingInactive());
+    write_file("pdc", "{\"PDCStatus\":1}\n");
+    assert(!parkingInactive());
+    write_file("pdc", "{\"PDCStatus\":2}\n");
+    assert(parkingInactive());
+    assert(unlink("pdc")==0);
+    nbt::car::CcsEvent rotary = {};
+    rotary.kind=2; rotary.what="ROTARY"; rotary.keycode=nbt::AAK_ROTARY_CONTROLLER; rotary.delta=1;
+    onKnob(rotary, 0);
+    assert(access("leave", F_OK)==0);
+    assert(unlink("leave")==0);
     close(input[0]);
     close(input[1]);
     g_fd = -1;

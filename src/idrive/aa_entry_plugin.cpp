@@ -258,6 +258,9 @@ public:
 // created (so it also serves "Start at boot", before the page was ever opened) and again from the focus handlers.
 const char* const kShowRequest="/fs/ram3/nbt-aa-show";
 const char* const kPdcReturn="/fs/ram3/nbt-aa-pdc-return";
+const char* const kPdcMenu="/fs/ram3/nbt-aa-pdc-menu";
+const char* const kPdcMenuAck="/fs/ram3/nbt-aa-pdc-menu-ack";
+const char* const kPdcMenuTmp="/fs/ram3/nbt-aa-pdc-menu.tmp";
 // Early start (2026-11-17): car log of 2026-11-17 - nothing post()ed ran before the page was first opened (the HMI calls
 // PluginApp::start() only then), so the show request did nothing at boot. create() now calls start() itself (a later
 // start() from the HMI finds state 1 and just returns true; init()/onInit still come from the HMI as before).
@@ -293,6 +296,7 @@ void pdcStateChanged(int st) {
     if(st==g_pdcLastState)return;
     g_pdcLastState=st;
     if(st==1){
+        unlink(kPdcMenu);unlink(kPdcMenuAck);unlink(kPdcReturn);
         const long long age=now_ms()-g_projectionLostMs;
         const bool recentLoss=age>=0&&age<=1000;
         g_pdcActive=true;
@@ -352,9 +356,11 @@ bool takeExitRequest(long long* deadline) {
 }
 class TargetPoll : public bmw::Runnable {
 public:
-    bmw::PluginApp* app; Entry* e; bool active; int target;
-    TargetPoll():app(0),e(0),active(false),target(10) {}
+    bmw::PluginApp* app; Entry* e; bool active; int target, pdcStep;
+    long long pdcToken, pdcAtMs;
+    TargetPoll():app(0),e(0),active(false),target(10),pdcStep(0),pdcToken(0),pdcAtMs(0) {}
     void start() { if(!active&&app){active=true;app->post(this,0);} }
+    void cancelPdc() { pdcStep=0;unlink(kPdcMenu);unlink(kPdcMenuAck); }
     void run();
 };
 bmw::Parcel* g_fullscreenOn=0;
@@ -615,7 +621,7 @@ void TargetPoll::run() {
             if(fd<0)plog("exit to iDrive: cannot write leave flag",errno);
             else{
                 close(fd);
-                unlink(kShowRequest);unlink(kPdcReturn);unlink(kTuiKey);unlink(kRekey);
+                unlink(kShowRequest);unlink(kPdcReturn);unlink(kTuiKey);unlink(kRekey);cancelPdc();
                 e->showUntilMs=0;e->showRetryAtMs=0;g_pdcFromAa=false;
                 const long long tm=now_ms();
                 e->exitPending=true;e->exitRetryMs=tm+1100;
@@ -627,6 +633,7 @@ void TargetPoll::run() {
         }
     }
     if(unlink(kShowRequest)==0){
+        cancelPdc();unlink(kPdcReturn);
         // NAV (car 2026-11-18): iDrive opens its navigation ~1.3 s after the key, after the show request has already
         // brought Android Auto back, and so took the screen again; with Android Auto already on screen (NAV pressed in
         // Android Auto) it always did. For 4 s the Checker takes the focus back once more.
@@ -647,11 +654,43 @@ void TargetPoll::run() {
         if(g_pdcActive||access(kLeave,F_OK)==0||e->exitPending||!running)
             plog("parking return cancelled",0);
         else if(!e->holdFocused()){
-            if(now_ms()-e->lastHoldMs<1000)touch(kPdcReturn);
-            else e->showHold("parking return");
+            cancelPdc();
+            pdcToken=now_ms();pdcAtMs=pdcToken+3000;
+            int fd=open(kPdcMenuTmp,O_WRONLY|O_CREAT|O_TRUNC,0644);
+            if(fd<0)plog("parking return: cannot request MENU",errno);
+            else{
+                char text[40];const int n=snprintf(text,sizeof(text),"%lld\n",pdcToken);
+                const bool written=write(fd,text,(size_t)n)==n;
+                const bool ok=close(fd)==0 && written && rename(kPdcMenuTmp,kPdcMenu)==0;
+                if(ok)pdcStep=1;
+                else{unlink(kPdcMenuTmp);plog("parking return: cannot write MENU request",errno);}
+            }
         }else{
             unlink(kHidden);e->fullscreen(true);e->keyWatch.start();
             plog("parking return: hold state still focused",0);
+        }
+    }
+    if(pdcStep){
+        const long long now=now_ms();
+        if(g_pdcActive||access(kLeave,F_OK)==0||e->exitPending||!running){
+            plog("parking MENU return cancelled",0);cancelPdc();
+        }else if(pdcStep==1){
+            int fd=open(kPdcMenuAck,O_RDONLY);
+            if(fd>=0){
+                char text[40];const ssize_t n=read(fd,text,sizeof(text)-1);
+                close(fd);unlink(kPdcMenuAck);
+                if(n>=0)text[n]=0;
+                long long ack=0;char extra;
+                const bool valid=n>0&&sscanf(text,"%lld %c",&ack,&extra)==1;
+                if(valid&&ack==pdcToken){pdcStep=2;pdcAtMs=now+900;}
+                else plog("parking return: stale MENU acknowledgement",0);
+            }
+            if(pdcStep==1&&now>=pdcAtMs){plog("parking return: MENU timed out",0);cancelPdc();}
+        }else if(now>=pdcAtMs){
+            if(!e->holdFocused()){
+                if(now-e->lastHoldMs<1000)pdcAtMs=e->lastHoldMs+1000;
+                else{e->showHold("parking return after MENU");cancelPdc();}
+            }else cancelPdc();
         }
     }
     if(e->exitPending&&now_ms()>=e->exitDeadlineMs){
@@ -679,7 +718,7 @@ void Checker::run() {
     pending=false;
     if(!e||e->stopping||!e->app||e->holdFocused())return;    // BACK only climbed one hold level: nothing to do
     readStatus(&e->running);
-    if(e->exitPending||unlink(kLeave)==0){unlink(kLeave);e->exitPending=false;plog("check: leave iDrive page");g_pdcFromAa=false;g_projectionLostMs=-100000;touch(kHidden);e->showUntilMs=0;e->showRetryAtMs=0;return;}
+    if(e->exitPending||unlink(kLeave)==0){unlink(kLeave);e->exitPending=false;e->target.cancelPdc();plog("check: leave iDrive page");g_pdcFromAa=false;g_projectionLostMs=-100000;touch(kHidden);e->showUntilMs=0;e->showRetryAtMs=0;return;}
     if(g_pdcActive){touch(kHidden);e->showUntilMs=0;e->showRetryAtMs=0;return;}
     if(e->running&&now_ms()<e->showUntilMs){
         const long long wait=1000-(now_ms()-e->lastHoldMs);       // hold() sends at most one event per second
@@ -854,6 +893,7 @@ bmw::IPluginApp* create(bmw::IDispatcher& d,const char* name,const bmw::Bundle& 
     touch(kHidden);   // nothing is shown before the page is opened
     unlink(kShowRequest);                       // a request left from before this HMI start
     unlink(kPdcReturn);
+    entry.target.cancelPdc();
     unlink(kExitToIdrive);
     plog("app start at create",app->start()?1:0);
     entry.target.active=true;app->post(&entry.target,5000);   // show requests (Start at boot) before the page is opened
