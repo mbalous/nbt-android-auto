@@ -25,7 +25,7 @@ The plugin starts with iDrive, can bring Android Auto to the front from anywhere
 | --- | --- |
 | Menu | Picture mode buttons renamed "Split screen" / "Full width", hint lines removed; mode change works right after boot |
 | Restart system | On the Android Auto page: reboots the head unit with `nbt_reset` (UDS 11 01 through the gateway); the separate NbtReboot plugin is gone. From a laptop: `scripts/nbt_reset.py` |
-| Automatic connection | On by default; switch it off in the Android Auto page (`gate-on`) and use **Connect** for each phone attachment |
+| Automatic connection | On by default; switch it off in the Android Auto page (`gate-on`) and use **Connect** for each phone attachment. A service restart also requires a fresh request because an unplug may have occurred while the service was down. |
 | Service start | The Android Auto service starts at once; the first running session is requested in front once per boot |
 | Menu entry | Leads straight to the picture while a session runs |
 | Early start | The plugin calls `PluginApp::start()` itself when iDrive loads it, so its timers run before the page is first opened |
