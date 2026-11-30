@@ -88,10 +88,13 @@ int main(int argc, char** argv) {
     assert(setenv("NBT_MIC_TEST_LIBRARY",argv[2],1)==0);
     assert(setenv("TEST_MIC_MARKER",argv[3],1)==0);
     const std::string closed=std::string(argv[3])+".closed";
+    const std::string stopped=std::string(argv[3])+".stopped";
     const std::string blocked_marker=std::string(argv[3])+".blocked";
     assert(setenv("TEST_MIC_CLOSED",closed.c_str(),1)==0);
+    assert(setenv("TEST_MIC_STOPPED",stopped.c_str(),1)==0);
     assert(setenv("TEST_MIC_BLOCKED",blocked_marker.c_str(),1)==0);
     unlink(closed.c_str());
+    unlink(stopped.c_str());
     unlink(blocked_marker.c_str());
     unlink(argv[3]);
     Child idle=start_worker(worker);
@@ -113,8 +116,10 @@ int main(int argc, char** argv) {
     assert(strstr(name,"/output_multich_0"));
     end(active);
     assert(access(closed.c_str(),F_OK)==0);
+    assert(access(stopped.c_str(),F_OK)==0);
 
     unlink(closed.c_str());
+    unlink(stopped.c_str());
     assert(setenv("TEST_MIC_MODE","start-fail",1)==0);
     Child start_failure=start_worker(worker);
     begin(start_failure);
@@ -122,6 +127,19 @@ int main(int argc, char** argv) {
     assert(read(start_failure.pcm,pcm,sizeof(pcm))==0);
     end(start_failure,false);
     assert(access(closed.c_str(),F_OK)==0);
+    assert(access(stopped.c_str(),F_OK)!=0);
+
+    for (int i=0;i<2;++i) {
+        unlink(closed.c_str());
+        unlink(stopped.c_str());
+        assert(setenv("TEST_MIC_MODE",i==0?"stop-fail":"close-fail",1)==0);
+        Child cleanup_failure=start_worker(worker);
+        begin(cleanup_failure);
+        assert(readable(cleanup_failure.pcm));
+        assert(read(cleanup_failure.pcm,pcm,sizeof(pcm))==(ssize_t)sizeof(pcm));
+        end(cleanup_failure,false);
+        assert(access(stopped.c_str(),F_OK)==0 && access(closed.c_str(),F_OK)==0);
+    }
 
     unlink(argv[3]);
     assert(setenv("TEST_MIC_MODE","open-fail",1)==0);
@@ -140,6 +158,7 @@ int main(int argc, char** argv) {
     unlink(argv[3]);
     unlink(blocked_marker.c_str());
     unlink(closed.c_str());
+    unlink(stopped.c_str());
     int output[2], ready[2];
     assert(pipe(output)==0 && pipe(ready)==0);
     pid_t supervisor=fork();
@@ -166,6 +185,7 @@ int main(int argc, char** argv) {
     close(output[0]);
     unlink(argv[3]);
     unlink(closed.c_str());
+    unlink(stopped.c_str());
     unlink(blocked_marker.c_str());
     return 0;
 }

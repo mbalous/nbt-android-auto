@@ -49,10 +49,11 @@ void* capture(void*) {
     if (!lib) { fprintf(stderr, "AA_MIC worker: dlopen failed: %s\n", dlerror()); _exit(3); }
     OpenFn open_client = (OpenFn)dlsym(lib, "A2I_Client_Open");
     HandleFn start = (HandleFn)dlsym(lib, "A2I_Client_Start");
+    HandleFn stop = (HandleFn)dlsym(lib, "A2I_Client_Stop");
     HandleFn notify = (HandleFn)dlsym(lib, "A2I_Client_GetNotification");
     BufferFn get_buffer = (BufferFn)dlsym(lib, "A2I_Client_GetBuffer");
     CloseFn close_client = (CloseFn)dlsym(lib, "A2I_Client_Close");
-    if (!open_client || !start || !notify || !get_buffer || !close_client) {
+    if (!open_client || !start || !stop || !notify || !get_buffer || !close_client) {
         fprintf(stderr, "AA_MIC worker: required A2I symbols missing\n");
         _exit(3);
     }
@@ -82,13 +83,14 @@ void* capture(void*) {
         if (stopRequested()) return 0;
         _exit(3);
     }
-    bool failed = false;
+    bool failed = false, started = false;
     if (!stopRequested()) {
         const int rc=start(handle);
         if (rc) {
             fprintf(stderr, "AA_MIC worker: A2I start failed rc=%d\n", rc);
             failed = true;
         } else {
+            started = true;
             const Source& source=sources[selected];
             fprintf(stderr, "AA_MIC worker: capturing %s at %u Hz channel %u\n", source.name, source.rate, source.pick+1);
             bool output_failed = false;
@@ -110,6 +112,13 @@ void* capture(void*) {
         }
     }
     if (failed) alarm(1);
+    if (started) {
+        const int stop_result=stop(handle);
+        if (stop_result) {
+            fprintf(stderr, "AA_MIC worker: A2I stop failed rc=%d\n", stop_result);
+            failed=true;
+        }
+    }
     const int close_result=close_client(&handle);
     if (close_result) {
         fprintf(stderr, "AA_MIC worker: A2I close failed rc=%d\n", close_result);
