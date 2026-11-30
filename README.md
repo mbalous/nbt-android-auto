@@ -121,6 +121,11 @@ changing them, unless noted otherwise.
 Baseline logs and restart snapshots are enabled without these switches. Logs can contain phone and vehicle details;
 review them before sharing. More options and the test checklist are in [CAR-TEST-aa-dev.md](CAR-TEST-aa-dev.md).
 
+With `f6` audio and prompts over other sources enabled, a phone voice session requests the existing `b8` prompt route
+while another source is selected and sends the Assistant's media-channel answer there. A short, bounded tail covers
+late audio; ordinary music stays on the main output. This adapts Valinet `c441cfd` and `db23f40` and has not been
+vehicle-tested on this fork. Bluetooth audio and configurations without the prompt output are unchanged.
+
 For a bug report, use **Save diagnostic logs** in the installer and attach the ZIP to an
 [issue](../../issues/new?template=bug_report.md). Include the car model, build year, NBT software level and phone model.
 

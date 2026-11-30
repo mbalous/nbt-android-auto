@@ -1,6 +1,7 @@
 // aa_media_out: Android Auto sound into one io-amp input of the NBT. See aa_media_out.hpp.
 #include "aa_media_out.hpp"
 #include "volume.hpp"
+#include "voice_session.hpp"
 
 #include <dlfcn.h>
 #include <pthread.h>
@@ -149,6 +150,8 @@ const long long kPromptWaitMs = 2500, kPromptTailMs = 800;
 unsigned g_aaSource = 0xf6;        // NBT_AUX_SOURCE: Android Auto's source
 bool g_elsewhere = false;          // prompts go to the prompt output (decided between prompts), under g_mx
 bool g_ready = false;              // b8 built: the prompt output may take them, under g_mx
+VoiceWindow g_voice;
+bool g_voiceEnabled = false, g_voiceMarked = false, g_voiceRouted = false; // under g_mx
 
 int streamFor(uint8_t ch) { return ch == 9 ? S_MEDIA : ch == 8 ? S_GUIDE : ch == 16 ? S_SYSTEM : -1; }
 
@@ -159,7 +162,7 @@ void mixMain(int16_t* o, size_t frames) {
     pthread_mutex_lock(&g_mx);
     for (size_t i = 0; i < frames; ++i) {
         int ml = 0, mr = 0, gl = 0, gr = 0, sl = 0, sr = 0;
-        const bool m = g_s[S_MEDIA].take(ml, mr);
+        const bool m = !g_voiceRouted && g_s[S_MEDIA].take(ml, mr);
         bool g = false, s = false;
         if (!g_elsewhere) { g = g_s[S_GUIDE].take(gl, gr); s = g_s[S_SYSTEM].take(sl, sr); }
         const bool prompt = !g_elsewhere && (g || s || !g_s[S_GUIDE].waiting || !g_s[S_SYSTEM].waiting);
@@ -178,9 +181,15 @@ void mixPrompt(int16_t* o, size_t frames) {
     pthread_mutex_lock(&g_mx);
     const bool go = g_elsewhere && g_ready;
     for (size_t i = 0; i < frames; ++i) {
-        int gl = 0, gr = 0, sl = 0, sr = 0;
-        if (go) { g_s[S_GUIDE].take(gl, gr); g_s[S_SYSTEM].take(sl, sr); }
-        int l = gl + sl, r = gr + sr;
+        int gl = 0, gr = 0, sl = 0, sr = 0, ml = 0, mr = 0;
+        if (go) {
+            g_s[S_GUIDE].take(gl, gr); g_s[S_SYSTEM].take(sl, sr);
+            if (g_voiceRouted) {
+                if (!g_voice.requested() && g_s[S_MEDIA].count) g_s[S_MEDIA].waiting = false;
+                g_s[S_MEDIA].take(ml, mr);
+            }
+        }
+        int l = gl + sl + (int)(ml * g_mediaGain), r = gr + sr + (int)(mr * g_mediaGain);
         clamp(l); clamp(r);
         o[2 * i] = (int16_t)l; o[2 * i + 1] = (int16_t)r;
     }
@@ -292,9 +301,16 @@ void* promptWriter(void*) {
             pthread_mutex_lock(&g_mx);
             const Stream& g = g_s[S_GUIDE];
             const Stream& s = g_s[S_SYSTEM];
-            const bool pending = g.count || g.active || s.count || s.active;
+            const bool voice = g_voiceEnabled && g_voice.active(now, g_voiceRouted && g_s[S_MEDIA].count);
+            if (!voice && g_voiceMarked) {
+                removeVoiceMarker();
+                g_voiceMarked = false;
+            }
+            g_voiceRouted = voice && !onAa && !gaveUp;
+            if (voice && !gaveUp) g_elsewhere = !onAa;
+            const bool pending = g.count || g.active || s.count || s.active || g_voiceRouted;
             if (pending) lastPrompt = now;
-            if (!pending && !requested && now - lastPrompt >= kPromptTailMs) {
+            if (!voice && !pending && !requested && now - lastPrompt >= kPromptTailMs) {
                 g_elsewhere = !onAa;      // only between prompts, never in the middle of one
                 gaveUp = false;
             }
@@ -302,20 +318,29 @@ void* promptWriter(void*) {
             pthread_mutex_unlock(&g_mx);
             if (want && !requested) {
                 unlink(kPromptReady);
-                if (FILE* f = fopen(kPromptReq, "w")) fclose(f);
-                requested = true;
-                requestedAt = now;
-                printf("AA_MEDIA_OUT prompt while source %04x plays: b8 requested\n", src < 0 ? 0xffff : src);
-                if (!g_prompt.h) openOut(g_prompt);
+                FILE* f = fopen(kPromptReq, "w");
+                if (!f || fclose(f)) {
+                    perror("AA_MEDIA_OUT cannot request prompt route");
+                    if (unlink(kPromptReq) && errno != ENOENT) perror("AA_MEDIA_OUT cannot remove prompt request");
+                    gaveUp = true;
+                    pthread_mutex_lock(&g_mx);
+                    g_elsewhere = g_voiceRouted = false;
+                    pthread_mutex_unlock(&g_mx);
+                } else {
+                    requested = true;
+                    requestedAt = now;
+                    printf("AA_MEDIA_OUT prompt while source %04x plays: b8 requested\n", src < 0 ? 0xffff : src);
+                    if (!g_prompt.h) openOut(g_prompt);
+                }
             }
             if (requested) {
                 const bool ready = access(kPromptReady, F_OK) == 0;
                 pthread_mutex_lock(&g_mx);
                 if (ready && !g_ready) printf("AA_MEDIA_OUT b8 built after %lld ms: prompt plays\n", now - requestedAt);
                 g_ready = ready && g_prompt.h;
-                if (!ready && now - requestedAt > kPromptWaitMs && !gaveUp) {
+                if (!g_ready && now - requestedAt > kPromptWaitMs && !gaveUp) {
                     gaveUp = true;            // no b8: let the main output take the prompt (inaudible, but no stall)
-                    g_elsewhere = false;
+                    g_elsewhere = g_voiceRouted = false;
                     printf("AA_MEDIA_OUT b8 not built within %lld ms: prompt dropped\n", kPromptWaitMs);
                 }
                 pthread_mutex_unlock(&g_mx);
@@ -376,6 +401,10 @@ bool start(const char* endpoint) {
     g_s[S_SYSTEM].init("system", 16000, 1, 2400, 92000, 48000);
     g_s[S_MEDIA].channel = 9; g_s[S_GUIDE].channel = 8; g_s[S_SYSTEM].channel = 16;
     if (const char* a = getenv("NBT_AUX_SOURCE")) if (*a) g_aaSource = (unsigned)strtoul(a, 0, 16);
+    pthread_mutex_lock(&g_mx);
+    g_voice.clear();
+    g_voiceEnabled = g_voiceMarked = g_voiceRouted = g_elsewhere = g_ready = false;
+    pthread_mutex_unlock(&g_mx);
     g_stop = false;
     if (pthread_create(&g_mainThread, 0, mainWriter, 0)) {
         printf("AA_MEDIA_OUT no writer thread\n");
@@ -389,12 +418,22 @@ bool start(const char* endpoint) {
         g_promptThreadOn = pthread_create(&g_promptThread, 0, promptWriter, 0) == 0;
         printf("AA_MEDIA_OUT prompts while another source plays -> %s over b8: %s\n", p, g_promptThreadOn ? "on" : "FAILED");
     }
+    pthread_mutex_lock(&g_mx);
+    g_voiceEnabled = g_promptThreadOn;
+    pthread_mutex_unlock(&g_mx);
     g_running = true;
     return true;
 }
 
 void stop() {
     if (!g_running) return;
+    pthread_mutex_lock(&g_mx);
+    g_voiceEnabled = false;
+    g_voice.clear();
+    g_voiceRouted = false;
+    if (g_voiceMarked) removeVoiceMarker();
+    g_voiceMarked = false;
+    pthread_mutex_unlock(&g_mx);
     g_stop = true;
     pthread_join(g_mainThread, 0);
     if (g_promptThreadOn) pthread_join(g_promptThread, 0);
@@ -408,7 +447,20 @@ void onAudio(uint8_t channel, const uint8_t* pcm, size_t len) {
     const int i = streamFor(channel);
     if (i < 0 || !g_running) return;
     pthread_mutex_lock(&g_mx);
+    if (i == S_MEDIA && len) g_voice.audio(nowMs());
     g_s[i].push(pcm, len);
+    pthread_mutex_unlock(&g_mx);
+}
+
+void onVoice(bool active) {
+    pthread_mutex_lock(&g_mx);
+    if (g_voiceEnabled) {
+        const long long now = nowMs();
+        if (!active || g_voiceMarked || writeVoiceMarker()) {
+            if (active) g_voiceMarked = true;
+            g_voice.request(active, now);
+        }
+    }
     pthread_mutex_unlock(&g_mx);
 }
 

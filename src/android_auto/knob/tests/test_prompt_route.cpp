@@ -3,6 +3,7 @@
 #define NBT_AA_PROMPT_READY "ready"
 #define NBT_AA_HIDDEN_FILE "hidden"
 #define NBT_AA_LEAVE_FILE "leave"
+#define NBT_AA_VOICE_FILE "voice"
 #define main nbt_knob_main
 #include "../nbt_knob.cpp"
 #undef main
@@ -27,6 +28,23 @@ static void wait_for_child() {
 
 int main(int argc, char** argv) {
     assert(argc == 2 && chdir(argv[1]) == 0);
+    assert(!nbt::voiceMarkerLive());
+    assert(nbt::writeVoiceMarker() && nbt::voiceMarkerLive());
+    nbt::removeVoiceMarker();
+    assert(!nbt::voiceMarkerLive());
+    write_file("voice", "0\n");
+    assert(!nbt::voiceMarkerLive());
+    write_file("voice", "42 extra\n");
+    assert(!nbt::voiceMarkerLive());
+    pid_t gone = fork();
+    assert(gone >= 0);
+    if (!gone) _exit(0);
+    assert(waitpid(gone, 0, 0) == gone);
+    char dead[32];
+    snprintf(dead, sizeof(dead), "%ld\n", (long)gone);
+    write_file("voice", dead);
+    assert(!nbt::voiceMarkerLive());
+    nbt::removeVoiceMarker();
     bool radioPressed = false;
     assert(!radioPress(0, radioPressed));
     assert(radioPress(2, radioPressed));

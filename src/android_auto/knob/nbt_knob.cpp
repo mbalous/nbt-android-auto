@@ -81,6 +81,7 @@
 #include "most/client.hpp"
 #include "car/ccs_config.hpp"
 #include "car/ccs_input.hpp"
+#include "../voice_session.hpp"
 #include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -473,6 +474,7 @@ void playSwitchIfNeeded(nbt::most::Client& most) {
     const long long now = nowMs();
     if (now < g_mediaNextCheck) return;
     g_mediaNextCheck = now + 200;
+    if (sessionRunning() && nbt::voiceMarkerLive()) return;
     const int st = mediaState(), prev = g_prevMedia;
     g_prevMedia = st;
     if (prev < 0 || st != 2 || prev == 2) return;                // only the change to "playing"
