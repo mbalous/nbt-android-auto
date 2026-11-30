@@ -352,7 +352,7 @@ public:
     bmw::PluginApp* app;
     bool stopping, polling, entryFocused, running;
     unsigned focusMask, visibleMask;
-    unsigned shownText; int shownMode, shownBoot; long long lastBootToggleMs; long window; unsigned holds, ignoredHolds; long lastSideHold, lastAutoHold; long long lastSideHoldMs, lastHoldMs, lastFocusMs;
+    unsigned shownText; int shownMode, shownBoot; long long lastBootToggleMs; long window; unsigned holds, ignoredHolds; long lastSideHold, lastAutoHold; long long lastSideHoldMs, lastHoldMs, lastFocusMs, entrySinceMs;
     long lastGuardReset;
     Checker checker;
     Verifier verifier;
@@ -360,12 +360,17 @@ public:
     TargetPoll target;
     HoldSlot slots[kHoldCount];
     Entry():app(0),stopping(false),polling(false),entryFocused(false),running(false),focusMask(0),visibleMask(0),
-            shownText(0),shownMode(0),shownBoot(0),lastBootToggleMs(-100000),window(0),holds(0),ignoredHolds(0),lastSideHold(0),lastAutoHold(0),lastSideHoldMs(-100000),lastHoldMs(-100000),lastFocusMs(0),lastGuardReset(-1000),showUntilMs(0),showRetryAtMs(0),evIdx(kEvPoolCount-1),evUses(kEvPoolUses),evIgnoredSeen(0),exitPending(false),exitDeadlineMs(0),exitRetryMs(0),exitUses(0) {
+            shownText(0),shownMode(0),shownBoot(0),lastBootToggleMs(-100000),window(0),holds(0),ignoredHolds(0),lastSideHold(0),lastAutoHold(0),lastSideHoldMs(-100000),lastHoldMs(-100000),lastFocusMs(0),entrySinceMs(-100000),lastGuardReset(-1000),showUntilMs(0),showRetryAtMs(0),evIdx(kEvPoolCount-1),evUses(kEvPoolUses),evIgnoredSeen(0),exitPending(false),exitDeadlineMs(0),exitRetryMs(0),exitUses(0) {
         checker.e=this; verifier.e=this; target.e=this;
         for(unsigned i=0;i<kHoldCount;++i){slots[i].e=this;slots[i].idx=i;}
     }
     bool holdFocused() const { return focusMask!=0; }
     bool holdVisible() const { return visibleMask!=0; }
+    bool transientEntryAction() const {
+        bool sessionRunning=false;
+        readStatus(&sessionRunning);
+        return sessionRunning&&now_ms()-entrySinceMs<1000;
+    }
     void check(unsigned delay) { if(!checker.pending&&!stopping&&app){checker.pending=true;app->post(&checker,delay);} }
     // 5 s (car 2026-11-08: with the focus in the split screen iDrive gave it back only after ~4.4 s; 2.5 s hid the picture
     // in between)
@@ -417,6 +422,7 @@ public:
     static bool entryFocus(void* self,const bmw::Parcel& p) {
         Entry* e=static_cast<Entry*>(self);
         bool focused=false;p.readBool(focused);
+        if(focused&&!e->entryFocused)e->entrySinceMs=now_ms();
         e->entryFocused=focused;e->lastFocusMs=now_ms();
         e->target.start();
         plog("entry focus",focused);
@@ -442,7 +448,11 @@ public:
     static bool modeFocus(Entry* e,const bmw::Parcel& p,bool split) {
         bool focused=false;p.readBool(focused);
         plog(split?"mode page split screen focus":"mode page full width focus",focused);
-        if(focused&&!e->stopping){setMode(split);e->shownMode=0;e->app->post(&e->back,400);}
+        if(focused&&!e->stopping){
+            if(e->transientEntryAction())plog("picture mode ignored during entry transition");
+            else{setMode(split);e->shownMode=0;}
+            e->app->post(&e->back,400);
+        }
         return true;
     }
     // page 35: switch "Start at boot", back to page 10 (not for a page the HMI restores at boot, not twice within 2 s)
@@ -467,8 +477,11 @@ public:
         bool focused=false;p.readBool(focused);
         plog("restart page focus",focused);
         if(focused&&!e->stopping){
-            restartService(0);
-            e->holds=0;e->window=now_s();e->lastSideHoldMs=-100000;   // fresh loop guard for the new session
+            if(e->transientEntryAction())plog("service restart ignored during entry transition");
+            else{
+                restartService(0);
+                e->holds=0;e->window=now_s();e->lastSideHoldMs=-100000;   // fresh loop guard for the new session
+            }
             e->app->post(&e->back,400);
         }
         return true;

@@ -19,8 +19,7 @@ No separate Android Auto interface is needed. NBT Evo and CIC are not supported.
 ## What works
 
 - **Video:** 800×480 through the stock video path, with full-width and 16:9 picture modes.
-- **Controls:** turn, tilt and press the iDrive controller to navigate; BACK goes back. NAV brings Android Auto
-  forward and, when already open, switches to its audio or toggles playback.
+- **Controls:** turn, tilt and press the iDrive controller to navigate; BACK goes back. NAV stays with iDrive.
 - **Audio:** USB audio uses the `f6` source by default. Calls and the microphone still use Bluetooth.
 - **Navigation:** a compatible 6WB cluster can show Google Maps guidance, including arrows, distance and street names.
   BMW navigation takes priority. Lane display has not yet been confirmed with a real phone.
@@ -111,6 +110,7 @@ changing them, unless noted otherwise.
 | `bt-audio` | Use Bluetooth audio instead of USB. |
 | `aa-volume-off` | Disable software media-volume adjustment. |
 | `prompts-off` | Disable prompts over other car audio sources. |
+| `radio-keys` | Opt into the F07 radio-panel skip map. Not yet verified on this fork; an existing `mfl.map` takes precedence. |
 | `video.fps` | Set the video ACK rate limit (0–60; default 20, 0 disables the limit). |
 | `video.gate.off` | Disable decoder-paced video ACKs; the rate limit still applies. |
 | `video.drop-idr` | Experimental: request a fresh keyframe after a video queue drop by briefly cycling phone video focus. Off by default; not yet car-tested. |
