@@ -12,12 +12,15 @@ bool start(const char*) { abort(); }
 void stop() { abort(); }
 void onAudio(uint8_t, const uint8_t*, size_t) { abort(); }
 void onState(uint8_t, bool, uint32_t, uint32_t) { abort(); }
+void onVoice(bool) { abort(); }
+void onMicOpen(bool) { abort(); }
 void setVolume(int) { abort(); }
 } }
 namespace nbt {
 MicCapture::MicCapture() { abort(); }
 MicCapture::~MicCapture() { abort(); }
 bool MicCapture::start(AASession&, StopRequested, void*) { abort(); }
+void MicCapture::setOpenCallback(OpenCallback, void*) { abort(); }
 void MicCapture::arm() { abort(); }
 void MicCapture::stop() { abort(); }
 }

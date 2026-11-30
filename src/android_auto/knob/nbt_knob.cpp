@@ -77,6 +77,7 @@
 #include "car/ccs_config.hpp"
 #include "car/ccs_input.hpp"
 #include "terminal_keys.hpp"
+#include "../voice_session.hpp"
 #include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -439,15 +440,20 @@ bool g_playAux = true;
 int g_prevMedia = -1;           // -1 = not read yet (the first read is only the starting point)
 long long g_mediaNextCheck = 0;
 
+bool mediaStartedPlaying(int state, bool voice) {
+    const int previous = g_prevMedia;
+    g_prevMedia = state;
+    return !voice && previous >= 0 && state == 2 && previous != 2;
+}
+
 void playSwitchIfNeeded(nbt::most::Client& most) {
     if (!g_playAux) return;
     const long long now = nowMs();
     if (now < g_mediaNextCheck) return;
     g_mediaNextCheck = now + 200;
-    const int st = mediaState(), prev = g_prevMedia;
-    g_prevMedia = st;
-    if (prev < 0 || st != 2 || prev == 2) return;                // only the change to "playing"
-    if (g_lastSource == -1 || g_lastSource == (int)g_auxSource || !sessionRunning()) return;   // -2 (no source): switch
+    const bool running = sessionRunning();
+    if (!mediaStartedPlaying(mediaState(), running && nbt::voiceMarkerLive())) return;
+    if (g_lastSource == -1 || g_lastSource == (int)g_auxSource || !running) return;   // -2 (no source): switch
     printf("[Source] phone plays while the source is %02X\n", g_lastSource < 0 ? 0xFF : g_lastSource);
     requestSource(most, g_auxSource);
 }

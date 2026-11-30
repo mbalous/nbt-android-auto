@@ -711,6 +711,15 @@ void media_state(uint8_t channel, bool started, uint32_t rate, uint32_t channels
     nbt::mediaout::onState(channel, started, rate, channels);
 }
 
+void voice_state(bool active, void*)
+{
+    nbt::mediaout::onVoice(active);
+}
+void mic_open_state(bool open, void*)
+{
+    nbt::mediaout::onMicOpen(open);
+}
+
 void media_consumed(uint8_t channel, size_t bytes, void* session)
 {
     static_cast<nbt::AASession*>(session)->postAudioConsumed(channel, bytes);
@@ -1353,6 +1362,7 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
                 session.setDeferredAudioAcks(true);
                 session.setAudioFrameCallback(media_audio, 0);
                 session.setAudioStateCallback(media_state, 0);
+                session.setVoiceSessionCallback(voice_state, 0);
                 printf("AA_MEDIA_OUT Android Auto sound -> %s\n", media_out);
             } else {
                 printf("AA_MEDIA_OUT not available: no Android Auto sound in the car this session\n");
@@ -1383,7 +1393,10 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
         close(c.index);
         return 3;
     }
-    if (mic_started) mic.arm();
+    if (mic_started) {
+        if (media_audio_started) mic.setOpenCallback(mic_open_state, 0);
+        mic.arm();
+    }
     pthread_t thread, writer;
     int thread_error;
     bool have_writer = false;

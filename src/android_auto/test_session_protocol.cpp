@@ -286,8 +286,10 @@ int main() {
     nbt::AASession session;
     unsigned audio_calls = 0;
     PhoneCalls phone_calls;
+    PhoneCalls voice_calls;
     session.setAudioFrameCallback(on_audio, &audio_calls);
     session.setPhoneCallCallback(on_phone, &phone_calls);
+    session.setVoiceSessionCallback(on_phone, &voice_calls);
     for (unsigned scenario = 0; scenario < 8; ++scenario) {
         int fd = begin(session);
         switch (scenario) {
@@ -341,6 +343,16 @@ int main() {
             send_encrypted(fd, server, carrier, 11, phone);
             phone.back() = 3;
             send_encrypted(fd, server, carrier, 11, phone);
+            Bytes voice = msg(0x0011);
+            voice.push_back(8); voice.push_back(1);
+            send_encrypted(fd, server, carrier, 0, voice);
+            send_encrypted(fd, server, carrier, 0, voice);  // duplicate START
+            voice.back() = 42;
+            send_encrypted(fd, server, carrier, 0, voice);  // unknown type
+            voice.back() = 2;
+            send_encrypted(fd, server, carrier, 0, voice);
+            voice.back() = 1;
+            send_encrypted(fd, server, carrier, 0, voice);  // cleared by disconnect
             Bytes ping = msg(11); ping.push_back(8); ping.push_back(123);
             send_frame(fd, 0, 3, ping);
             Frame pong = receive_frame(fd); ping[1] = 12;
@@ -359,6 +371,12 @@ int main() {
             send_frame(fd, 0, 3, msg(5)); // Applications require authenticated encryption.
         }
         expect_closed(session, fd);
+        if (scenario == 0) {
+            pthread_mutex_lock(&voice_calls.mutex);
+            require(voice_calls.count == 4 && voice_calls.active == 2 && !voice_calls.in_call,
+                    "voice start, stop and disconnect callbacks");
+            pthread_mutex_unlock(&voice_calls.mutex);
+        }
         release(server); free(carrier);
     }
     require(audio_calls == 1, "only authenticated PCM delivered");

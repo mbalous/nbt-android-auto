@@ -1378,6 +1378,8 @@ int main(int argc, char** argv)
                 /* /opt/sys/lib last: liba2i_client.so (A2I audio output) and what it links */
                 setenv("LD_LIBRARY_PATH", CINEMO_LIBRARY_PATH ":/opt/sys/lib", 1);
                 unlink("/fs/ram3/nbt-aa-media"); /* the phone's media state, written anew by this session */
+                if (unlink("/fs/ram3/nbt-aa-native/voice-session") && errno != ENOENT)
+                    perror("cannot clear stale voice session");
                 capture = spawn(args, 0, capname);
                 if (capture.started_pid > 0)
                     capture_state = capture_evidence_safe ? SUMMARY_CAPTURE_CANDIDATE : SUMMARY_CAPTURE_UNAVAILABLE;
@@ -1498,6 +1500,8 @@ int main(int argc, char** argv)
          * signal, cancels outstanding URBs and joins first, so allow that path to finish rather than SIGKILLing the
          * process while io-usb still owns a callback. */
         end_after(&capture, 10000);
+        if (unlink("/fs/ram3/nbt-aa-native/voice-session") && errno != ENOENT)
+            perror("cannot clear ended voice session");
         if (*session_end && !stopping)
             incident("session-end", session_end, 30000);
         if (!*session_end)

@@ -6,6 +6,10 @@
 static int removed(void* context) {
     return static_cast<std::atomic<int>*>(context)->load();
 }
+static void open_changed(bool open, void* context) {
+    std::atomic<int>* state = static_cast<std::atomic<int>*>(context);
+    state->store(open ? 1 : 0);
+}
 static bool wait_file(const char* path,bool present) {
     for (int i=0;i<400;++i) {
         if ((access(path,F_OK)==0)==present) return true;
@@ -34,8 +38,10 @@ int main(int argc,char** argv) {
     assert(setenv("TEST_MIC_MODE","normal",1)==0);
     nbt::AASession session;
     std::atomic<int> gone(0);
+    std::atomic<int> open_state(0);
     nbt::MicCapture mic;
     assert(mic.start(session,removed,&gone));
+    mic.setOpenCallback(open_changed,&open_state);
     usleep(100000);
     assert(access("a2i-opened",F_OK)!=0 && session.bytes()==0);
     session.request(true);
@@ -43,8 +49,10 @@ int main(int argc,char** argv) {
     assert(access("a2i-opened",F_OK)!=0 && session.bytes()==0);
     mic.arm();
     assert(wait_bytes(session,0) && wait_state(mic,true,false));
+    assert(open_state.load()==1);
     session.request(false);
     assert(wait_state(mic,false,false));
+    assert(open_state.load()==0);
     const size_t after_close=session.bytes();
     usleep(100000);
     assert(session.bytes()==after_close);
@@ -56,6 +64,7 @@ int main(int argc,char** argv) {
     assert(wait_bytes(session,after_reopen) && wait_state(mic,true,false));
     gone.store(1);
     assert(wait_state(mic,false,false));
+    assert(open_state.load()==0);
     const size_t after_disconnect=session.bytes();
     usleep(100000);
     assert(session.bytes()==after_disconnect);

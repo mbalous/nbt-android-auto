@@ -14,7 +14,7 @@ import tarfile
 import tempfile
 import time
 import uuid
-from aa_session_overlay import harden_session
+from aa_session_overlay import add_voice_callback, harden_session
 from build_all import NBT_AAD_REVISION
 from aa_usb_bundle import add_usb_headers
 
@@ -144,12 +144,14 @@ static int endedAdd(int value) {
     files["reference/src/video_acks.hpp"] = (ROOT / "src/android_auto/video_acks.hpp").read_bytes()
     session_path = "reference/src/aa_session.cpp"
     files[session_path] = harden_session(files[session_path].decode().replace("\r\n", "\n")).encode()
+    session_header = "reference/src/aa_session.hpp"
+    files[session_header] = add_voice_callback(files[session_header].decode().replace("\r\n", "\n")).encode()
     prepare_audio_sources(files)
     files["test_tls_memory.cpp"] = (ROOT / "src/android_auto/test_tls_memory.cpp").read_bytes()
     files["test_session_protocol.cpp"] = (ROOT / "src/android_auto/test_session_protocol.cpp").read_bytes()
     for name in ['tls_usb_probe.h', 'tls_usb_probe.cpp', 'test_tls_usb_probe.cpp', 'nbt_android_auto.c',
                  'aa_video_capture.h', 'aa_video_capture.cpp', 'aa_audio.hpp', 'aa_audio.cpp', 'aa_mic.hpp', 'aa_mic.cpp',
-                 'aa_media_out.hpp', 'aa_media_out.cpp', 'test_video_capture.cpp']:
+                 'aa_media_out.hpp', 'aa_media_out.cpp', 'voice_session.hpp', 'test_video_capture.cpp']:
         files[name] = (ROOT / 'src/android_auto' / name).read_bytes()
     add_usb_headers(files, ".")
     cxx = "qcc -V4.4.2,gcc_ntox86_cpp -lang-c++ -O1 -Wall -D_QNX_SOURCE -Wc,-std=gnu++0x -Imbedtls-3.6.7/include -Ireference/src -Ireference/include"
