@@ -72,7 +72,7 @@ jobs:
           from pathlib import PurePosixPath
           from nbt_aa_installer import load_manifest
 
-          expected = set("""native_service nbt_android_auto nbt_knob nbt_hwvideo decode_runner nbt_cluster
+          expected = set("""native_service nbt_android_auto nbt_mic_worker nbt_knob nbt_hwvideo decode_runner nbt_cluster
               audioconn accessory_window fifo_http cert.pem key.pem ca.pem boot.sh restart.sh incident.sh
               libNbtAndroidAuto.so NbtAndroidAuto.xml NbtAndroidAuto_ALL_Texts.zip NbtAndroidAuto_ALL_Images.zip
               NbtAndroidAuto.manifest nbt_reset""".split())
