@@ -145,7 +145,10 @@ jobs:
           fi
       - name: Compare stock video idle-frame candidates with a host parser
         if: matrix.mode == 'standard'
-        run: python3 experiments/hwvideo-bringup/compare_annexb_idle.py
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          python3 experiments/hwvideo-bringup/compare_annexb_idle.py
 
   python:
     name: Python checks
