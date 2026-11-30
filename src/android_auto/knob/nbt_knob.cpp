@@ -680,7 +680,9 @@ int g_mflN = 0;
 unsigned g_mflLogged = 0;
 void loadMflMap() {
     FILE* f = fopen("/var/opt/hmi/data/rw/NbtAndroidAutoRT/mfl.map", "r");
-    if (!f) { printf("[MFL] no mfl.map: steering-wheel track keys only logged\n"); return; }
+    if (!f && errno == ENOENT)
+        f = fopen("/var/opt/hmi/data/rw/NbtAndroidAutoRT/mfl-default.map", "r");
+    if (!f) { printf("[MFL] no readable key map: %s\n", strerror(errno)); return; }
     char l[96];
     while (g_mflN < 16 && fgets(l, sizeof(l), f)) {
         unsigned a, b, c;
@@ -694,6 +696,12 @@ void loadMflMap() {
     }
     fclose(f);
 }
+bool radioPress(unsigned value, bool& pressed) {
+    if (value == 0) pressed = false;
+    if (pressed || (value != 1 && value != 2)) return false;
+    return pressed = true;
+}
+
 void onMfl(const nbt::most::View& m, void*) {
     if (m.fkt == 0x512 || m.fkt == 0x401) return;          // voice button (ccs_input) and volume (level above)
     if (m.inst == 0x02 && m.op == 0xC && (m.fkt == 0x400 || m.fkt == 0xC30 || m.fkt == 0xC31)) {
@@ -707,9 +715,13 @@ void onMfl(const nbt::most::View& m, void*) {
         printf("\n");
     }
     if (m.op != 0xC || !m.len) return;                      // Status only
+    const bool radio = m.fkt == 0xC07 && m.inst == 0x0C;
+    static bool radioPressed = false;
+    if (m.fkt == 0xC07 && (!radio || !radioPress(m.data[0], radioPressed))) return;
     for (int i = 0; i < g_mflN; ++i) {
         if (g_mfl[i].fkt != m.fkt || g_mfl[i].value != m.data[0]) continue;
         const bool media = g_mfl[i].keycode != 5 && g_mfl[i].keycode != 6 && g_mfl[i].keycode != 84;
+        if (radio && (!media || !sessionRunning() || mediaState() != 2)) return;
         if (media && access(kRouteBuilt, F_OK) != 0 &&
             !(g_wheelAuxOnly && g_lastSource == (int)g_auxSource && sessionRunning())) return;
         static unsigned lastFkt = 0, lastInst = 0, lastValue = 0;

@@ -2,7 +2,6 @@
 Usage: python make_aa_entry_resources.py <output-dir>   (libNbtAndroidAuto.so is built separately in the QNX VM)
 Text ids 2..9 are the status lines the plugin switches between (aa_entry_plugin.cpp kTxt*)."""
 from pathlib import Path
-import shutil
 import sys
 import zipfile
 import xml.etree.ElementTree as ET
@@ -11,8 +10,12 @@ source = Path(__file__).resolve().parent
 output = Path(sys.argv[1]).resolve()
 output.mkdir(parents=True, exist_ok=True)
 for name in ('NbtAndroidAuto.xml', 'NbtAndroidAuto.manifest'):
-    ET.parse(source / name)
-    shutil.copyfile(source / name, output / name)
+    data = (source / name).read_bytes()
+    if data.startswith(b'\xef\xbb\xbf'):
+        data = data[3:]
+    data = data.replace(b'\r\n', b'\n').replace(b'\r', b'\n')
+    ET.fromstring(data)
+    (output / name).write_bytes(data)
 # keep every line short: the page shows about 25 characters per line (car 2026-11-08)
 ENGLISH = {
     1: 'Android Auto',

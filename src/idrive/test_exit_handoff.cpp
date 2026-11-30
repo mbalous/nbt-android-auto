@@ -126,6 +126,14 @@ int main(int argc, char** argv)
     Entry e;
     e.app = &app;
     e.target.app = &app;
+    e.entrySinceMs = now_ms();
+    require(e.transientEntryAction(), "block button action on a transient live-session entry page");
+    e.entrySinceMs -= 1100;
+    require(!e.transientEntryAction(), "allow intentional action once the entry page settles");
+    e.entrySinceMs = now_ms();
+    write_file(kState, "state=waiting_for_phone phone=0\n");
+    require(!e.transientEntryAction(), "do not block an idle entry page");
+    write_file(kState, "state=running phone=1\n");
     e.focusMask = 1;
     e.showUntilMs = now_ms() + 4000;
     e.showRetryAtMs = now_ms() + 1000;
