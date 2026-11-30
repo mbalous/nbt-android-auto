@@ -67,6 +67,7 @@ def main():
              ["-pthread", "-ffunction-sections", "-Wl,--gc-sections",
               "-I", str(ROOT / "src/android_auto/knob/ref")]),
             ("src/android_auto/knob/tests/test_terminal_keys.cpp", [], []),
+            ("src/android_auto/knob/tests/test_interruption.cpp", [], []),
         ]
         for source, arguments, extra_flags in tests:
             executable = work / Path(source).stem

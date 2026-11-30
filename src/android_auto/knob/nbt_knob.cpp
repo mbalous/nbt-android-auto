@@ -77,10 +77,13 @@
 #include "car/ccs_config.hpp"
 #include "car/ccs_input.hpp"
 #include "terminal_keys.hpp"
+#include "car/ptt.hpp"
+#include "interruption.hpp"
 #include "../voice_session.hpp"
 #include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -93,6 +96,12 @@
 
 #ifndef NBT_AA_STATE_FILE
 #define NBT_AA_STATE_FILE "/fs/ram3/nbt-aa-state"
+#endif
+#ifndef NBT_AA_MEDIA_FILE
+#define NBT_AA_MEDIA_FILE "/fs/ram3/nbt-aa-media"
+#endif
+#ifndef NBT_AA_SOURCE_FILE
+#define NBT_AA_SOURCE_FILE "/fs/ram3/nbt-aa-source"
 #endif
 #ifndef NBT_AA_PROMPT_REQ
 #define NBT_AA_PROMPT_REQ "/fs/ram3/nbt-aa-prompt"
@@ -124,20 +133,35 @@ const char* g_fifo = "/fs/ram3/nbt-aa-native/input.fifo";
 int g_fd = -1;
 pthread_mutex_t g_mx = PTHREAD_MUTEX_INITIALIZER;
 unsigned g_sent = 0, g_dropped = 0;
+bool g_wePaused = false;        // the last pause came from us (resume only then)
+pthread_mutex_t g_interruptMx = PTHREAD_MUTEX_INITIALIZER;
+nbt::Interruption g_interruption;
+nbt::car::PttTracker g_bmwVoiceButton;
+int g_interruptAuxState = -1;
+long long g_interruptNext = 0;
 
-void forward(const char* line, size_t n) {
+bool forward(const char* line, size_t n) {
     // DSI callback thread: never block (non-blocking FIFO, a full or absent reader just drops the event)
     pthread_mutex_lock(&g_mx);
     if (g_fd < 0) g_fd = open(g_fifo, O_WRONLY | O_NONBLOCK);
-    if (g_fd >= 0 && write(g_fd, line, n) == (ssize_t)n) ++g_sent;
+    const bool sent = g_fd >= 0 && write(g_fd, line, n) == (ssize_t)n;
+    if (sent) ++g_sent;
     else {
         ++g_dropped;
         if (g_fd >= 0 && errno != EAGAIN) { close(g_fd); g_fd = -1; }
     }
     pthread_mutex_unlock(&g_mx);
+    return sent;
 }
 
-long long nowMs() { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (long long)t.tv_sec * 1000 + t.tv_nsec / 1000000; }
+void interruptUserAction() {
+    g_wePaused = false;
+    pthread_mutex_lock(&g_interruptMx);
+    g_interruption.userAction();
+    pthread_mutex_unlock(&g_interruptMx);
+}
+
+long long nowMs() { struct timespec t; if (clock_gettime(CLOCK_MONOTONIC, &t)) return -1; return (long long)t.tv_sec * 1000 + t.tv_nsec / 1000000; }
 
 // Controller addresses and counter are only learned from observed messages.
 pthread_mutex_t g_backMx = PTHREAD_MUTEX_INITIALIZER;
@@ -235,17 +259,17 @@ void onWheel(const nbt::most::View& m, void*) {
         if (v != 0x80 && v != 0x7e && v != 0x7f) printf("[Wheel] roller value %02x: not one step, ignored\n", v);
         const unsigned key = v == 0x80 ? g_wheelUp : v == 0x7e ? g_wheelDown : 0;
         if (!key || !wheelAllowed(v > 0x7f ? "WHEEL_UP" : "WHEEL_DOWN")) return;
+        interruptUserAction();
         wheelKeyLine(key, 1, v > 0x7f ? "WHEEL_UP" : "WHEEL_DOWN");
         wheelKeyLine(key, 0, v > 0x7f ? "WHEEL_UP" : "WHEEL_DOWN");
     } else if (g_wheelPush) {
-        if (v == 1 && !g_wheelPushDown) { if (!wheelAllowed("WHEEL_PUSH")) return; g_wheelPushDown = true; wheelKeyLine(g_wheelPush, 1, "WHEEL_PUSH"); }
+        if (v == 1 && !g_wheelPushDown) { if (!wheelAllowed("WHEEL_PUSH")) return; interruptUserAction(); g_wheelPushDown = true; wheelKeyLine(g_wheelPush, 1, "WHEEL_PUSH"); }
         else if (v == 0 && g_wheelPushDown) { g_wheelPushDown = false; wheelKeyLine(g_wheelPush, 0, "WHEEL_PUSH"); }
     }
 }
 
 // --- pause / resume Android Auto when the audio source leaves / returns to AUX (see the header) ---
 bool g_auxPause = true, g_auxResume = true;
-bool g_wePaused = false;        // the last pause came from us (resume only then)
 
 bool sessionRunning() {
     char buf[160];
@@ -258,12 +282,67 @@ bool sessionRunning() {
 }
 
 int mediaState() {   // 2 = playing, 3 = paused, 0 = unknown
-    FILE* f = fopen("/fs/ram3/nbt-aa-media", "r");
+    FILE* f = fopen(NBT_AA_MEDIA_FILE, "r");
     if (!f) return 0;
     int st = 0;
     if (fscanf(f, "%d", &st) != 1) st = 0;
     fclose(f);
     return st;
+}
+
+uint64_t runningSession() {
+    FILE* f = fopen(NBT_AA_STATE_FILE, "r");
+    if (!f) return 0;
+    char line[160];
+    bool running = false;
+    unsigned pid = 0, session = 0;
+    while (fgets(line, sizeof(line), f)) {
+        if (!strcmp(line, "state=running\n")) running = true;
+        else if (sscanf(line, "pid=%u", &pid) == 1) {}
+        else if (sscanf(line, "session=%u", &session) == 1) {}
+    }
+    fclose(f);
+    if (!running || pid <= 1 || pid > INT_MAX || !session) return 0;
+    if (kill((pid_t)pid, 0) && errno != EPERM) return 0;
+    return ((uint64_t)pid << 32) | session;
+}
+
+void interruptLink(nbt::most::LinkState state, void*) {
+    if (state == nbt::most::kUp) return;
+    pthread_mutex_lock(&g_interruptMx);
+    g_interruption.reset();
+    g_bmwVoiceButton.reset();
+    g_interruptAuxState = -1;
+    pthread_mutex_unlock(&g_interruptMx);
+}
+
+void onBmwVoiceButton(const nbt::most::View& m, void*) {
+    if (!m.len) return;
+    pthread_mutex_lock(&g_interruptMx);
+    const bool held = g_bmwVoiceButton.held();
+    const nbt::car::PttTracker::Result result = g_bmwVoiceButton.feed(m.data[0], m.rxMs);
+    if (held && result.kind == nbt::car::PttTracker::kReleasedShort)
+        g_interruption.shortVoice(nowMs(), g_interruptAuxState);
+    pthread_mutex_unlock(&g_interruptMx);
+}
+
+void interruptionIfNeeded() {
+    const long long now = nowMs();
+    if (now >= 0 && now < g_interruptNext) return;
+    g_interruptNext = now + 100;
+    const uint64_t session = runningSession();
+    const int state = mediaState();
+    const bool assistant = session && nbt::voiceMarkerLive();
+    pthread_mutex_lock(&g_interruptMx);
+    const nbt::Interruption::Action action = g_interruption.poll(now, session, (int)g_auxSource, state, assistant);
+    if (action != nbt::Interruption::None) {
+        const char* text = "K 85 1\nK 85 0\n";
+        const bool sent = forward(text, strlen(text));
+        if (action == nbt::Interruption::Pause) g_interruption.pauseSent(sent);
+        fprintf(stderr, "[Interruption] %s %s\n", action == nbt::Interruption::Pause ? "pause" : "resume",
+                sent ? "sent" : "failed");
+    }
+    pthread_mutex_unlock(&g_interruptMx);
 }
 
 // registers (set) / clears our notification for the source status with the source master 100E
@@ -304,7 +383,7 @@ bool requestSource(nbt::most::Client& most, unsigned source) {
 // --- Android Auto prompts while another source plays (2026-11-18, aa_media_out) ---
 // The session requests an interrupting browser connection while a prompt is pending. Use audioconn so an
 // unanswered build or remove leaves a persistent cleanup marker for native_service rather than muting the radio.
-const char* const kSourceFile = "/fs/ram3/nbt-aa-source";
+const char* const kSourceFile = NBT_AA_SOURCE_FILE;
 const char* const kPromptReq = NBT_AA_PROMPT_REQ;
 const char* const kPromptReady = NBT_AA_PROMPT_READY;
 unsigned g_promptConn = 0xB8;      // NBT_PROMPT_CONN (0 = off)
@@ -400,23 +479,46 @@ bool isMainSource(unsigned id) {
 
 void onSource(const nbt::most::View& m, void*) {
     if (m.fkt != 0xC03 || m.len < 2) return;
-    // {00 00} then per connection {id hi, id lo, state}: state 00 playing, 04 muted by an interrupting connection
-    int s = -2;
-    for (size_t i = 2; i + 2 < (size_t)m.len && i < 2 + 3 * 8; i += 3) {
-        const unsigned id = (unsigned)m.data[i] << 8 | m.data[i + 1];
-        if (isMainSource(id)) { s = (int)id; break; }
+    if ((m.len - 2) % 3 || m.len > 2 + 3 * 128) {
+        fprintf(stderr, "[Interruption] malformed source table; discarding interruption state\n");
+        interruptLink(nbt::most::kDetached, 0);
+        return;
     }
+    // {00 00} then per connection {id hi, id lo, state}: state 00 playing, 04 muted by an interrupting connection
+    int s = -2, auxState = -1;
+    bool call = false, other = false;
+    for (size_t i = 2; i + 2 < (size_t)m.len; i += 3) {
+        const unsigned id = (unsigned)m.data[i] << 8 | m.data[i + 1];
+        if (id == g_auxSource) auxState = m.data[i + 2];
+        if (isMainSource(id)) { if (s == -2) s = (int)id; }
+        else if (id == 0x090) call = true;
+        else if (id != 0xb8) other = true;
+    }
+    pthread_mutex_lock(&g_interruptMx);
+    g_interruptAuxState = auxState;
+    g_interruption.source(s, auxState, call, other, nowMs());
+    const bool interruption = g_interruption.holding();
+    pthread_mutex_unlock(&g_interruptMx);
+    if (interruption) g_wePaused = false;
     if (s == g_lastSource) return;                        // the same status once per receiver
     const int prev = g_lastSource;
     g_lastSource = s;
     printf("[Source] %02X -> %02X (table:", prev < 0 ? 0xFF : prev, s < 0 ? 0xFF : s);
     for (size_t i = 2; i < m.len && i < 26; ++i) printf(" %02x", m.data[i]);
     printf(")\n");
-    if (FILE* f = fopen(kSourceFile, "w")) {               // for the session's prompt routing (aa_media_out)
-        if (s >= 0) fprintf(f, "%04x\n", s); else fputs("none\n", f);
-        fclose(f);
+    if (FILE* f = fopen(NBT_AA_SOURCE_FILE ".tmp", "w")) {
+        const bool written = (s >= 0 ? fprintf(f, "%04x\n", s) : fputs("none\n", f)) >= 0;
+        const bool closed = fclose(f) == 0;
+        if (!written || !closed || rename(NBT_AA_SOURCE_FILE ".tmp", kSourceFile)) {
+            fprintf(stderr, "[Source] cannot publish source status\n");
+            unlink(NBT_AA_SOURCE_FILE ".tmp");
+            if (unlink(kSourceFile) && errno != ENOENT) perror("[Source] cannot invalidate source status");
+        }
+    } else {
+        perror("[Source] cannot open source status");
+        if (unlink(kSourceFile) && errno != ENOENT) perror("[Source] cannot invalidate source status");
     }
-    if (!g_auxPause || prev == -1) return;                // -1: the first status after start, nothing changed
+    if (!g_auxPause || prev == -1 || interruption) return;
     if (prev == (int)g_auxSource && s != (int)g_auxSource) {
         const int st = mediaState();
         g_wePaused = sessionRunning() && st != 3;          // already paused: nothing to do, nothing to resume
@@ -452,7 +554,10 @@ void playSwitchIfNeeded(nbt::most::Client& most) {
     if (now < g_mediaNextCheck) return;
     g_mediaNextCheck = now + 200;
     const bool running = sessionRunning();
-    if (!mediaStartedPlaying(mediaState(), running && nbt::voiceMarkerLive())) return;
+    pthread_mutex_lock(&g_interruptMx);
+    const bool interrupted = g_interruption.holding();
+    pthread_mutex_unlock(&g_interruptMx);
+    if (!mediaStartedPlaying(mediaState(), interrupted || (running && nbt::voiceMarkerLive()))) return;
     if (g_lastSource == -1 || g_lastSource == (int)g_auxSource || !running) return;   // -2 (no source): switch
     printf("[Source] phone plays while the source is %02X\n", g_lastSource < 0 ? 0xFF : g_lastSource);
     requestSource(most, g_auxSource);
@@ -613,6 +718,7 @@ void onKnob(const nbt::car::CcsEvent& ev, void*) {
     char line[48];
     int n;
     const bool idriveKey = !ev.keycode || !strcmp(ev.what, "NAV");
+    if (ev.kind == 1 && ev.down && strcmp(ev.what, "PTT")) interruptUserAction();
     const bool back=!strcmp(ev.what,"BACK"), menu=!strcmp(ev.what,"MENU");
     const bool visible=access(NBT_AA_HIDDEN_FILE,F_OK)!=0;
     if(!visible && !ev.cancel && strcmp(ev.what,"PTT") &&
@@ -774,6 +880,7 @@ void onMfl(const nbt::most::View& m, void*) {
         const long long t = nowMs();
         if (m.fkt == lastFkt && m.inst == lastInst && m.data[0] == lastValue && t - lastMs < 40) return;
         lastFkt = m.fkt; lastInst = m.inst; lastValue = m.data[0]; lastMs = t;
+        if (media) interruptUserAction();
         char line[48];
         int n = snprintf(line, sizeof(line), "K %u 1\nK %u 0\n", g_mfl[i].keycode, g_mfl[i].keycode);
         printf("[MFL->AA] key %u\n", g_mfl[i].keycode);
@@ -881,6 +988,10 @@ int main(int argc, char** argv) {
     if (!ccs.attach(most, nbt::car::readCcsConfig(), &onKnob, NULL)) return 3;
     if (!most.addLinkListener(&terminalLink, NULL))
         fprintf(stderr,"[Knob] no room for controller handoff listener\n");
+    if (!most.addLinkListener(&interruptLink, NULL))
+        fprintf(stderr, "[Interruption] no room for link listener\n");
+    if (!trace && !most.addRoute(0x15, 0x02, 0x512, 0xC, &onBmwVoiceButton, NULL))
+        fprintf(stderr, "[Interruption] no room for BMW voice button route\n");
     g_wheelUp = wheelKey("NBT_WHEEL_UP", 88); g_wheelDown = wheelKey("NBT_WHEEL_DOWN", 87); g_wheelPush = wheelKey("NBT_WHEEL_PUSH", 85);
     if (!trace && access("/var/opt/hmi/data/rw/NbtAndroidAutoRT/wheel-off", F_OK) != 0) {
         loadMflMap();
@@ -931,6 +1042,7 @@ int main(int argc, char** argv) {
         if (!trace) { terminalKeysIfNeeded(most); parkingMenuIfNeeded(most); }
         if (!trace) favouritesIfNeeded();
         playSwitchIfNeeded(most);
+        if (!trace) interruptionIfNeeded();
         if (!trace) promptRouteIfNeeded();
         clock_gettime(CLOCK_MONOTONIC, &t);
         long el = (long)(t.tv_sec - t0.tv_sec);
