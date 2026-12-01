@@ -1,8 +1,11 @@
 #define NBT_AA_STATE_FILE "state"
+#define NBT_AA_MEDIA_FILE "media"
+#define NBT_AA_SOURCE_FILE "source"
 #define NBT_AA_PROMPT_REQ "prompt"
 #define NBT_AA_PROMPT_READY "ready"
 #define NBT_AA_HIDDEN_FILE "hidden"
 #define NBT_AA_LEAVE_FILE "leave"
+#define NBT_AA_VOICE_FILE "voice"
 #define main nbt_knob_main
 #include "../nbt_knob.cpp"
 #undef main
@@ -27,6 +30,29 @@ static void wait_for_child() {
 
 int main(int argc, char** argv) {
     assert(argc == 2 && chdir(argv[1]) == 0);
+    assert(!nbt::voiceMarkerLive());
+    assert(nbt::writeVoiceMarker() && nbt::voiceMarkerLive());
+    nbt::removeVoiceMarker();
+    assert(!nbt::voiceMarkerLive());
+    write_file("voice", "0\n");
+    assert(!nbt::voiceMarkerLive());
+    write_file("voice", "42 extra\n");
+    assert(!nbt::voiceMarkerLive());
+    pid_t gone = fork();
+    assert(gone >= 0);
+    if (!gone) _exit(0);
+    assert(waitpid(gone, 0, 0) == gone);
+    char dead[32];
+    snprintf(dead, sizeof(dead), "%ld\n", (long)gone);
+    write_file("voice", dead);
+    assert(!nbt::voiceMarkerLive());
+    nbt::removeVoiceMarker();
+    g_prevMedia = -1;
+    assert(!mediaStartedPlaying(3, false));
+    assert(!mediaStartedPlaying(2, true));
+    assert(!mediaStartedPlaying(2, false));
+    assert(!mediaStartedPlaying(3, false));
+    assert(mediaStartedPlaying(2, false));
     bool radioPressed = false;
     assert(!radioPress(0, radioPressed));
     assert(radioPress(2, radioPressed));
@@ -76,6 +102,66 @@ int main(int argc, char** argv) {
     onKnob(nav, 0);
     assert(g_sent == before_nav && access("leave", F_OK) == 0 && access("hidden", F_OK) == 0);
     assert(unlink("leave") == 0);
+
+    char state[96];
+    snprintf(state, sizeof(state), "state=running\nsession=1\npid=%ld\n", (long)getpid());
+    write_file("state", state);
+    write_file("media", "2\n");
+    g_auxSource = 0xf6;
+    g_auxPause = false;
+    g_lastSource = -1;
+    uint8_t table[] = {0, 0, 0, 0xf6, 0, 0, 0x93, 0};
+    nbt::most::View source = {};
+    source.fkt = 0xC03; source.data = table; source.len = sizeof(table);
+    onSource(source, 0);
+    const unsigned before_call = g_sent;
+    interruptionIfNeeded();
+    assert(g_sent == before_call); // 093 is not a verified call connection
+    table[6] = 0x90;
+    onSource(source, 0);
+    g_interruptNext = 0;
+    interruptionIfNeeded();
+    assert(g_sent == before_call + 1);
+    char call_keys[32] = {};
+    assert(read(input[0], call_keys, sizeof(call_keys) - 1) > 0);
+    assert(!strcmp(call_keys, "K 85 1\nK 85 0\n"));
+    write_file("media", "3\n");
+    g_interruptNext = 0;
+    interruptionIfNeeded();
+    interruptUserAction();
+    source.len = 5;
+    onSource(source, 0);
+    pthread_mutex_lock(&g_interruptMx);
+    assert(g_interruption.poll(nowMs() + 2100, runningSession(), g_auxSource, 3, false) == nbt::Interruption::None);
+    pthread_mutex_unlock(&g_interruptMx);
+    assert(g_sent == before_call + 1);
+    write_file("media", "2\n");
+    source.len = sizeof(table);
+    onSource(source, 0);
+    g_interruptNext = 0;
+    interruptionIfNeeded();
+    assert(g_sent == before_call + 2);
+    assert(read(input[0], call_keys, sizeof(call_keys) - 1) > 0);
+    write_file("media", "3\n");
+    g_interruptNext = 0;
+    interruptionIfNeeded();
+    source.len = 5;
+    onSource(source, 0);
+    usleep(2100000);
+    g_interruptNext = 0;
+    interruptionIfNeeded();
+    assert(g_sent == before_call + 3);
+    memset(call_keys, 0, sizeof(call_keys));
+    assert(read(input[0], call_keys, sizeof(call_keys) - 1) > 0);
+    assert(!strcmp(call_keys, "K 85 1\nK 85 0\n"));
+    source.len = 1;
+    onSource(source, 0);
+    assert(g_lastSource == -1 && access("source", F_OK) != 0);
+    source.len = 5;
+    onSource(source, 0);
+    interruptLink(nbt::most::kDetached, 0);
+    assert(g_lastSource == -1 && access("source", F_OK) != 0);
+    unlink("media");
     close(input[0]);
     close(input[1]);
     g_fd = -1;

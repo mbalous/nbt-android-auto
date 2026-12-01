@@ -33,6 +33,8 @@ int main() {
     assert(events.empty());
     value = 1; message.rxMs = 1000;
     input.onPtt(message);
+    message.rxMs = 1010;
+    input.onPtt(message);  // duplicate receiver copy must not restart the hold timer
     value = 0; message.rxMs = 1750;
     input.onPtt(message);
     input.onPtt(message);
@@ -42,6 +44,13 @@ int main() {
     input.onPtt(message);
     input.onLink(nbt::most::kDetached);
     value = 0; message.rxMs = 3000;
+    input.onPtt(message);
+    assert(events.size() == 2);
+    value = 1; message.rxMs = 4000;
+    input.onPtt(message);
+    message.rxMs = 6000; // previous release was lost
+    input.onPtt(message);
+    value = 0; message.rxMs = 6010;
     input.onPtt(message);
     assert(events.size() == 2);
 }

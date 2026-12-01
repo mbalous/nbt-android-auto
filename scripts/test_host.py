@@ -52,6 +52,8 @@ def main():
             ("experiments/png-pipeline/test_frame_packet.cpp", [str(png)], []),
             ("src/android_auto/tests/test_video_capture_output.cpp", [],
              ["-pthread", "-I", str(ROOT / "src/android_auto/tests/fake")]),
+            ("src/android_auto/tests/test_voice_routing.cpp", [str(work)],
+             ["-pthread", "-ldl", "-I", str(ROOT / ".local/reference-nbt-aad/milestone-7/src")]),
             ("src/android_auto/tests/test_video_acks.cpp", [], ["-pthread"]),
             ("src/android_auto/tests/test_fifo_http.cpp", [], ["-pthread"]),
             ("src/android_auto/tests/test_video_supervisor.c", [], ["-pthread"]),
@@ -63,6 +65,7 @@ def main():
             ("src/android_auto/knob/tests/test_ptt_input.cpp", [],
              ["-pthread", "-ffunction-sections", "-Wl,--gc-sections",
               "-I", str(ROOT / "src/android_auto/knob/ref")]),
+            ("src/android_auto/knob/tests/test_interruption.cpp", [], []),
         ]
         for source, arguments, extra_flags in tests:
             executable = work / Path(source).stem
