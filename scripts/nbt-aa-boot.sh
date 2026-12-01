@@ -1,5 +1,5 @@
 #!/bin/sh
-# Android Auto on the original NBT: start the service from the PERSISTENT package (installed by car-aa-autostart-install.sh).
+# Android Auto on the original NBT: start the service from the persistent installer package.
 # Started by the "Android Auto" HMI plugin (libNbtAndroidAuto.so) when the HMI loads it, and again when the page
 # is opened while the service is not running. Also usable by hand: sh /var/opt/hmi/data/rw/NbtAndroidAutoRT/boot.sh
 # Hardware video path (VideoApp, car-proven 2026-11-07), iDrive controller (nbt_knob), RAM only at runtime.
@@ -41,7 +41,6 @@ rm -f $R/nme-options.saved $R/nme-options.saved.tmp
 cp $P/cert.pem $P/key.pem $P/ca.pem $R/ && chmod 600 $R/*.pem
 cp /opt/mm/bin/NmeCmdLine /opt/mm/lib/cinemo/cinemo_classes.xml /opt/mm/lib/cinemo/cinemo_links.xml $R/
 chmod 700 $R/NmeCmdLine
-touch $R/hw.mode
 # optional sharper picture: phone sends 1280x720 (touch $P/res720 to enable, rm to go back to 800x480)
 rm -f $R/res720
 if test -e $P/res720; then touch $R/res720; echo 'res720 on'; fi
@@ -53,7 +52,6 @@ if test -e $P/aa-audio; then cp $P/aa-audio $R/aa-audio; fi
 if test -e $P/prompts-off; then touch $R/prompts-off; fi
 if test -e $P/bt-audio; then touch $R/bt-audio; fi
 echo 'audio: mode selected by native_service'
-rm -f $R/wal.args $R/shadow.path
 # No gate (user 2026-11-12): the phone is taken at once, the session runs in the background and the picture stays hidden
 # (/fs/ram3/nbt-aa-hidden) until the Android Auto page is opened. The old behaviour (phone only after the page was opened
 # once): touch $P/gate-on

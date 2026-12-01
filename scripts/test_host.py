@@ -2,17 +2,10 @@
 import argparse
 import os
 from pathlib import Path
-import struct
 import subprocess
 import tempfile
-import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
-
-
-def png_chunk(kind, data):
-    payload = kind + data
-    return struct.pack(">I", len(data)) + payload + struct.pack(">I", zlib.crc32(payload))
 
 
 def main():
@@ -31,13 +24,6 @@ def main():
         h264.write_bytes(b"\x00\x00\x00\x01\x67\x42\x00\x1e"
                          b"\x00\x00\x01\x68\xce\x06"
                          b"\x00\x00\x01\x65\x88\x84")
-        png = work / "fixture.png"
-        png.write_bytes(
-            b"\x89PNG\r\n\x1a\n"
-            + png_chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
-            + png_chunk(b"IDAT", zlib.compress(b"\x00\x00\x00\x00"))
-            + png_chunk(b"IEND", b"")
-        )
         tests = [
             ("src/android_auto/tests/test_usb_wait.cpp", [], ["-pthread"]),
             ("src/android_auto/tests/test_usb_zlp_policy.cpp", [], []),
@@ -49,7 +35,6 @@ def main():
             ("src/android_auto/tests/test_native_switch.c", [], []),
             ("src/android_auto/tests/test_usb_transport_diag.cpp", [], []),
             ("src/android_auto/test_h264_annexb.cpp", [str(h264), str(work / "normalized.h264")], []),
-            ("experiments/png-pipeline/test_frame_packet.cpp", [str(png)], []),
             ("src/android_auto/tests/test_video_capture_output.cpp", [],
              ["-pthread", "-I", str(ROOT / "src/android_auto/tests/fake")]),
             ("src/android_auto/tests/test_video_acks.cpp", [], ["-pthread"]),

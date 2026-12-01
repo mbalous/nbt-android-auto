@@ -1,4 +1,4 @@
-# Hardware video path without a USB stick (status 7 November 2026)
+# Stock video path without a USB stick
 
 ## Why
 
@@ -13,6 +13,10 @@ The WAL sprite path (uploading the picture as a texture) is not viable for conti
 - In run 3, the driver did not appear in the CPU measurements. Load is therefore not the cause: repeatedly replacing a
   large texture triggers the error sooner or later.
 - Raw image pipes also use ~28% CPU (`pipe`), and the software decoder (io-nme) ~24%.
+
+The earlier PNG image pipeline was limited to about 3 fps. A later USB-file overlay used the stock player but
+occupied the car's only USB port, leaving no port for the phone. Both were superseded by the current stock video
+window path. Standalone EGL initialization also crashed the head unit; do not repeat it blindly.
 
 ## How the HMI starts video (MOST capture, 7 November, phone MTP video)
 
@@ -52,23 +56,12 @@ Source 0x16 is the multimedia player (Cinemo output 1, windows `CinemoVideo1_Tas
 Src-pos/Src-size/Visibility on DisplayManager, starts NVIDIA capture and configures the WAL video layer
 (`CPVideoSinkWALController`, `WalHmiInterface::setViewport`).
 
-## Plan for Android Auto
+## Current integration
 
-1. Keep the decoder on io-nme but use the stock output: `NmeCmdLine -vd NmeDeviceScreen -vi
-   "?video-output-id=1&...&video-window-class=CinemoVideo1_TaskA,CinemoVideo1_TaskB"`. This was tested yesterday
-   (21 fps decoded, window created). It eliminates the YUV pipe, RGBA conversion and sprite uploads.
-2. A new `nbt_video_route` tool (DSI client like nbt_knob) sends the start sequence above. Source area 0,0,800,300 (our
-   AA content), ScreenViewPort 0,0,1280,480 (full screen, factor 1.6 in both directions). It sends the stop sequence
-   when finished.
-3. If the HMI layer is above the video layer, reverse their order with `WalHmiInterface::setZOrder` or give the AA page
-   (holding page 13) transparent content.
+`fifo_http` serves the phone's H.264 stream to `decode_runner`, which starts `NmeCmdLine` with `NmeDeviceScreen`
+and the stock output-1 window classes. `nbt_hwvideo` manages the VideoApp connection and viewport. This avoids
+the raw image pipe and sprite uploads. The decoder uses software decoding by default; the `hwdecode` opt-in
+increased latency in earlier vehicle testing.
 
-## Open questions before the first transmission test
-
-- DSI request 0x2 (`processMessage`) format: `u32 clientId` + MessageType. Transmission type and variant
-  (received: tx=0, var=2/0), and sender address (own deviceId 0x206x or the HMI's), are unclear. Derive these from
-  HmiMain3D or libimp_sys_most_base_nbt.so.11.
-- HMI response to another connection using source 0x16: the multimedia player may treat the source as its own.
-  Another unused source ID might be preferable.
-- Risk: incorrect messages to VideoApp can disrupt the video chain. A reboot is possible, but no data loss. Obtain
-  approval before each transmission test.
+The merged build has had limited parked testing only. Incorrect VideoApp messages can disrupt the video chain;
+host or VM tests do not establish vehicle safety. See the [test checklist](../CAR-TEST-aa-dev.md).

@@ -8,6 +8,9 @@ The pre-merge browser audio route and A2I output were tested on a BMW F07 (2014,
 with Valinet's fork passed a limited parked check after a USB cable swap. It is not fully vehicle-validated or part of
 a released installer payload.
 
+- Removed obsolete PNG, WAL and USB-file video experiments and their supervisor modes, plus legacy manual
+  deployment scripts. Use the current installer and stock-video path instead. The retained Annex-B parser
+  comparison is now `scripts/compare_annexb_idle.py`.
 - **Android Auto sound over USB, no Bluetooth needed** for music, navigation voice and system sounds. The original
   NBT has no `libasound`, so the NBT-AAD browser-audio mixer now writes to the A2I endpoint `input_stereo_3`
   (`src/android_auto/audio_a2i`). The new `audioconn` (`nbt_audioconn`) asks the audio ConnectionMaster
@@ -18,7 +21,7 @@ a released installer payload.
 
 ## 2026.11.17 (fork valinet/nbt-android-auto)
 
-Tested on a BMW F30 with NBT. Technical details: [docs/FORK-CHANGES.md](docs/FORK-CHANGES.md).
+Tested on a BMW F30 with NBT before integration.
 
 - **Bluetooth / AUX audio fixed:** after Android Auto had run, other sources no longer stay silent until an HMI reboot
   (the decoder switched off io-nme's audio for everyone).

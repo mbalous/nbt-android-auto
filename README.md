@@ -149,9 +149,7 @@ Vehicle binaries are built in a QNX 6.5.0 VM. Start with [development](docs/DEVE
 [open toolchain](toolchain/README.md) is experimental and not the supported vehicle deployment path.
 
 Technical notes: [video](docs/HW-VIDEO-PATH.md), [cluster](docs/CLUSTER-HUDTERMINAL.md),
-[Android Auto](docs/ANDROID-AUTO.md), [audio](docs/AA-AUDIO-PLAN.md), and
-[fork changes](docs/FORK-CHANGES.md). Past experiments are in [experiments/](experiments/) and
-[docs/history/](docs/history/).
+[Android Auto](docs/ANDROID-AUTO.md), and [audio](docs/AA-AUDIO-PLAN.md).
 
 ## Credits and license
 
