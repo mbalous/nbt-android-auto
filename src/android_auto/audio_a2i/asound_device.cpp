@@ -1,7 +1,7 @@
 // NBT-Project replacement of NBT-AAD milestone-7 src/audio/asound_device.cpp: BrowserAudio's output device writes to the
 // original HU_NBT's A2I endpoint input_stereo_3 instead of the (missing) libasound shim. See asound_device.hpp.
 // Based on: Copyright (c) 2026 nanaisu - NBT-AAD (https://github.com/Sq00ky/Supra-iDrive6-Android-Auto),
-// PolyForm-Noncommercial-1.0.0. A2I protocol as in NBT-AAD audio/a2i_stream.cpp and experiments/audio/nbt_a2i_beep.c
+// PolyForm-Noncommercial-1.0.0. A2I protocol as in NBT-AAD audio/a2i_stream.cpp and src/android_auto/audio/nbt_a2i_beep.c
 // (car-verified 2026-11-15: 3 beeps heard on input_stereo_3 with connection 0xb8 built).
 #include "audio/asound_device.hpp"
 #include <dlfcn.h>

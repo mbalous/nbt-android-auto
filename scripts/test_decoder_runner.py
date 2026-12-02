@@ -33,3 +33,23 @@ class DecoderRunnerTests(unittest.TestCase):
             self.assertIn("0,0,1000,625", arguments)
             self.assertNotIn("-a0", arguments)
             self.assertEqual(arguments[-1], url)
+
+            for mode, crop in (("screen720", "0,0,1000,667"), ("screencenter", None)):
+                with self.subTest(mode=mode):
+                    result = subprocess.run([runner, "5", player, url, mode], capture_output=True,
+                                            text=True, timeout=10,
+                                            env={**os.environ, "NBT_TEST_ARGS": str(args_file)}, cwd=work)
+                    self.assertEqual(result.returncode, 42, result.stderr)
+                    arguments = args_file.read_text().splitlines()
+                    if crop is None:
+                        self.assertNotIn("-vr", arguments)
+                    else:
+                        self.assertIn(crop, arguments)
+
+            args_file.unlink()
+            result = subprocess.run([runner, "5", player, url, "raw.fifo"], capture_output=True,
+                                    text=True, timeout=10, env={**os.environ, "NBT_TEST_ARGS": str(args_file)},
+                                    cwd=work)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("unsupported video mode", result.stderr)
+            self.assertFalse(args_file.exists())

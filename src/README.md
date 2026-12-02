@@ -1,13 +1,12 @@
 # Source map
 
 What runs on the head unit, which source files it is built from, and how the parts talk to each other. Build commands
-and the QNX setup are in [docs/DEVELOPMENT.md](../docs/DEVELOPMENT.md). Old experiments are in
-[experiments/](../experiments/), not here.
+and the QNX setup are in [docs/DEVELOPMENT.md](../docs/DEVELOPMENT.md).
 
 ## The processes on the NBT
 
 ```
-boot.sh (scripts/nbt-aa-boot.sh, started by the HMI plugin 15 s after the HMI)
+boot.sh (scripts/nbt-aa-boot.sh, started by the HMI plugin when it loads)
  ├─ native_service ............ supervisor: finds the phone, starts one session after the other
  │   ├─ accessory_window ...... keeps the stock USB stack away from the phone (whole service life)
  │   ├─ nbt_knob .............. iDrive controller (MOST, observe-only) ──▶ input.fifo

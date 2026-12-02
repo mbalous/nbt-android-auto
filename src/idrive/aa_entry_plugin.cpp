@@ -1,7 +1,6 @@
 // libNbtAndroidAuto.so - the "Android Auto" entry under Multimedia (HMI plugin, in the installed package).
 //
-// The picture is not drawn by this page: nbt_hwvideo shows the hardware video window in front of the HMI (the very
-// first version used a WAL sprite, see experiments/wal-overlay; some comments below still say so). This page
+// The picture is not drawn by this page: nbt_hwvideo shows the stock video window in front of the HMI. This page
 //   - opening it creates /fs/ram3/nbt-aa-request (native_service waits for it only with gate.mode, now opt-in: $P/gate-on)
 //   - shows the connection status (from /fs/ram3/nbt-aa-state, written by native_service at least every 2 s):
 //       no phone / phone found, starting / replug needed / device without Android Auto / several devices / service down
@@ -23,7 +22,7 @@
 //   - "Restart system" (page 33 asks, its button leads to the inert page 34): reboots the head unit with nbt_reset
 //     (UDS 11 01 through the gateway), formerly the separate NbtReboot plugin ("Restart iDrive" under Multimedia).
 // Hold states 13..20 are nested (see "hold states" below). Loop guard: at most 10 hold events per minute.
-// ABI as in experiments/png-pipeline/dynamic_image_plugin.cpp (vehicle-tested PluginApp ctor, addHandler(state,1,...) focus events, post()).
+// The PluginApp constructor, focus handlers and post() were tested on the original NBT HMI.
 // Checked in this car's libraries: PluginApp::triggerEvent(unsigned), updateModel(unsigned, TextID const&),
 // TextID(unsigned) = ID(id, 0x28) (libCoreFramework.A.so); focusEvent/parentId are known to this HmiMain3D.
 #include "nbt_image_abi.hpp"

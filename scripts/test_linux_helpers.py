@@ -11,11 +11,6 @@ import unittest
 from unittest import mock
 
 import qnx_vm_setup
-import update_nbt_aa_package
-import upload_nbt_aa_test
-
-ROOT = Path(__file__).resolve().parent.parent
-HWVIDEO_DIR = ROOT / "experiments" / "hwvideo-bringup"
 
 
 class QnxVmSetupTests(unittest.TestCase):
@@ -103,59 +98,6 @@ class QnxVmSetupTests(unittest.TestCase):
             ):
                 with self.assertRaisesRegex(SystemExit, "restricted to the QNX VM"):
                     qnx_vm_setup.verify_vm_ssh_config(cfg, known)
-
-
-class DeployAndExperimentHelpersTests(unittest.TestCase):
-    def test_update_and_upload_dry_run_and_ram_guard(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            buf = io.StringIO()
-            with mock.patch.object(sys, "stdout", buf):
-                self.assertEqual(update_nbt_aa_package.main(["--source", tmp, "--dry-run"]), 0)
-            self.assertIn("[dry-run]", buf.getvalue())
-
-            buf = io.StringIO()
-            with mock.patch.object(sys, "stdout", buf):
-                self.assertEqual(upload_nbt_aa_test.main(["--source", tmp, "--dry-run"]), 0)
-            self.assertIn("/fs/ram3/nbt-video-test", buf.getvalue())
-
-            with self.assertRaisesRegex(SystemExit, "must be under /fs/ram3/ or /tmp/"):
-                upload_nbt_aa_test.main(["--source", tmp, "--remote-dir", "/var/opt/hmi", "--dry-run"])
-
-    def test_hwvideo_scripts_dry_run_and_validation(self):
-        collect = subprocess.run(
-            [sys.executable, str(HWVIDEO_DIR / "collect_nbt_video_route.py"), "--dry-run", "--sections", "procs"],
-            capture_output=True, text=True,
-        )
-        self.assertEqual(collect.returncode, 0, collect.stderr)
-        self.assertIn("[dry-run]", collect.stdout)
-
-        run_ok = subprocess.run(
-            [
-                sys.executable, str(HWVIDEO_DIR / "test_nbt_native_video.py"),
-                "run", "--device", "NmeDeviceScreen", "--seconds", "8", "--dry-run",
-            ],
-            capture_output=True, text=True,
-        )
-        self.assertEqual(run_ok.returncode, 0, run_ok.stderr)
-        self.assertIn("NmeDeviceScreen", run_ok.stdout)
-
-        run_bad_dir = subprocess.run(
-            [
-                sys.executable, str(HWVIDEO_DIR / "test_nbt_native_video.py"),
-                "cleanup", "--remote-dir", "/var/opt/hmi", "--dry-run",
-            ],
-            capture_output=True, text=True,
-        )
-        self.assertNotEqual(run_bad_dir.returncode, 0)
-
-        run_bad_dev = subprocess.run(
-            [
-                sys.executable, str(HWVIDEO_DIR / "test_nbt_native_video.py"),
-                "run", "--device", "Bad;rm", "--dry-run",
-            ],
-            capture_output=True, text=True,
-        )
-        self.assertNotEqual(run_bad_dev.returncode, 0)
 
 
 if __name__ == "__main__":

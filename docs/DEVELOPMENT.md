@@ -2,7 +2,6 @@
 
 This page explains how the pieces are built and how to work on the car safely. **One command builds every program of
 the installed package** in the QNX VM: `python scripts/build_all.py` (see [Building everything](#building-everything)).
-See below for the historical binary comparison with installer 2026.11.10.2.
 
 ## What you need
 
@@ -210,12 +209,6 @@ What `build_all.py` puts together (on your PC) and `scripts/build-qnx.sh` compil
 | `nbt_knob`, `nbt_hwvideo`, `nbt_cluster` | C++ `-O1`, with the MOST/DSI client from `knob/ref/` |
 | `libNbtAndroidAuto.so` | C++ shared library without exceptions/RTTI, linked against the two HMI libraries or opt-in stubs |
 
-**Verified on 2026-11-11** against installer 2026.11.10.2: `native_service`, `decode_runner`, `fifo_http`,
-`accessory_window`, `nbt_knob`, `nbt_cluster` and `libNbtAndroidAuto.so` were byte-identical; the session executable,
-which had a different name at the time, was
-identical apart from the symbol table (file names). `nbt_hwvideo` differs on purpose: the source has one more
-read-only diagnostic option (`--registry-all`, 2026-11-08) than the shipped program.
-
 ## Installer and release
 
 1. `python3 installer/make_payload.py <version> --built build/qnx-build-<time>-<id> [--pem-dir <folder>]`
@@ -239,7 +232,7 @@ the offline TLS and protocol tests (simulated phone) in the VM.
 ## Continuous integration
 
 GitHub Actions runs on pull requests and pushes to `main`. It cross-builds the supported programs with the open QNX
-toolchain and compiles and runs the host-compatible H.264 framing, capture output, FIFO HTTP bridge and PNG packet tests
+toolchain and compiles and runs the host-compatible H.264 framing, capture output and FIFO HTTP bridge tests
 on Linux, both normally and with AddressSanitizer and UndefinedBehaviorSanitizer. It also checks Python syntax and runs
 the TLS inspection and audio safety tests. Run the host checks locally with:
 
@@ -247,7 +240,7 @@ the TLS inspection and audio safety tests. Run the host checks locally with:
 python3 scripts/test_host.py
 python3 scripts/test_host.py --sanitize
 python3 -m pip install cryptography==44.0.3 "paramiko>=3.4,<4"
-python3 -m compileall -q scripts installer tools experiments
+python3 -m compileall -q scripts installer tools
 python3 -m unittest discover -s scripts -p 'test_*.py' -v
 ```
 
@@ -280,7 +273,7 @@ Pin the NBT host key in `.local/nbt_known_hosts` first. The NBT shell lacks many
   can only be cleared by disconnecting the vehicle battery. A diagnostic reset must go through the vehicle's ZGW
   (central gateway); see the [NBT reset guide](../src/idrive/reboot/README.md).
 - **Never stop or restart stock processes** such as `io-nme` or `HmiMain3D`. Stop only your own processes, with SIGTERM.
-- **Do not revive the WAL sprite overlay** (`experiments/wal-overlay/`): unpaced sprite uploads deadlocked the
+- **Do not revive the WAL sprite overlay**: unpaced sprite uploads deadlocked the
   `WalServer` and crashed the NVIDIA driver, which restarted the head unit.
 - **No standalone EGL experiments** on the car; one crashed it. Never copy VM-only libraries to the car.
 - Write files as `.tmp`, compare, then rename. Do not blindly repeat a command whose result is unknown.

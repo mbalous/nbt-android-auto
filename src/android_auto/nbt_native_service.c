@@ -16,7 +16,6 @@
  * service life.
  *
  * Behaviour switches are files in the runtime directory (written by boot.sh / the HMI plugin):
- *   hw.mode     hardware video path (the normal mode today)
  *   center800   phone canvas 800x480 1:1 in the middle of the display      split800  same, at the left edge
  *   anamorph    phone canvas 800x480 stretched 1.6x horizontally ("wide")  res720    1280x720 canvas, cropped
  *   gate.mode   only touch the phone after the HMI page was opened
@@ -24,10 +23,9 @@
  *   aa-audio    browser audio route instead of the default f6 media source (optional connection id)
  *   prompts-off disable prompts over other car sources in f6 mode
  *   peer.pin    pin the phone's TLS certificate instead of checking the chain
- *   shadow.path, wal.args   old experimental modes (see experiments/), not used by the installed package
  *
  * Status for the HMI: status.txt (private) and /fs/ram3/nbt-aa-state (world readable), see report().
- * Exit status: 2 = wrong arguments, not root, runtime directory missing or service already running; otherwise 0.
+ * Exit status: 2 = invalid startup conditions; otherwise 0.
  */
 #include <sys/types.h>
 #include <sys/stat.h>
@@ -832,26 +830,6 @@ static void drain(int fd)
     }
 }
 
-/* split a line into at most max-1 space separated tokens in place (for the optional wal.args file) */
-static int split(char* s, char** v, int max)
-{
-    int n = 0;
-    char* p = s;
-    while (*p && n < max - 1) {
-        while (*p == ' ')
-            p++;
-        if (!*p)
-            break;
-        v[n++] = p;
-        while (*p && *p != ' ')
-            p++;
-        if (*p)
-            *p++ = 0;
-    }
-    v[n] = 0;
-    return n;
-}
-
 /* center800: nbt_hwvideo hides the iDrive HMI window while Android Auto is in front; make sure it is visible again after
  * nbt_hwvideo ended (also after a crash or SIGKILL of it) */
 static void hmi_visible(void)
@@ -878,37 +856,31 @@ static Child start_hwvideo(int center, int right, unsigned session, unsigned res
     return c;
 }
 
-static int start_video_chain(Child* http, Child* decoder, Child* frames, Child* hwv, Child* capture,
-                             int hw, int wal, int center, int ana, int right, int res720, char** wargv,
+static int start_video_chain(Child* http, Child* decoder, Child* hwv, Child* capture,
+                             int center, int ana, int right, int res720,
                              unsigned session, unsigned generation)
 {
     char *http_args[] = {"./fifo_http", "annexb.fifo", "http.ready", 0};
-    char *frame_args[] = {"./native_frames", "--seconds", "0", "--fps", "3", 0};
     char *decoder_args[] = {"./decode_runner", "0", RUNTIME_DIR "/NmeCmdLine",
                             "http://127.0.0.1:18765/live.h264",
-                            hw ? ((center || ana) ? "screencenter" : res720 ? "screen720" : "screen")
-                               : RUNTIME_DIR "/raw.fifo", 0};
+                            (center || ana) ? "screencenter" : res720 ? "screen720" : "screen", 0};
     char name[64];
     long long limit;
     unlink("http.ready");
     snprintf(name, sizeof(name), "fifo-http-%u.%u.log", session, generation);
     *http = spawn(http_args, 0, name);
-    if (!hw) {
-        snprintf(name, sizeof(name), "%s-%u.%u.log", wal ? "present" : "frames", session, generation);
-        *frames = spawn(wal ? wargv : frame_args, "raw.fifo", name);
-    }
     snprintf(name, sizeof(name), "decoder-%u.%u.log", session, generation);
     *decoder = spawn(decoder_args, 0, name);
     limit = ms() + 10000;
     while (!stopping && access("http.ready", F_OK) && alive(http) && alive(decoder) &&
-           (hw || alive(frames)) && (!capture || alive(capture)) && ms() < limit) {
+           (!capture || alive(capture)) && ms() < limit) {
         keep_reported(session);
         usleep(100000);
     }
     if (stopping || access("http.ready", F_OK) || !alive(http) || !alive(decoder) ||
-        (!hw && !alive(frames)) || (capture && !alive(capture)))
+        (capture && !alive(capture)))
         return 0;
-    if (hw && (!generation || access("/fs/ram3/nbt-aa-hidden", F_OK)))
+    if (!generation || access("/fs/ram3/nbt-aa-hidden", F_OK))
         *hwv = start_hwvideo(center, right, session, generation);
     return 1;
 }
@@ -920,9 +892,9 @@ static int video_recovery_failed(const char* token, unsigned generation, const c
     return 0;
 }
 
-static int recover_video_chain(Child* http, Child* decoder, Child* frames, Child* hwv, Child* capture,
-                               int hw, int wal, int center, int ana, int right, int res720, char** wargv,
-                               unsigned session, unsigned generation, const char* token, int guard)
+static int recover_video_chain(Child* http, Child* decoder, Child* hwv, Child* capture,
+                               int center, int ana, int right, int res720,
+                               unsigned session, unsigned generation, const char* token)
 {
     long long limit = ms() + 5000;
     unsigned seen;
@@ -943,23 +915,21 @@ static int recover_video_chain(Child* http, Child* decoder, Child* frames, Child
     end(hwv);
     end(http);
     end(decoder);
-    end(frames);
     if (center)
         hmi_visible();
-    drain(guard);
     fifo = open("annexb.fifo", O_RDONLY | O_NONBLOCK);
     if (fifo < 0)
         return video_recovery_failed(token, generation, "drain_fifo", errno);
     drain(fifo);
     close(fifo);
     if (!alive(capture) || stopping ||
-        !start_video_chain(http, decoder, frames, hwv, capture, hw, wal, center, ana, right, res720, wargv,
+        !start_video_chain(http, decoder, hwv, capture, center, ana, right, res720,
                            session, generation))
         return video_recovery_failed(token, generation, "start_children", 0);
     if (!video_recovery_publish(NBT_VIDEO_CONTROL, token, generation, "ready"))
         return video_recovery_failed(token, generation, "publish_ready", errno);
     limit = ms() + 10000;
-    while (!stopping && alive(capture) && alive(http) && alive(decoder) && (hw || alive(frames))) {
+    while (!stopping && alive(capture) && alive(http) && alive(decoder)) {
         if (video_recovery_read(NBT_VIDEO_STATUS, token, &seen, state, sizeof(state)) && seen == generation) {
             if (!strcmp(state, "running"))
                 return 1;
@@ -985,20 +955,19 @@ static int recover_video_chain(Child* http, Child* decoder, Child* frames, Child
 int main(int argc, char** argv)
 {
     Child lease = {0, -1, 0, 0};   /* accessory_window: keeps the stock USB stack from claiming the phone */
-    Child http = {0, -1, 0, 0};    /* fifo_http (or nbt_live_file in the old shadow mode) */
+    Child http = {0, -1, 0, 0};    /* fifo_http */
     Child decoder = {0, -1, 0, 0}; /* decode_runner -> NmeCmdLine */
-    Child frames = {0, -1, 0, 0};  /* old modes only: native_frames (PNG) or nbt_wal_present */
     Child capture = {0, -1, 0, 0}; /* nbt_android_auto --capture-video: the Android Auto session */
     Child knob = {0, -1, 0, 0};    /* nbt_knob: iDrive controller -> input.fifo */
     Child hwv = {0, -1, 0, 0};     /* nbt_hwvideo: shows the video window in front of iDrive */
     (void)argv;
-    int guard = -1, lock = -1, bus, device, type, resets = 0;
+    int lock = -1, bus, device, type, resets = 0, result = 0;
     UsbRetry retry = {PHONE_NONE, {0, 0, 0, 0}};
     int recovered = 0; /* pid of a native_service whose stale lock we took over */
     long long absent_since = 0;
-    int live = 0, wal = 0, gate = 0, hw = 0, res720 = 0, center = 0, ana = 0, right = 0; /* mode switches */
+    int gate = 0, res720 = 0, center = 0, ana = 0, right = 0; /* mode switches */
     unsigned session = 0;
-    char bus_text[16], device_text[16], shadow[200], walargs[160], *wargv[16];
+    char bus_text[16], device_text[16];
 
     if (argc != 1 || geteuid() != 0 || chdir(RUNTIME_DIR))
         return 2;
@@ -1012,20 +981,14 @@ int main(int argc, char** argv)
     }
     /* stale FIFOs of a killed instance would make mkfifo fail below */
     unlink("annexb.fifo");
-    unlink("raw.fifo");
     plog_line("service start%s", 0, 0);
     if (recovered) {
         char d[64];
         snprintf(d, sizeof(d), "the previous native_service (pid %d) had died", recovered);
         incident("service-recovered", d, 0);
     }
-    if (mkfifo("annexb.fifo", 0600) || mkfifo("raw.fifo", 0600))
+    if (mkfifo("annexb.fifo", 0600))
         goto done;
-    /* keep a reader on raw.fifo open so a writer (shared Cinemo service in the old PNG mode) never gets SIGPIPE */
-    guard = open("raw.fifo", O_RDONLY | O_NONBLOCK);
-    if (guard < 0)
-        goto done;
-    fcntl(guard, F_SETFD, FD_CLOEXEC);
 
     /* ---- environment for nbt_android_auto and the NBT-AAD core (read by the children) ---- */
     setenv("LD_LIBRARY_PATH", CINEMO_LIBRARY_PATH, 1);
@@ -1089,52 +1052,16 @@ int main(int argc, char** argv)
     setenv("NBT_AA_VOLUME", access(PKG_DIR "aa-volume-off", F_OK) ? "1" : "0", 1);
 
     /* ---- mode switches (files in the runtime directory) ---- */
-    /* Old experimental mode: if shadow.path names a file under /fs/usb0/, nbt_live_file shadows that file with the live
-     * H.264 stream so the STOCK USB video player plays it (experiments/usb-file-overlay). In that mode fifo_http,
-     * native_frames and decode_runner are not started. Without shadow.path nothing changes. */
-    shadow[0] = 0;
-    {
-        FILE* f = fopen("shadow.path", "r");
-        if (f) {
-            if (fgets(shadow, sizeof(shadow), f)) {
-                size_t n = strlen(shadow);
-                while (n && (shadow[n - 1] == '\n' || shadow[n - 1] == '\r' || shadow[n - 1] == ' '))
-                    shadow[--n] = 0;
-                if ((strncmp(shadow, "/fs/usb0/", 9) && strncmp(shadow, "/fs/pfs0/", 9)) || n <= 9)
-                    shadow[0] = 0;
-            }
-            fclose(f);
-        }
-    }
-    live = shadow[0] != 0;
-    /* Old experimental mode: if wal.args exists, nbt_wal_present (decoded picture as a WAL sprite in front of the HMI,
-     * arguments from that file, may be empty) replaces native_frames (experiments/wal-overlay; crashed the car). */
-    walargs[0] = 0;
-    {
-        FILE* f = fopen("wal.args", "r");
-        if (f) {
-            wal = 1;
-            if (fgets(walargs, sizeof(walargs), f)) {
-                size_t n = strlen(walargs);
-                while (n && (walargs[n - 1] == '\n' || walargs[n - 1] == '\r'))
-                    walargs[--n] = 0;
-            }
-            fclose(f);
-        }
-    }
-    if (wal) {
-        wargv[0] = "./nbt_wal_present";
-        split(walargs, wargv + 1, 15);
-    }
     gate = access("gate.mode", F_OK) == 0;
-    /* Hardware video mode (hw.mode, car-proven path 2026-11-07): the decoder renders into the stock video window
-     * (decode_runner "screen"), nbt_hwvideo asks VideoApp for the video connection and shows it in front of iDrive.
-     * No YUV FIFO, no RGBA conversion, no WAL sprites. Takes precedence over wal.args. */
-    hw = access("hw.mode", F_OK) == 0 && access("nbt_hwvideo", X_OK) == 0;
-    setenv("NBT_AA_TRAILING_AUD", hw && !*shadow && access(PKG_DIR "video.trailing-aud", F_OK) == 0 ? "1" : "0", 1);
+    if (access("nbt_hwvideo", X_OK)) {
+        summary_error("native_service: nbt_hwvideo is not executable");
+        result = 2;
+        goto done;
+    }
+    setenv("NBT_AA_TRAILING_AUD", access(PKG_DIR "video.trailing-aud", F_OK) == 0 ? "1" : "0", 1);
     /* res720 (hardware mode only): the phone sends 1280x720 and draws into rows 0..479 (1280x480, the display shape);
      * the decoder crops these rows. Sharper vertically than 800x300; the capture stays 800x480. */
-    res720 = hw && access("res720", F_OK) == 0;
+    res720 = access("res720", F_OK) == 0;
     if (res720) {
         setenv("NBT_VID_RES", "2", 1);
         setenv("NBT_VID_INSETS", "0,240,0,0", 1);
@@ -1142,10 +1069,10 @@ int main(int argc, char** argv)
     /* center800 (hardware mode only, wins over res720; user request 2026-11-08): the phone draws the whole 800x480 canvas,
      * shown 1:1 in the middle of the 1280x480 display (black bars of 240 px left and right). No scaling at all: as sharp as
      * the video path allows (the capture is 800x480 anyway), instead of 800x300 stretched 1.6x both ways. */
-    center = hw && access("center800", F_OK) == 0;
+    center = access("center800", F_OK) == 0;
     /* split800 (user idea 2026-11-08): same 1:1 picture at the LEFT edge (0..799); iDrive stays visible on the right
      * 480 px, exactly where its own split screen (480x480 windows) sits. This is the "16:9" mode of the HMI page. */
-    right = hw && !center && access("split800", F_OK) == 0;
+    right = !center && access("split800", F_OK) == 0;
     if (right)
         center = 1;
     if (center) {
@@ -1157,7 +1084,7 @@ int main(int argc, char** argv)
      * (VideoConfig pixel_aspect_ratio_e4 = 16000) and draws its whole 800x480 canvas squeezed horizontally; the GPU
      * stretches 800 -> 1280 only horizontally, so the picture fills the display with 480 instead of 300 rows.
      * This is the "wide" mode of the HMI page. */
-    ana = hw && !center && access("anamorph", F_OK) == 0;
+    ana = !center && access("anamorph", F_OK) == 0;
     if (ana) {
         res720 = 0;
         setenv("NBT_VID_RES", "1", 1);
@@ -1166,19 +1093,6 @@ int main(int argc, char** argv)
     }
 
     /* ---- processes that run for the whole service life ---- */
-    if (live) {
-        char* args[] = {"./nbt_live_file", "--path", shadow, "--fifo", "annexb.fifo", "--ready", "http.ready",
-                        "--seconds", "0", 0};
-        unlink("http.ready");
-        http = spawn(args, 0, "live_file.log");
-        {
-            long long limit = ms() + 5000;
-            while (!stopping && access("http.ready", F_OK) && alive(&http) && ms() < limit)
-                usleep(100000);
-        }
-        if (access("http.ready", F_OK) || !alive(&http))
-            goto done;
-    }
     {
         char* args[] = {"./accessory_window", "--owned-window", 0};
         lease = spawn(args, 0, "window.log");
@@ -1302,16 +1216,12 @@ int main(int argc, char** argv)
         snprintf(video_token, sizeof(video_token), "%ld-%u", (long)getpid(), session);
         unlink(NBT_VIDEO_CONTROL);
         unlink(NBT_VIDEO_STATUS);
-        if (!live)
-            setenv("NBT_AA_VIDEO_SESSION", video_token, 1);
-        else
-            unsetenv("NBT_AA_VIDEO_SESSION");
+        setenv("NBT_AA_VIDEO_SESSION", video_token, 1);
         g_incident_session = session;
         report("starting_decoder", session);
-        drain(guard);
         /* no leftover client of the shared io-nme from an earlier, abruptly ended session (only our own NmeCmdLine copy
          * exists: the stock player works through mme/io-media-cinemo, never NmeCmdLine) */
-        if (hw) {
+        {
             int r = system("slay -f -Q -s TERM NmeCmdLine >/dev/null 2>&1");
             (void)r;
             usleep(500000);
@@ -1322,12 +1232,10 @@ int main(int argc, char** argv)
             setenv("NBT_AOA_PRODUCT", "2d01", 1);
         else
             unsetenv("NBT_AOA_PRODUCT");
-        if (!live)
-            video_started = start_video_chain(&http, &decoder, &frames, &hwv, NULL, hw, wal, center, ana, right,
-                                              res720, wargv, session, 0);
+        video_started = start_video_chain(&http, &decoder, &hwv, NULL, center, ana, right, res720, session, 0);
 
-        /* step 4: the Android Auto session itself (old live mode: nbt_live_file, kept in 'http', runs all the time) */
-        if (!stopping && (live ? alive(&http) : video_started)) {
+        /* step 4: the Android Auto session itself */
+        if (!stopping && video_started) {
             char* args[] = {"./nbt_android_auto", "--capture-video", bus_text, device_text, 0};
             int previous_knob_mode = audio_knob_mode;
             set_audio_mode(); /* again per session: a failed audio route falls back to Bluetooth */
@@ -1376,11 +1284,9 @@ int main(int argc, char** argv)
                         ended = &capture;
                     else if (!alive(&http))
                         ended = &http;
-                    else if (!live && !alive(&decoder))
+                    else if (!alive(&decoder))
                         ended = &decoder;
-                    else if (!live && !hw && !alive(&frames))
-                        ended = &frames;
-                    if (!live && alive(&capture)) {
+                    if (alive(&capture)) {
                         unsigned seen;
                         char state[32];
                         int writer_fault = video_recovery_read(NBT_VIDEO_STATUS, video_token, &seen, state,
@@ -1392,9 +1298,8 @@ int main(int argc, char** argv)
                                    ended ? ended->name : "fifo_peer", ended ? (long)ended->started_pid : 0L,
                                    ended ? ended->status : -1, ms());
                             if ((last_video_recovery && ms() - last_video_recovery < 10000) ||
-                                !recover_video_chain(&http, &decoder, &frames, &hwv, &capture, hw, wal, center,
-                                                     ana, right, res720, wargv, session, ++video_generation,
-                                                     video_token, guard)) {
+                                !recover_video_chain(&http, &decoder, &hwv, &capture, center, ana, right,
+                                                     res720, session, ++video_generation, video_token)) {
                                 recovery_failed = 1;
                                 break;
                             }
@@ -1413,7 +1318,7 @@ int main(int argc, char** argv)
                      * only a restart fixed. */
                     /* only while the Android Auto page is on screen: every start takes VideoApp's sink (StopVideo, Set
                      * source 0x16), which would interrupt the reverse camera or a DVD that made it give up */
-                    if (hw && !live && !alive(&hwv) && hwv_restarts < 6 && ms() - last_hwv >= 10000 &&
+                    if (!alive(&hwv) && hwv_restarts < 6 && ms() - last_hwv >= 10000 &&
                         access("/fs/ram3/nbt-aa-hidden", F_OK)) {
                         char line[64];
                         snprintf(line, sizeof(line), "%d",
@@ -1481,25 +1386,16 @@ int main(int argc, char** argv)
                      (ms() - session_began) / 1000);
         session_summary(session, session_end, capture_state);
         audio_route_cleanup();
-        if (!live)
-            end(&http);
+        end(&http);
         {
             long long limit = ms() + 3000;
             while (alive(&decoder) && ms() < limit)
                 usleep(20000);
         }
         end(&decoder);
+        unlink("http.ready");
+        /* Clear only the FIFO bytes left by this completed session. */
         {
-            long long limit = ms() + 2000;
-            while (alive(&frames) && ms() < limit)
-                usleep(20000);
-        }
-        end(&frames);
-        drain(guard);
-        if (!live)
-            unlink("http.ready");
-        /* Clear only the FIFO bytes left by this completed session (live mode: nbt_live_file owns the FIFO reader). */
-        if (!live) {
             int fd = open("annexb.fifo", O_RDONLY | O_NONBLOCK);
             if (fd >= 0) {
                 drain(fd);
@@ -1518,22 +1414,16 @@ done:
     audio_route_cleanup();
     end(&http);
     end(&decoder);
-    end(&frames);
     end(&knob);
     audio_route_cleanup_impl(1);
     end(&lease);
     unlink("input.fifo");
-    if (guard >= 0) {
-        drain(guard);
-        close(guard);
-    }
     unlink("annexb.fifo");
-    unlink("raw.fifo");
     unlink("http.ready");
     unlink("service.lock");
     close(lock);
     plog_line("service stop%s", 0, session);
     report("stopped", session);
     unlink(HMI_STATE_FILE);
-    return 0;
+    return result;
 }

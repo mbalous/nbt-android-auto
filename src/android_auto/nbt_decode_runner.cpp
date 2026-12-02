@@ -10,7 +10,6 @@
  *                           nbt_hwvideo makes visible), phone content rows 0..299 of 480 stretched to 800x480
  *            "screen720"    same, for a 1280x720 phone canvas (content rows 0..479)
  *            "screencenter" same, whole 800x480 canvas 1:1, nbt_hwvideo centres the window
- *            anything else  no display: decode to the raw video file/FIFO given as <mode> (old PNG pipeline)
  *
  * Exit status: 124 = stopped by us, otherwise the player's exit status (128 + signal if it was killed),
  *              2 = bad arguments, 125 = process group setup failed, 127 = NmeCmdLine could not be started.
@@ -206,6 +205,10 @@ int main(int argc, char** argv)
 
     if (argc != 5)
         return 2;
+    if (strcmp(argv[4], "screen") && strcmp(argv[4], "screen720") && strcmp(argv[4], "screencenter")) {
+        fprintf(stderr, "NBT_DECODE_RUNNER unsupported video mode: %s\n", argv[4]);
+        return 2;
+    }
     seconds = strtol(argv[1], &end, 10);
     if (*end || seconds < 0 || seconds > 3600)
         return 2;
@@ -251,16 +254,12 @@ int main(int argc, char** argv)
                   STOCK_VIDEO_OUTPUT,
                   "-vf", "-va", "3", "-x", "800", "-y", "480", "-xx", "0", "-yy", "0",
                   "-i", "-ic", argv[3], end_args);
-        else if (!strcmp(argv[4], "screen"))
+        else
             /* -vr 0,0,1000,625: only the phone's content rows 0..299 of 480 (insets 0,180,0,0) */
             execl(argv[2], "NmeCmdLine", "-wd", wd, "-wi", "0", "-wm", "0", "-vd", "NmeDeviceScreen", "-vi",
                   STOCK_VIDEO_OUTPUT,
                   "-vf", "-vr", "0,0,1000,625", "-va", "3", "-x", "800", "-y", "480", "-xx", "0", "-yy", "0",
                   "-i", "-ic", argv[3], end_args);
-        else
-            /* no display (-n): decoded frames go to the raw video output argv[4] (old PNG pipeline) */
-            execl(argv[2], "NmeCmdLine", "-n", "-wd", wd, "-wi", "0", "-wm", "0", "-i", "-ic", "-dv", argv[4],
-                  argv[3], end_args);
         _exit(127);
     }
 

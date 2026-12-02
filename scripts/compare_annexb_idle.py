@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare Annex B parser lookahead with a synthetic quiet stream. Not a Cinemo benchmark."""
+"""Compare Annex B parser lookahead with a synthetic quiet stream, not the Cinemo player."""
 import ctypes as c
 from ctypes.util import find_library
 import re
