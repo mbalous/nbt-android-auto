@@ -117,11 +117,12 @@ Version needs section '.gnu.version_r' contains 1 entry:
     def test_shared_source_digest_ignores_scripts_and_expected_binaries(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            def archive(path, source, script, stub=b"stub"):
+            def archive(path, source, script, stub=b"stub", framework=b"header"):
                 with tarfile.open(path, "w") as tar:
                     for name, data in (("src/a.c", source), ("build-qnx.sh", script),
                                        ("expected/program", b"private"),
-                                       ("toolchain/hmi-stubs/app.c", stub)):
+                                       ("toolchain/hmi-stubs/app.c", stub),
+                                       ("toolchain/framework-api/include/bmw/hmi.hpp", framework)):
                         info = tarfile.TarInfo(name)
                         info.size = len(data)
                         tar.addfile(info, io.BytesIO(data))
@@ -132,6 +133,8 @@ Version needs section '.gnu.version_r' contains 1 entry:
             archive(b, b"changed", b"one")
             self.assertNotEqual(abi_provenance.shared_source_digest(a), abi_provenance.shared_source_digest(b))
             archive(b, b"source", b"one", b"changed-stub")
+            self.assertNotEqual(abi_provenance.shared_source_digest(a), abi_provenance.shared_source_digest(b))
+            archive(b, b"source", b"one", framework=b"changed-header")
             self.assertNotEqual(abi_provenance.shared_source_digest(a), abi_provenance.shared_source_digest(b))
 
     def test_build_provenance_binds_built_and_reused_outputs(self):

@@ -80,9 +80,9 @@ class InstallError(Exception):
 
 
 def validate_provenance(provenance, plugin_data):
-    keys = {'schema', 'toolchain', 'hmi_link', 'build_id', 'plugin_sha256'}
+    keys = {'schema', 'toolchain', 'hmi_link', 'build_id', 'plugin_sha256', 'api_review'}
     if not isinstance(provenance, dict) or set(provenance) != keys or \
-            type(provenance['schema']) is not int or provenance['schema'] != 1:
+            type(provenance['schema']) is not int or provenance['schema'] != 2:
         raise InstallError('Invalid or unsupported build provenance')
     modes = {'qnx-sdp': ('real', 'stubs', 'missing'),
              'open-experimental': ('real', 'stubs', 'reused', 'missing')}
@@ -98,6 +98,30 @@ def validate_provenance(provenance, plugin_data):
     elif not isinstance(digest, str) or not re.fullmatch(r'[0-9a-f]{64}', digest) or \
             not plugin_data or hashlib.sha256(plugin_data).hexdigest() != digest:
         raise InstallError('Build provenance does not match the HMI plugin')
+    review = provenance['api_review']
+    if mode == 'missing':
+        if review is not None:
+            raise InstallError('Missing HMI plugin cannot have API review metadata')
+        return provenance
+    fields = {'profile', 'profile_sha256', 'declarations_sha256', 'imports', 'unreviewed'}
+    providers = {'libAppFramework.A.so', 'libCoreFramework.A.so'}
+    if not isinstance(review, dict) or set(review) != fields or \
+            review['profile'] != 'original-nbt-direct-capture':
+        raise InstallError('Missing or unsupported HMI API review metadata')
+    for key in ('profile_sha256', 'declarations_sha256'):
+        if not isinstance(review[key], str) or not re.fullmatch(r'[0-9a-f]{64}', review[key]):
+            raise InstallError('Invalid HMI API review digest')
+    for key in ('imports', 'unreviewed'):
+        if not isinstance(review[key], dict) or set(review[key]) != providers:
+            raise InstallError('Invalid HMI API review providers')
+        for symbols in review[key].values():
+            if not isinstance(symbols, list) or any(
+                    not isinstance(symbol, str) or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', symbol)
+                    for symbol in symbols) or len(symbols) != len(set(symbols)):
+                raise InstallError('Invalid HMI API review symbols')
+    if any(not set(review['unreviewed'][provider]) <= set(review['imports'][provider])
+           for provider in providers):
+        raise InstallError('Unreviewed HMI APIs are absent from recorded imports')
     return provenance
 
 
@@ -106,15 +130,25 @@ def is_qnx_hmi_stub(manifest):
     return bool(provenance and provenance['toolchain'] == 'qnx-sdp' and provenance['hmi_link'] == 'stubs')
 
 
-def check_install_allowed(manifest, allow_qnx_hmi_stubs=False):
+def has_unreviewed_apis(manifest):
+    return any(manifest['build_provenance']['api_review']['unreviewed'].values())
+
+
+def check_install_allowed(manifest, allow_qnx_hmi_stubs=False, allow_experimental_framework_api=False):
     if is_qnx_hmi_stub(manifest) and not allow_qnx_hmi_stubs:
         raise InstallError('QNX SDP HMI stub-linked payload requires --allow-qnx-hmi-stubs or GUI confirmation')
+    if has_unreviewed_apis(manifest) and not allow_experimental_framework_api:
+        raise InstallError('Unreviewed HMI APIs require --allow-experimental-framework-api or GUI confirmation')
 
 
 def confirm_gui_install(manifest, confirm):
     if is_qnx_hmi_stub(manifest):
-        return confirm('This QNX SDP payload uses HMI link stubs. '
-                       'Vehicle compatibility is not established by the build. Install anyway?')
+        if not confirm('This QNX SDP payload uses HMI link stubs. '
+                       'Vehicle compatibility is not established by the build. Install anyway?'):
+            return False
+    if has_unreviewed_apis(manifest):
+        return confirm('This payload uses new or unreviewed HMI framework APIs. '
+                       'Offline tests do not establish vehicle safety. Install experimental features anyway?')
     return True
 
 
@@ -252,11 +286,10 @@ def load_manifest():
             if hashlib.sha256(data).hexdigest() != entry['sha256']:
                 raise InstallError('Payload damaged: ' + entry['source'])
             entry['data'] = data
-        if 'build_provenance' in manifest:
-            plugins = [entry for entry in manifest['files'] if entry['source'] == 'plugin/libNbtAndroidAuto.so']
-            if len(plugins) != 1 or plugins[0]['target'] != PLUGIN_DIR + '/libNbtAndroidAuto.so':
-                raise InstallError('Build provenance requires exactly one HMI plugin at its expected target')
-            validate_provenance(manifest['build_provenance'], plugins[0]['data'])
+        plugins = [entry for entry in manifest['files'] if entry['source'] == 'plugin/libNbtAndroidAuto.so']
+        if len(plugins) != 1 or plugins[0]['target'] != PLUGIN_DIR + '/libNbtAndroidAuto.so':
+            raise InstallError('Build provenance requires exactly one HMI plugin at its expected target')
+        validate_provenance(manifest['build_provenance'], plugins[0]['data'])
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise InstallError('Invalid payload manifest or files: %s' % exc) from exc
     return manifest
@@ -397,9 +430,10 @@ def read_versions(nbt, log, root=''):
     return '\n'.join(lines) + '\n'
 
 
-def install(nbt, log, root='', force=False, restart=False, allow_qnx_hmi_stubs=False, gateway='', host=''):
+def install(nbt, log, root='', force=False, restart=False, allow_qnx_hmi_stubs=False, gateway='', host='',
+            allow_experimental_framework_api=False):
     manifest = load_manifest()
-    check_install_allowed(manifest, allow_qnx_hmi_stubs)
+    check_install_allowed(manifest, allow_qnx_hmi_stubs, allow_experimental_framework_api)
     gateway = gateway_address(gateway)
     log('Package %s, %d files' % (manifest.get('version', '?'), len(manifest['files'])))
     if 'build_provenance' in manifest:
@@ -504,7 +538,7 @@ ACTIONS = {'install': install, 'uninstall': uninstall}
 # --------------------------------------------------------------------------------------------------------------------
 def run_cli(args):
     if args.cli == 'install':
-        check_install_allowed(load_manifest(), args.allow_qnx_hmi_stubs)
+        check_install_allowed(load_manifest(), args.allow_qnx_hmi_stubs, args.allow_experimental_framework_api)
     if args.cli == 'restart' and args.root:
         raise InstallError('Restart NBT is disabled with a test root.')
     gateway = gateway_address(args.gateway)
@@ -522,7 +556,8 @@ def run_cli(args):
         else:
             if args.cli == 'install':
                 install(nbt, print, args.root, force=args.force, restart=args.restart,
-                        allow_qnx_hmi_stubs=args.allow_qnx_hmi_stubs, gateway=gateway, host=args.host)
+                        allow_qnx_hmi_stubs=args.allow_qnx_hmi_stubs, gateway=gateway, host=args.host,
+                        allow_experimental_framework_api=args.allow_experimental_framework_api)
             else:
                 ACTIONS[args.cli](nbt, print, args.root)
     finally:
@@ -590,13 +625,15 @@ def run_gui(args):
 
     def start(action, extra=None):
         allow_stubs = False
+        allow_apis = False
         if action == 'install':
             try:
                 manifest = load_manifest()
                 if not confirm_gui_install(manifest, lambda text: messagebox.askyesno(APP_NAME, text)):
                     return
                 allow_stubs = is_qnx_hmi_stub(manifest)
-                check_install_allowed(manifest, allow_stubs)
+                allow_apis = has_unreviewed_apis(manifest)
+                check_install_allowed(manifest, allow_stubs, allow_apis)
             except (InstallError, OSError, ValueError, KeyError) as exc:
                 messagebox.showerror(tr('error'), str(exc))
                 return
@@ -625,7 +662,8 @@ def run_gui(args):
                     restart_nbt(nbt, log, gateway=gateway, host=host, root=args.root)
                 else:
                     if action == 'install':
-                        install(nbt, log, args.root, allow_qnx_hmi_stubs=allow_stubs, gateway=gateway, host=host)
+                        install(nbt, log, args.root, allow_qnx_hmi_stubs=allow_stubs, gateway=gateway, host=host,
+                                allow_experimental_framework_api=allow_apis)
                         installed = not args.root
                     else:
                         ACTIONS[action](nbt, log, args.root)
@@ -712,6 +750,8 @@ def main():
                         help='install: run restart.sh after verifying so runtime updates take effect immediately')
     parser.add_argument('--allow-qnx-hmi-stubs', action='store_true',
                         help='install: explicitly allow a QNX SDP HMI stub-linked payload')
+    parser.add_argument('--allow-experimental-framework-api', action='store_true',
+                        help='install: explicitly allow new or unreviewed HMI framework imports')
     parser.add_argument('--known-hosts', help='verify the SSH host key against this known_hosts file')
     # development only: key login and installing below a test directory (e.g. in a QNX build VM)
     parser.add_argument('--key', help=argparse.SUPPRESS)

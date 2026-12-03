@@ -1,0 +1,2769 @@
+{
+  "elf": {
+    "class": "ELF32",
+    "data": "2's complement, little endian",
+    "machine": "Intel 80386",
+    "needed": [
+      "libKD.so",
+      "libGLESv2_CM.so",
+      "libEGL.so",
+      "libnvsys.so",
+      "libnvgpu.so",
+      "libnvrmsys.so",
+      "libz.so.2",
+      "libcpp-ne.so.4",
+      "libc.so.3"
+    ],
+    "soname": "libwal_nvidia.so"
+  },
+  "exports": [
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::DesktopInfo::read(common::util::GLDeserializer&)",
+      "name": "_ZN3wal11DesktopInfo4readERN6common4util14GLDeserializerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::DesktopInfo::fetch()",
+      "name": "_ZN3wal11DesktopInfo5fetchEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::DesktopInfo::DesktopInfo()",
+      "name": "_ZN3wal11DesktopInfoC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::DesktopInfo::DesktopInfo()",
+      "name": "_ZN3wal11DesktopInfoC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalListener::evtConnected()",
+      "name": "_ZN3wal11WalListener12evtConnectedEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalListener::evtLineGrabbed(unsigned long, unsigned long, void const*, unsigned long)",
+      "name": "_ZN3wal11WalListener14evtLineGrabbedEmmPKvm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalListener::evtWindowCreated(unsigned long)",
+      "name": "_ZN3wal11WalListener16evtWindowCreatedEm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalListener::evtScreenshotDone()",
+      "name": "_ZN3wal11WalListener17evtScreenshotDoneEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalListener::evtWindowDestroyed(unsigned long)",
+      "name": "_ZN3wal11WalListener18evtWindowDestroyedEm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalListener::evtVisibilityChanged(unsigned long, void*, void*, bool)",
+      "name": "_ZN3wal11WalListener20evtVisibilityChangedEmPvS1_b",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalListener::evtWatchdogTriggered(unsigned long, unsigned long, unsigned char, unsigned char, unsigned char)",
+      "name": "_ZN3wal11WalListener20evtWatchdogTriggeredEmmhhh",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalListener::evtWindowSizeChanged(unsigned long, void*, void*, unsigned long, unsigned long, unsigned long, unsigned long)",
+      "name": "_ZN3wal11WalListener20evtWindowSizeChangedEmPvS1_mmmm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalListener::evtVisibilityRealized(unsigned long, bool)",
+      "name": "_ZN3wal11WalListener21evtVisibilityRealizedEmb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalListener::evtWindowViewportChanged(unsigned long, void*, void*, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long)",
+      "name": "_ZN3wal11WalListener24evtWindowViewportChangedEmPvS1_mmmmmmmm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::loadShader(unsigned long, char const*)",
+      "name": "_ZN3wal12ShaderClient10loadShaderEmPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::glUniform1f(int, float)",
+      "name": "_ZN3wal12ShaderClient11glUniform1fEif",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::glUniform1i(int, int)",
+      "name": "_ZN3wal12ShaderClient11glUniform1iEii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::glUniform2f(int, float, float)",
+      "name": "_ZN3wal12ShaderClient11glUniform2fEiff",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::glUniform2i(int, int, int)",
+      "name": "_ZN3wal12ShaderClient11glUniform2iEiii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::glUniform3f(int, float, float, float)",
+      "name": "_ZN3wal12ShaderClient11glUniform3fEifff",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::glUniform3i(int, int, int, int)",
+      "name": "_ZN3wal12ShaderClient11glUniform3iEiiii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::glUniform4f(int, float, float, float, float)",
+      "name": "_ZN3wal12ShaderClient11glUniform4fEiffff",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::glUniform4i(int, int, int, int, int)",
+      "name": "_ZN3wal12ShaderClient11glUniform4iEiiiii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::glBindBuffer(unsigned int, unsigned int)",
+      "name": "_ZN3wal12ShaderClient12glBindBufferEjj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::glBufferData(unsigned int, int, void const*, unsigned int)",
+      "name": "_ZN3wal12ShaderClient12glBufferDataEjiPKvj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::glGenBuffers(int, unsigned int)",
+      "name": "_ZN3wal12ShaderClient12glGenBuffersEij",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::glUniform1fv(int, int, float const*)",
+      "name": "_ZN3wal12ShaderClient12glUniform1fvEiiPKf",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::glUniform1iv(int, int, int const*)",
+      "name": "_ZN3wal12ShaderClient12glUniform1ivEiiPKi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::glUniform2fv(int, int, float const*)",
+      "name": "_ZN3wal12ShaderClient12glUniform2fvEiiPKf",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::glUniform2iv(int, int, int const*)",
+      "name": "_ZN3wal12ShaderClient12glUniform2ivEiiPKi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::glUniform3fv(int, int, float const*)",
+      "name": "_ZN3wal12ShaderClient12glUniform3fvEiiPKf",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::glUniform3iv(int, int, int const*)",
+      "name": "_ZN3wal12ShaderClient12glUniform3ivEiiPKi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::glUniform4fv(int, int, float const*)",
+      "name": "_ZN3wal12ShaderClient12glUniform4fvEiiPKf",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::glUniform4iv(int, int, int const*)",
+      "name": "_ZN3wal12ShaderClient12glUniform4ivEiiPKi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::endShaderParam()",
+      "name": "_ZN3wal12ShaderClient14endShaderParamEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::beginShaderParam(wal::LayerId::Id)",
+      "name": "_ZN3wal12ShaderClient16beginShaderParamENS_7LayerId2IdE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::glVertexAttrib1f(unsigned int, float)",
+      "name": "_ZN3wal12ShaderClient16glVertexAttrib1fEjf",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::glVertexAttrib2f(unsigned int, float, float)",
+      "name": "_ZN3wal12ShaderClient16glVertexAttrib2fEjff",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::glVertexAttrib3f(unsigned int, float, float, float)",
+      "name": "_ZN3wal12ShaderClient16glVertexAttrib3fEjfff",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::glVertexAttrib4f(unsigned int, float, float, float, float)",
+      "name": "_ZN3wal12ShaderClient16glVertexAttrib4fEjffff",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::glUniformMatrix2fv(int, int, unsigned char, float const*)",
+      "name": "_ZN3wal12ShaderClient18glUniformMatrix2fvEiihPKf",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::glUniformMatrix3fv(int, int, unsigned char, float const*)",
+      "name": "_ZN3wal12ShaderClient18glUniformMatrix3fvEiihPKf",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::glUniformMatrix4fv(int, int, unsigned char, float const*)",
+      "name": "_ZN3wal12ShaderClient18glUniformMatrix4fvEiihPKf",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::endShaderDefinition()",
+      "name": "_ZN3wal12ShaderClient19endShaderDefinitionEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::assignAttribLocation(unsigned char, char const*)",
+      "name": "_ZN3wal12ShaderClient20assignAttribLocationEhPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::assignShadersToWindow(unsigned long, unsigned long)",
+      "name": "_ZN3wal12ShaderClient21assignShadersToWindowEmm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::assignUniformLocation(unsigned char, char const*)",
+      "name": "_ZN3wal12ShaderClient21assignUniformLocationEhPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::beginShaderDefinition(wal::LayerId::Id)",
+      "name": "_ZN3wal12ShaderClient21beginShaderDefinitionENS_7LayerId2IdE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::glVertexAttribPointer(unsigned int, int, unsigned int, unsigned char, int, void const*, int)",
+      "name": "_ZN3wal12ShaderClient21glVertexAttribPointerEjijhiPKvi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::glEnableVertexAttribArray(unsigned int)",
+      "name": "_ZN3wal12ShaderClient25glEnableVertexAttribArrayEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::glDisableVertexAttribArray(unsigned int)",
+      "name": "_ZN3wal12ShaderClient26glDisableVertexAttribArrayEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::ShaderClient()",
+      "name": "_ZN3wal12ShaderClientC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::ShaderClient::ShaderClient()",
+      "name": "_ZN3wal12ShaderClientC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiThread::messageReceived(void*, common::io::ResourceManagerIterator&)",
+      "name": "_ZN3wal12WalHmiThread15messageReceivedEPvRN6common2io23ResourceManagerIteratorE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiThread::destruct(void*)",
+      "name": "_ZN3wal12WalHmiThread8destructEPv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiThread::construct(void*)",
+      "name": "_ZN3wal12WalHmiThread9constructEPv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WatchdogInfo::updateNormed()",
+      "name": "_ZN3wal12WatchdogInfo12updateNormedEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WatchdogInfo::write(unsigned int)",
+      "name": "_ZN3wal12WatchdogInfo5writeEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WatchdogInfo::WatchdogInfo(unsigned long, wal::WindowInfo*, unsigned long, unsigned long)",
+      "name": "_ZN3wal12WatchdogInfoC1EmPNS_10WindowInfoEmm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WatchdogInfo::WatchdogInfo()",
+      "name": "_ZN3wal12WatchdogInfoC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WatchdogInfo::WatchdogInfo(unsigned long, wal::WindowInfo*, unsigned long, unsigned long)",
+      "name": "_ZN3wal12WatchdogInfoC2EmPNS_10WindowInfoEmm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WatchdogInfo::WatchdogInfo()",
+      "name": "_ZN3wal12WatchdogInfoC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WatchdogInfo::~WatchdogInfo()",
+      "name": "_ZN3wal12WatchdogInfoD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WatchdogInfo::~WatchdogInfo()",
+      "name": "_ZN3wal12WatchdogInfoD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::debugFrame(bool)",
+      "name": "_ZN3wal15WalHmiInterface10debugFrameEb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::dumpStatus()",
+      "name": "_ZN3wal15WalHmiInterface10dumpStatusEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::loadShader(unsigned long, char const*)",
+      "name": "_ZN3wal15WalHmiInterface10loadShaderEmPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::moveWindow(unsigned long, unsigned long, unsigned long)",
+      "name": "_ZN3wal15WalHmiInterface10moveWindowEmmm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::screenshot(char const*)",
+      "name": "_ZN3wal15WalHmiInterface10screenshotEPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::setVisible(unsigned long, bool)",
+      "name": "_ZN3wal15WalHmiInterface10setVisibleEmb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::debugRender(bool)",
+      "name": "_ZN3wal15WalHmiInterface11debugRenderEb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::dumpMemStop()",
+      "name": "_ZN3wal15WalHmiInterface11dumpMemStopEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::glUniform1f(int, float)",
+      "name": "_ZN3wal15WalHmiInterface11glUniform1fEif",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::glUniform1i(int, int)",
+      "name": "_ZN3wal15WalHmiInterface11glUniform1iEii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::glUniform2f(int, float, float)",
+      "name": "_ZN3wal15WalHmiInterface11glUniform2fEiff",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::glUniform2i(int, int, int)",
+      "name": "_ZN3wal15WalHmiInterface11glUniform2iEiii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::glUniform3f(int, float, float, float)",
+      "name": "_ZN3wal15WalHmiInterface11glUniform3fEifff",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::glUniform3i(int, int, int, int)",
+      "name": "_ZN3wal15WalHmiInterface11glUniform3iEiiii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::glUniform4f(int, float, float, float, float)",
+      "name": "_ZN3wal15WalHmiInterface11glUniform4fEiffff",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::glUniform4i(int, int, int, int, int)",
+      "name": "_ZN3wal15WalHmiInterface11glUniform4iEiiiii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::setColorHue(unsigned long, signed char)",
+      "name": "_ZN3wal15WalHmiInterface11setColorHueEma",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::setContrast(unsigned long, signed char)",
+      "name": "_ZN3wal15WalHmiInterface11setContrastEma",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::setViewport(unsigned long, unsigned long, unsigned long, unsigned long, unsigned long)",
+      "name": "_ZN3wal15WalHmiInterface11setViewportEmmmmm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::setWatchdog(unsigned long, unsigned long, unsigned long, unsigned long, bool)",
+      "name": "_ZN3wal15WalHmiInterface11setWatchdogEmmmmb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::debugTimeout(bool)",
+      "name": "_ZN3wal15WalHmiInterface12debugTimeoutEb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::dumpMemStart()",
+      "name": "_ZN3wal15WalHmiInterface12dumpMemStartEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::glBindBuffer(unsigned int, unsigned int)",
+      "name": "_ZN3wal15WalHmiInterface12glBindBufferEjj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::glBufferData(unsigned int, int, void const*, unsigned int)",
+      "name": "_ZN3wal15WalHmiInterface12glBufferDataEjiPKvj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::glGenBuffers(int, unsigned int)",
+      "name": "_ZN3wal15WalHmiInterface12glGenBuffersEij",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::glUniform1fv(int, int, float const*)",
+      "name": "_ZN3wal15WalHmiInterface12glUniform1fvEiiPKf",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::glUniform1iv(int, int, int const*)",
+      "name": "_ZN3wal15WalHmiInterface12glUniform1ivEiiPKi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::glUniform2fv(int, int, float const*)",
+      "name": "_ZN3wal15WalHmiInterface12glUniform2fvEiiPKf",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::glUniform2iv(int, int, int const*)",
+      "name": "_ZN3wal15WalHmiInterface12glUniform2ivEiiPKi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::glUniform3fv(int, int, float const*)",
+      "name": "_ZN3wal15WalHmiInterface12glUniform3fvEiiPKf",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::glUniform3iv(int, int, int const*)",
+      "name": "_ZN3wal15WalHmiInterface12glUniform3ivEiiPKi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::glUniform4fv(int, int, float const*)",
+      "name": "_ZN3wal15WalHmiInterface12glUniform4fvEiiPKf",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::glUniform4iv(int, int, int const*)",
+      "name": "_ZN3wal15WalHmiInterface12glUniform4ivEiiPKi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::processEvent()",
+      "name": "_ZN3wal15WalHmiInterface12processEventEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::getLibVersion()",
+      "name": "_ZN3wal15WalHmiInterface13getLibVersionEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::resetViewport(unsigned long)",
+      "name": "_ZN3wal15WalHmiInterface13resetViewportEm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::setBrightness(unsigned long, signed char)",
+      "name": "_ZN3wal15WalHmiInterface13setBrightnessEma",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::setColorValue(unsigned long, signed char)",
+      "name": "_ZN3wal15WalHmiInterface13setColorValueEma",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::setModifiable(unsigned long, bool)",
+      "name": "_ZN3wal15WalHmiInterface13setModifiableEmb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::setWindowSize(unsigned long, unsigned long, unsigned long)",
+      "name": "_ZN3wal15WalHmiInterface13setWindowSizeEmmm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::addLinegrabber(unsigned long, unsigned long, unsigned long, unsigned long, unsigned long)",
+      "name": "_ZN3wal15WalHmiInterface14addLinegrabberEmmmmm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::endShaderParam()",
+      "name": "_ZN3wal15WalHmiInterface14endShaderParamEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::shutdownServer()",
+      "name": "_ZN3wal15WalHmiInterface14shutdownServerEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::startWebserver(unsigned long)",
+      "name": "_ZN3wal15WalHmiInterface14startWebserverEm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::beginShaderParam(wal::LayerId::Id)",
+      "name": "_ZN3wal15WalHmiInterface16beginShaderParamENS_7LayerId2IdE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::glVertexAttrib1f(unsigned int, float)",
+      "name": "_ZN3wal15WalHmiInterface16glVertexAttrib1fEjf",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::glVertexAttrib2f(unsigned int, float, float)",
+      "name": "_ZN3wal15WalHmiInterface16glVertexAttrib2fEjff",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::glVertexAttrib3f(unsigned int, float, float, float)",
+      "name": "_ZN3wal15WalHmiInterface16glVertexAttrib3fEjfff",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::glVertexAttrib4f(unsigned int, float, float, float, float)",
+      "name": "_ZN3wal15WalHmiInterface16glVertexAttrib4fEjffff",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::registerListener(wal::WalListener*)",
+      "name": "_ZN3wal15WalHmiInterface16registerListenerEPNS_11WalListenerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::registerListener(wal::WalListener&)",
+      "name": "_ZN3wal15WalHmiInterface16registerListenerERNS_11WalListenerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::removeLinegrabber(unsigned long)",
+      "name": "_ZN3wal15WalHmiInterface17removeLinegrabberEm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::glUniformMatrix2fv(int, int, unsigned char, float const*)",
+      "name": "_ZN3wal15WalHmiInterface18glUniformMatrix2fvEiihPKf",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::glUniformMatrix3fv(int, int, unsigned char, float const*)",
+      "name": "_ZN3wal15WalHmiInterface18glUniformMatrix3fvEiihPKf",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::glUniformMatrix4fv(int, int, unsigned char, float const*)",
+      "name": "_ZN3wal15WalHmiInterface18glUniformMatrix4fvEiihPKf",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::setColorSaturation(unsigned long, signed char)",
+      "name": "_ZN3wal15WalHmiInterface18setColorSaturationEma",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::endShaderDefinition()",
+      "name": "_ZN3wal15WalHmiInterface19endShaderDefinitionEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::assignAttribLocation(unsigned char, char const*)",
+      "name": "_ZN3wal15WalHmiInterface20assignAttribLocationEhPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::assignShadersToWindow(unsigned long, unsigned long)",
+      "name": "_ZN3wal15WalHmiInterface21assignShadersToWindowEmm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::assignUniformLocation(unsigned char, char const*)",
+      "name": "_ZN3wal15WalHmiInterface21assignUniformLocationEhPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::beginShaderDefinition(wal::LayerId::Id)",
+      "name": "_ZN3wal15WalHmiInterface21beginShaderDefinitionENS_7LayerId2IdE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::glVertexAttribPointer(unsigned int, int, unsigned int, unsigned char, int, void const*, int)",
+      "name": "_ZN3wal15WalHmiInterface21glVertexAttribPointerEjijhiPKvi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::setWindowPositionAndSize(unsigned long, unsigned long, unsigned long, unsigned long, unsigned long)",
+      "name": "_ZN3wal15WalHmiInterface24setWindowPositionAndSizeEmmmmm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::glEnableVertexAttribArray(unsigned int)",
+      "name": "_ZN3wal15WalHmiInterface25glEnableVertexAttribArrayEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::glDisableVertexAttribArray(unsigned int)",
+      "name": "_ZN3wal15WalHmiInterface26glDisableVertexAttribArrayEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::init()",
+      "name": "_ZN3wal15WalHmiInterface4initEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::sleep()",
+      "name": "_ZN3wal15WalHmiInterface5sleepEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::wakeup()",
+      "name": "_ZN3wal15WalHmiInterface6wakeupEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::setTint(unsigned long, signed char)",
+      "name": "_ZN3wal15WalHmiInterface7setTintEma",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::setAlpha(unsigned long, unsigned char)",
+      "name": "_ZN3wal15WalHmiInterface8setAlphaEmh",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::setColor(unsigned long, signed char)",
+      "name": "_ZN3wal15WalHmiInterface8setColorEma",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::createPtr(wal::WalListener&)",
+      "name": "_ZN3wal15WalHmiInterface9createPtrERNS_11WalListenerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::createPtr()",
+      "name": "_ZN3wal15WalHmiInterface9createPtrEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::setZOrder(wal::WalHmiInterface::OrderTypeDef const*, unsigned long)",
+      "name": "_ZN3wal15WalHmiInterface9setZOrderEPKNS0_12OrderTypeDefEm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::WalHmiInterface(wal::WalListener&)",
+      "name": "_ZN3wal15WalHmiInterfaceC1ERNS_11WalListenerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::WalHmiInterface()",
+      "name": "_ZN3wal15WalHmiInterfaceC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::WalHmiInterface(wal::WalListener&)",
+      "name": "_ZN3wal15WalHmiInterfaceC2ERNS_11WalListenerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::WalHmiInterface()",
+      "name": "_ZN3wal15WalHmiInterfaceC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::~WalHmiInterface()",
+      "name": "_ZN3wal15WalHmiInterfaceD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::~WalHmiInterface()",
+      "name": "_ZN3wal15WalHmiInterfaceD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalServer_isReady()",
+      "name": "_ZN3wal17WalServer_isReadyEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::debugFrame(bool)",
+      "name": "_ZN3wal19WalHmiInterfaceImpl10debugFrameEb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::dumpStatus()",
+      "name": "_ZN3wal19WalHmiInterfaceImpl10dumpStatusEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::moveWindow(unsigned long, unsigned long, unsigned long)",
+      "name": "_ZN3wal19WalHmiInterfaceImpl10moveWindowEmmm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::screenshot(char const*)",
+      "name": "_ZN3wal19WalHmiInterfaceImpl10screenshotEPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::screenshot(unsigned long, char const*)",
+      "name": "_ZN3wal19WalHmiInterfaceImpl10screenshotEmPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::setVisible(unsigned long, bool)",
+      "name": "_ZN3wal19WalHmiInterfaceImpl10setVisibleEmb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::debugRender(bool)",
+      "name": "_ZN3wal19WalHmiInterfaceImpl11debugRenderEb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::dumpMemStop()",
+      "name": "_ZN3wal19WalHmiInterfaceImpl11dumpMemStopEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::setContrast(unsigned long, signed char)",
+      "name": "_ZN3wal19WalHmiInterfaceImpl11setContrastEma",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::setViewport(unsigned long, unsigned long, unsigned long, unsigned long, unsigned long)",
+      "name": "_ZN3wal19WalHmiInterfaceImpl11setViewportEmmmmm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::setWatchdog(unsigned long, unsigned long, unsigned long, unsigned long, bool)",
+      "name": "_ZN3wal19WalHmiInterfaceImpl11setWatchdogEmmmmb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::debugTimeout(bool)",
+      "name": "_ZN3wal19WalHmiInterfaceImpl12debugTimeoutEb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::dumpMemStart()",
+      "name": "_ZN3wal19WalHmiInterfaceImpl12dumpMemStartEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::processEvent()",
+      "name": "_ZN3wal19WalHmiInterfaceImpl12processEventEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::getLibVersion()",
+      "name": "_ZN3wal19WalHmiInterfaceImpl13getLibVersionEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::resetViewport(unsigned long)",
+      "name": "_ZN3wal19WalHmiInterfaceImpl13resetViewportEm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::setModifiable(unsigned long, bool)",
+      "name": "_ZN3wal19WalHmiInterfaceImpl13setModifiableEmb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::setSaturation(unsigned long, signed char)",
+      "name": "_ZN3wal19WalHmiInterfaceImpl13setSaturationEma",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::setWindowSize(unsigned long, unsigned long, unsigned long)",
+      "name": "_ZN3wal19WalHmiInterfaceImpl13setWindowSizeEmmm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::addLinegrabber(unsigned long, unsigned long, unsigned long, unsigned long, unsigned long)",
+      "name": "_ZN3wal19WalHmiInterfaceImpl14addLinegrabberEmmmmm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::shutdownServer()",
+      "name": "_ZN3wal19WalHmiInterfaceImpl14shutdownServerEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::startWebserver(unsigned long)",
+      "name": "_ZN3wal19WalHmiInterfaceImpl14startWebserverEm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::initConstructor()",
+      "name": "_ZN3wal19WalHmiInterfaceImpl15initConstructorEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::registerListener(wal::WalListener*)",
+      "name": "_ZN3wal19WalHmiInterfaceImpl16registerListenerEPNS_11WalListenerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::registerListener(wal::WalListener&)",
+      "name": "_ZN3wal19WalHmiInterfaceImpl16registerListenerERNS_11WalListenerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::registerToServer()",
+      "name": "_ZN3wal19WalHmiInterfaceImpl16registerToServerEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::removeLinegrabber(unsigned long)",
+      "name": "_ZN3wal19WalHmiInterfaceImpl17removeLinegrabberEm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::processEventChanged(common::util::GLDeserializer&)",
+      "name": "_ZN3wal19WalHmiInterfaceImpl19processEventChangedERN6common4util14GLDeserializerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::unregisterFromServer()",
+      "name": "_ZN3wal19WalHmiInterfaceImpl20unregisterFromServerEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::setWindowPositionAndSize(unsigned long, unsigned long, unsigned long, unsigned long, unsigned long)",
+      "name": "_ZN3wal19WalHmiInterfaceImpl24setWindowPositionAndSizeEmmmmm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::sync()",
+      "name": "_ZN3wal19WalHmiInterfaceImpl4syncEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::sleep()",
+      "name": "_ZN3wal19WalHmiInterfaceImpl5sleepEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::setHue(unsigned long, signed char)",
+      "name": "_ZN3wal19WalHmiInterfaceImpl6setHueEma",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::wakeup()",
+      "name": "_ZN3wal19WalHmiInterfaceImpl6wakeupEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::setAlpha(unsigned long, unsigned char)",
+      "name": "_ZN3wal19WalHmiInterfaceImpl8setAlphaEmh",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::setValue(unsigned long, signed char)",
+      "name": "_ZN3wal19WalHmiInterfaceImpl8setValueEma",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::createPtr(wal::WalListener&)",
+      "name": "_ZN3wal19WalHmiInterfaceImpl9createPtrERNS_11WalListenerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::createPtr()",
+      "name": "_ZN3wal19WalHmiInterfaceImpl9createPtrEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::setZOrder(wal::WalHmiInterfaceImpl::OrderTypeDef const*, unsigned long)",
+      "name": "_ZN3wal19WalHmiInterfaceImpl9setZOrderEPKNS0_12OrderTypeDefEm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::WalHmiInterfaceImpl(wal::WalListener&)",
+      "name": "_ZN3wal19WalHmiInterfaceImplC1ERNS_11WalListenerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::WalHmiInterfaceImpl()",
+      "name": "_ZN3wal19WalHmiInterfaceImplC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::WalHmiInterfaceImpl(wal::WalListener&)",
+      "name": "_ZN3wal19WalHmiInterfaceImplC2ERNS_11WalListenerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::WalHmiInterfaceImpl()",
+      "name": "_ZN3wal19WalHmiInterfaceImplC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::~WalHmiInterfaceImpl()",
+      "name": "_ZN3wal19WalHmiInterfaceImplD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::~WalHmiInterfaceImpl()",
+      "name": "_ZN3wal19WalHmiInterfaceImplD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalWindowProperties::updateColor()",
+      "name": "_ZN3wal19WalWindowProperties11updateColorEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalWindowProperties::updateNormedProperties(unsigned long, float, unsigned long, float)",
+      "name": "_ZN3wal19WalWindowProperties22updateNormedPropertiesEmfmf",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalWindowProperties::updateNormedPropertiesFullSize(unsigned long, float, unsigned long, float)",
+      "name": "_ZN3wal19WalWindowProperties30updateNormedPropertiesFullSizeEmfmf",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalWindowProperties::init()",
+      "name": "_ZN3wal19WalWindowProperties4initEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalWindowProperties::WalWindowProperties()",
+      "name": "_ZN3wal19WalWindowPropertiesC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalWindowProperties::WalWindowProperties()",
+      "name": "_ZN3wal19WalWindowPropertiesC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationThread::messageReceived(void*, common::io::ResourceManagerIterator&)",
+      "name": "_ZN3wal20WalApplicationThread15messageReceivedEPvRN6common2io23ResourceManagerIteratorE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterface::selectZone(unsigned long)",
+      "name": "_ZN3wal23WalApplicationInterface10selectZoneEm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterface::createSprite(unsigned long, void const*, unsigned long, unsigned long)",
+      "name": "_ZN3wal23WalApplicationInterface12createSpriteEmPKvmm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterface::createWindow(unsigned long, void*, void*, KDWindow**, int const*, void**, wal::WalListener*)",
+      "name": "_ZN3wal23WalApplicationInterface12createWindowEmPvS1_PP8KDWindowPKiPS1_PNS_11WalListenerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterface::createWindow(unsigned long, void*, void*, KDWindow**, void**, wal::WalListener*)",
+      "name": "_ZN3wal23WalApplicationInterface12createWindowEmPvS1_PP8KDWindowPS1_PNS_11WalListenerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterface::createWindow(unsigned long, void*, void*, KDWindow**, void**, wal::WalListener&)",
+      "name": "_ZN3wal23WalApplicationInterface12createWindowEmPvS1_PP8KDWindowPS1_RNS_11WalListenerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterface::destroySprite(unsigned long)",
+      "name": "_ZN3wal23WalApplicationInterface13destroySpriteEm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterface::destroyWindow(unsigned long)",
+      "name": "_ZN3wal23WalApplicationInterface13destroyWindowEm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterface::getLibVersion()",
+      "name": "_ZN3wal23WalApplicationInterface13getLibVersionEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterface::setSpriteSize(unsigned long, unsigned long, unsigned long)",
+      "name": "_ZN3wal23WalApplicationInterface13setSpriteSizeEmmm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterface::useWindowSize(unsigned long, unsigned long, unsigned long)",
+      "name": "_ZN3wal23WalApplicationInterface13useWindowSizeEmmm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterface::commitWindowSize(unsigned long, unsigned long, unsigned long)",
+      "name": "_ZN3wal23WalApplicationInterface16commitWindowSizeEmmm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterface::registerListener(unsigned long, wal::WalListener*)",
+      "name": "_ZN3wal23WalApplicationInterface16registerListenerEmPNS_11WalListenerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterface::setSpriteVisible(unsigned long, bool)",
+      "name": "_ZN3wal23WalApplicationInterface16setSpriteVisibleEmb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterface::setSpritePosition(unsigned long, long, long)",
+      "name": "_ZN3wal23WalApplicationInterface17setSpritePositionEmll",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterface::assignSpriteToWindow(unsigned long, unsigned long)",
+      "name": "_ZN3wal23WalApplicationInterface20assignSpriteToWindowEmm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterface::createPtr()",
+      "name": "_ZN3wal23WalApplicationInterface9createPtrEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterface::useCommit(unsigned long, bool)",
+      "name": "_ZN3wal23WalApplicationInterface9useCommitEmb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterface::WalApplicationInterface()",
+      "name": "_ZN3wal23WalApplicationInterfaceC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterface::WalApplicationInterface()",
+      "name": "_ZN3wal23WalApplicationInterfaceC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterface::~WalApplicationInterface()",
+      "name": "_ZN3wal23WalApplicationInterfaceD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterface::~WalApplicationInterface()",
+      "name": "_ZN3wal23WalApplicationInterfaceD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterfaceImpl::selectZone(unsigned long)",
+      "name": "_ZN3wal27WalApplicationInterfaceImpl10selectZoneEm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterfaceImpl::createSprite(unsigned long, void const*, unsigned long, unsigned long)",
+      "name": "_ZN3wal27WalApplicationInterfaceImpl12createSpriteEmPKvmm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterfaceImpl::createWindow(unsigned long, void*, void*, KDWindow**, int const*, void**, wal::WalListener*)",
+      "name": "_ZN3wal27WalApplicationInterfaceImpl12createWindowEmPvS1_PP8KDWindowPKiPS1_PNS_11WalListenerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterfaceImpl::createWindow(unsigned long, void*, void*, KDWindow**, void**, wal::WalListener*)",
+      "name": "_ZN3wal27WalApplicationInterfaceImpl12createWindowEmPvS1_PP8KDWindowPS1_PNS_11WalListenerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterfaceImpl::createWindow(unsigned long, void*, void*, KDWindow**, void**, wal::WalListener&)",
+      "name": "_ZN3wal27WalApplicationInterfaceImpl12createWindowEmPvS1_PP8KDWindowPS1_RNS_11WalListenerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterfaceImpl::destroySprite(unsigned long)",
+      "name": "_ZN3wal27WalApplicationInterfaceImpl13destroySpriteEm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterfaceImpl::destroyWindow(unsigned long)",
+      "name": "_ZN3wal27WalApplicationInterfaceImpl13destroyWindowEm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterfaceImpl::getLibVersion()",
+      "name": "_ZN3wal27WalApplicationInterfaceImpl13getLibVersionEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterfaceImpl::setSpriteSize(unsigned long, unsigned long, unsigned long)",
+      "name": "_ZN3wal27WalApplicationInterfaceImpl13setSpriteSizeEmmm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterfaceImpl::useWindowSize(unsigned long, unsigned long, unsigned long)",
+      "name": "_ZN3wal27WalApplicationInterfaceImpl13useWindowSizeEmmm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterfaceImpl::initConstructor()",
+      "name": "_ZN3wal27WalApplicationInterfaceImpl15initConstructorEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterfaceImpl::commitWindowSize(unsigned long, unsigned long, unsigned long)",
+      "name": "_ZN3wal27WalApplicationInterfaceImpl16commitWindowSizeEmmm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterfaceImpl::registerListener(unsigned long, wal::WalListener*)",
+      "name": "_ZN3wal27WalApplicationInterfaceImpl16registerListenerEmPNS_11WalListenerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterfaceImpl::registerToServer()",
+      "name": "_ZN3wal27WalApplicationInterfaceImpl16registerToServerEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterfaceImpl::setSpriteVisible(unsigned long, bool)",
+      "name": "_ZN3wal27WalApplicationInterfaceImpl16setSpriteVisibleEmb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterfaceImpl::setSpritePosition(unsigned long, long, long)",
+      "name": "_ZN3wal27WalApplicationInterfaceImpl17setSpritePositionEmll",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterfaceImpl::processEventChanged(common::util::GLDeserializer&)",
+      "name": "_ZN3wal27WalApplicationInterfaceImpl19processEventChangedERN6common4util14GLDeserializerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterfaceImpl::assignSpriteToWindow(unsigned long, unsigned long)",
+      "name": "_ZN3wal27WalApplicationInterfaceImpl20assignSpriteToWindowEmm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterfaceImpl::unregisterFromServer()",
+      "name": "_ZN3wal27WalApplicationInterfaceImpl20unregisterFromServerEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterfaceImpl::initKD()",
+      "name": "_ZN3wal27WalApplicationInterfaceImpl6initKDEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterfaceImpl::createPtr()",
+      "name": "_ZN3wal27WalApplicationInterfaceImpl9createPtrEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterfaceImpl::destroyKD()",
+      "name": "_ZN3wal27WalApplicationInterfaceImpl9destroyKDEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterfaceImpl::useCommit(unsigned long, bool)",
+      "name": "_ZN3wal27WalApplicationInterfaceImpl9useCommitEmb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterfaceImpl::WalApplicationInterfaceImpl()",
+      "name": "_ZN3wal27WalApplicationInterfaceImplC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterfaceImpl::WalApplicationInterfaceImpl()",
+      "name": "_ZN3wal27WalApplicationInterfaceImplC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterfaceImpl::~WalApplicationInterfaceImpl()",
+      "name": "_ZN3wal27WalApplicationInterfaceImplD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalApplicationInterfaceImpl::~WalApplicationInterfaceImpl()",
+      "name": "_ZN3wal27WalApplicationInterfaceImplD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::LayerId::m_entryArray",
+      "name": "_ZN3wal7LayerId12m_entryArrayE",
+      "size": 280,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::LayerId::getId(char const*)",
+      "name": "_ZN3wal7LayerId5getIdEPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::LayerId::getName(wal::LayerId::Id)",
+      "name": "_ZN3wal7LayerId7getNameENS0_2IdE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::Texture::loadTgaRGBA(char const*)",
+      "name": "_ZN3wal7Texture11loadTgaRGBAEPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::Texture::saveUncompressedPng(int)",
+      "name": "_ZN3wal7Texture19saveUncompressedPngEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::Texture::flipY()",
+      "name": "_ZN3wal7Texture5flipYEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::Texture::flipRGB()",
+      "name": "_ZN3wal7Texture7flipRGBEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::Texture::loadTga(char const*)",
+      "name": "_ZN3wal7Texture7loadTgaEPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::Texture::release()",
+      "name": "_ZN3wal7Texture7releaseEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::Texture::savePng(char const*)",
+      "name": "_ZN3wal7Texture7savePngEPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::Texture::savePng(int)",
+      "name": "_ZN3wal7Texture7savePngEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::Texture::useRGBA(void const*)",
+      "name": "_ZN3wal7Texture7useRGBAEPKv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::Texture::allocate(unsigned int, unsigned int, unsigned int)",
+      "name": "_ZN3wal7Texture8allocateEjjj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::Texture::Texture(unsigned int, unsigned int)",
+      "name": "_ZN3wal7TextureC1Ejj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::Texture::Texture()",
+      "name": "_ZN3wal7TextureC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::Texture::Texture(unsigned int, unsigned int)",
+      "name": "_ZN3wal7TextureC2Ejj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::Texture::Texture()",
+      "name": "_ZN3wal7TextureC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::VRamInfo::getPidName(int)",
+      "name": "_ZN3wal8VRamInfo10getPidNameEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::VRamInfo::deserialize(common::util::GLDeserializer&)",
+      "name": "_ZN3wal8VRamInfo11deserializeERN6common4util14GLDeserializerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::VRamInfo::fetch()",
+      "name": "_ZN3wal8VRamInfo5fetchEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::VRamInfo::update()",
+      "name": "_ZN3wal8VRamInfo6updateEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::VRamInfo::compare(void const*, void const*)",
+      "name": "_ZN3wal8VRamInfo7compareEPKvS2_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::VRamInfo::VRamEntry::deserialize(common::util::GLDeserializer&)",
+      "name": "_ZN3wal8VRamInfo9VRamEntry11deserializeERN6common4util14GLDeserializerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::VRamInfo::VRamInfo()",
+      "name": "_ZN3wal8VRamInfoC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::VRamInfo::VRamInfo()",
+      "name": "_ZN3wal8VRamInfoC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::VRamInfo::~VRamInfo()",
+      "name": "_ZN3wal8VRamInfoD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::VRamInfo::~VRamInfo()",
+      "name": "_ZN3wal8VRamInfoD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::TgaHeader::read(_Filet*)",
+      "name": "_ZN3wal9TgaHeader4readEP6_Filet",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::TgaHeader::TgaHeader()",
+      "name": "_ZN3wal9TgaHeaderC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::TgaHeader::TgaHeader()",
+      "name": "_ZN3wal9TgaHeaderC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::png_magic",
+      "name": "_ZN3wal9png_magicE",
+      "size": 8,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::io::ResourceManager::sm_counter",
+      "name": "_ZN6common2io15ResourceManager10sm_counterE",
+      "size": 8,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::io::ResourceManager::receiveThread(void*)",
+      "name": "_ZN6common2io15ResourceManager13receiveThreadEPv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::io::ResourceManager::sm_receiveMutex",
+      "name": "_ZN6common2io15ResourceManager15sm_receiveMutexE",
+      "size": 8,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::io::ResourceManager::dataWriteHandler(_resmgr_context*, io_write_t*, _iofunc_ocb*)",
+      "name": "_ZN6common2io15ResourceManager16dataWriteHandlerEP15_resmgr_contextP10io_write_tP11_iofunc_ocb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::io::ResourceManager::connectionOpenHandler(_resmgr_context*, io_open_t*, _iofunc_attr*, void*)",
+      "name": "_ZN6common2io15ResourceManager21connectionOpenHandlerEP15_resmgr_contextP9io_open_tP12_iofunc_attrPv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::io::ResourceManager::connectionCloseHandler(_resmgr_context*, void*, _iofunc_ocb*)",
+      "name": "_ZN6common2io15ResourceManager22connectionCloseHandlerEP15_resmgr_contextPvP11_iofunc_ocb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::io::ResourceManager::stop()",
+      "name": "_ZN6common2io15ResourceManager4stopEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::io::ResourceManager::start()",
+      "name": "_ZN6common2io15ResourceManager5startEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::io::ResourceManager::getName(unsigned long long, char const*)",
+      "name": "_ZN6common2io15ResourceManager7getNameEyPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::io::ResourceManager::ocbFree(_iofunc_ocb*)",
+      "name": "_ZN6common2io15ResourceManager7ocbFreeEP11_iofunc_ocb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::io::ResourceManager::createId()",
+      "name": "_ZN6common2io15ResourceManager8createIdEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::io::ResourceManager::ocbCalloc(_resmgr_context*, _iofunc_attr*)",
+      "name": "_ZN6common2io15ResourceManager9ocbCallocEP15_resmgr_contextP12_iofunc_attr",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::io::ResourceManager::ResourceManager(unsigned long long, char const*, unsigned long, void*, void (*)(void*), void (*)(void*), void (*)(void*, common::io::ResourceManagerIterator&))",
+      "name": "_ZN6common2io15ResourceManagerC1EyPKcmPvPFvS4_ES6_PFvS4_RNS0_23ResourceManagerIteratorEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::io::ResourceManager::ResourceManager(unsigned long long, char const*, unsigned long, void*, void (*)(void*, common::io::ResourceManagerIterator&))",
+      "name": "_ZN6common2io15ResourceManagerC1EyPKcmPvPFvS4_RNS0_23ResourceManagerIteratorEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::io::ResourceManager::ResourceManager(unsigned long long, char const*, unsigned long, void*, void (*)(void*), void (*)(void*), void (*)(void*, common::io::ResourceManagerIterator&))",
+      "name": "_ZN6common2io15ResourceManagerC2EyPKcmPvPFvS4_ES6_PFvS4_RNS0_23ResourceManagerIteratorEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::io::ResourceManager::ResourceManager(unsigned long long, char const*, unsigned long, void*, void (*)(void*, common::io::ResourceManagerIterator&))",
+      "name": "_ZN6common2io15ResourceManagerC2EyPKcmPvPFvS4_RNS0_23ResourceManagerIteratorEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::io::WalFifoOutputConnection::open(char const*, int)",
+      "name": "_ZN6common2io23WalFifoOutputConnection4openEPKci",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::io::WalFifoOutputConnection::close()",
+      "name": "_ZN6common2io23WalFifoOutputConnection5closeEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::io::WalFifoOutputConnection::~WalFifoOutputConnection()",
+      "name": "_ZN6common2io23WalFifoOutputConnectionD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::io::WalFifoOutputConnection::~WalFifoOutputConnection()",
+      "name": "_ZN6common2io23WalFifoOutputConnectionD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::util::LineParser::parse()",
+      "name": "_ZN6common4util10LineParser5parseEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::util::BinaryArray::push(void const*, unsigned long)",
+      "name": "_ZN6common4util11BinaryArray4pushEPKvm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::util::BinaryArray::BinaryArray(unsigned long)",
+      "name": "_ZN6common4util11BinaryArrayC1Em",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::util::BinaryArray::BinaryArray(unsigned long)",
+      "name": "_ZN6common4util11BinaryArrayC2Em",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::util::BinaryArray::~BinaryArray()",
+      "name": "_ZN6common4util11BinaryArrayD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::util::BinaryArray::~BinaryArray()",
+      "name": "_ZN6common4util11BinaryArrayD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::util::GLDeserializer::read(void*, unsigned long)",
+      "name": "_ZN6common4util14GLDeserializer4readEPvm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::util::CountingAllocator::INSTANCE",
+      "name": "_ZN6common4util17CountingAllocator8INSTANCEE",
+      "size": 4,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::util::Util::isReady(char const*)",
+      "name": "_ZN6common4util4Util7isReadyEPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::util::Binary::deserialize(_Filet*)",
+      "name": "_ZN6common4util6Binary11deserializeEP6_Filet",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::util::Binary::deserialize(char const*)",
+      "name": "_ZN6common4util6Binary11deserializeEPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::util::Binary::deserialize(common::util::GLDeserializer&)",
+      "name": "_ZN6common4util6Binary11deserializeERNS0_14GLDeserializerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::util::Binary::setCapacity(unsigned long)",
+      "name": "_ZN6common4util6Binary11setCapacityEm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::util::Binary::release()",
+      "name": "_ZN6common4util6Binary7releaseEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::util::Binary::reserve(unsigned long)",
+      "name": "_ZN6common4util6Binary7reserveEm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::util::Binary::Binary(char const*)",
+      "name": "_ZN6common4util6BinaryC1EPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::util::Binary::Binary(unsigned long)",
+      "name": "_ZN6common4util6BinaryC1Em",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::util::Binary::Binary(char const*)",
+      "name": "_ZN6common4util6BinaryC2EPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::util::Binary::Binary(unsigned long)",
+      "name": "_ZN6common4util6BinaryC2Em",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::DesktopInfo::write(common::util::GLSerializer&) const",
+      "name": "_ZNK3wal11DesktopInfo5writeERN6common4util12GLSerializerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WatchdogInfo::toString(common::util::GLSerializer&) const",
+      "name": "_ZNK3wal12WatchdogInfo8toStringERN6common4util12GLSerializerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterface::isCreated(unsigned long) const",
+      "name": "_ZNK3wal15WalHmiInterface9isCreatedEm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::getStatus() const",
+      "name": "_ZNK3wal19WalHmiInterfaceImpl9getStatusEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::WalHmiInterfaceImpl::isCreated(unsigned long) const",
+      "name": "_ZNK3wal19WalHmiInterfaceImpl9isCreatedEm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::VRamInfo::VRamEntry::serialize(common::util::GLSerializer&) const",
+      "name": "_ZNK3wal8VRamInfo9VRamEntry9serializeERN6common4util12GLSerializerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "wal::VRamInfo::serialize(common::util::GLSerializer&) const",
+      "name": "_ZNK3wal8VRamInfo9serializeERN6common4util12GLSerializerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::util::Binary::serialize(_Filet*) const",
+      "name": "_ZNK6common4util6Binary9serializeEP6_Filet",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "common::util::Binary::serialize(common::util::GLSerializer&) const",
+      "name": "_ZNK6common4util6Binary9serializeERNS0_12GLSerializerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "__bss_start",
+      "type": "NOTYPE",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "__divdi3",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "__udivdi3",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "__umoddi3",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_btext",
+      "type": "NOTYPE",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_edata",
+      "type": "NOTYPE",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_end",
+      "type": "NOTYPE",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_fini",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_init",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "g_logging_buffer",
+      "size": 4096,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "slogb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "slogf",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "slogi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "vslogf",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "wal::ShaderClient::~ShaderClient()",
+      "name": "_ZN3wal12ShaderClientD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "wal::WalHmiThread::WalHmiThread()",
+      "name": "_ZN3wal12WalHmiThreadC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "wal::WatchdogInfo::deserialize(common::util::GLDeserializer&)",
+      "name": "_ZN3wal12WatchdogInfo11deserializeERN6common4util14GLDeserializerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "wal::WalWindowProperties::deserialize(common::util::GLDeserializer&)",
+      "name": "_ZN3wal19WalWindowProperties11deserializeERN6common4util14GLDeserializerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "wal::VRamInfo::ProcessEntry::ProcessEntry()",
+      "name": "_ZN3wal8VRamInfo12ProcessEntryC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "wal::VRamInfo::ProcessEntry::ProcessEntry(unsigned long long, char const*)",
+      "name": "_ZN3wal8VRamInfo12ProcessEntryC1EyPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "wal::VRamInfo::ProcessEntry::operator=(wal::VRamInfo::ProcessEntry const&)",
+      "name": "_ZN3wal8VRamInfo12ProcessEntryaSERKS1_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::io::ResourceManager::reserve(unsigned long)",
+      "name": "_ZN6common2io15ResourceManager7reserveEm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::io::ResourceManager::~ResourceManager()",
+      "name": "_ZN6common2io15ResourceManagerD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::io::ResourceManagerIterator::isValid()",
+      "name": "_ZN6common2io23ResourceManagerIterator7isValidEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::io::ResourceManagerIterator::ResourceManagerIterator(void*, unsigned long, unsigned long, unsigned long*, unsigned long long)",
+      "name": "_ZN6common2io23ResourceManagerIteratorC1EPvmmPmy",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::io::WalFifoOutputConnection::write(void const*, unsigned long)",
+      "name": "_ZN6common2io23WalFifoOutputConnection5writeEPKvm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::LineParser::LineParser(char const*, char const*)",
+      "name": "_ZN6common4util10LineParserC1EPKcS3_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::SortedArray<wal::VRamInfo::VRamEntry>::reallocate(unsigned int)",
+      "name": "_ZN6common4util11SortedArrayIN3wal8VRamInfo9VRamEntryEE10reallocateEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::SortedArray<wal::VRamInfo::VRamEntry>::add(wal::VRamInfo::VRamEntry const&)",
+      "name": "_ZN6common4util11SortedArrayIN3wal8VRamInfo9VRamEntryEE3addERKS4_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::SortedArray<wal::VRamInfo::VRamEntry>::~SortedArray()",
+      "name": "_ZN6common4util11SortedArrayIN3wal8VRamInfo9VRamEntryEED1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::SortedArray<common::util::MapEntry<unsigned long, wal::WalWindowProperties> >::add(common::util::MapEntry<unsigned long, wal::WalWindowProperties> const&)",
+      "name": "_ZN6common4util11SortedArrayINS0_8MapEntryImN3wal19WalWindowPropertiesEEEE3addERKS5_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::SortedArray<common::util::MapEntry<unsigned long, wal::WalWindowProperties> >::remove(common::util::MapEntry<unsigned long, wal::WalWindowProperties> const&)",
+      "name": "_ZN6common4util11SortedArrayINS0_8MapEntryImN3wal19WalWindowPropertiesEEEE6removeERKS5_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::SortedArray<common::util::MapEntry<unsigned long, wal::WalWindowProperties> >::~SortedArray()",
+      "name": "_ZN6common4util11SortedArrayINS0_8MapEntryImN3wal19WalWindowPropertiesEEEED1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::SortedArray<common::util::MapEntry<unsigned long, wal::WalApplicationInterfaceImpl::WindowStruct> >::add(common::util::MapEntry<unsigned long, wal::WalApplicationInterfaceImpl::WindowStruct> const&)",
+      "name": "_ZN6common4util11SortedArrayINS0_8MapEntryImN3wal27WalApplicationInterfaceImpl12WindowStructEEEE3addERKS6_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::SortedArray<common::util::MapEntry<unsigned long, wal::WalApplicationInterfaceImpl::WindowStruct> >::remove(common::util::MapEntry<unsigned long, wal::WalApplicationInterfaceImpl::WindowStruct> const&)",
+      "name": "_ZN6common4util11SortedArrayINS0_8MapEntryImN3wal27WalApplicationInterfaceImpl12WindowStructEEEE6removeERKS6_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::SortedArray<common::util::MapEntry<unsigned long, wal::WalApplicationInterfaceImpl::WindowStruct> >::~SortedArray()",
+      "name": "_ZN6common4util11SortedArrayINS0_8MapEntryImN3wal27WalApplicationInterfaceImpl12WindowStructEEEED1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::SortedArray<common::util::MapEntry<unsigned long, wal::VRamInfo::ProcessEntry> >::add(common::util::MapEntry<unsigned long, wal::VRamInfo::ProcessEntry> const&)",
+      "name": "_ZN6common4util11SortedArrayINS0_8MapEntryImN3wal8VRamInfo12ProcessEntryEEEE3addERKS6_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::SortedArray<common::util::MapEntry<unsigned long, wal::VRamInfo::ProcessEntry> >::~SortedArray()",
+      "name": "_ZN6common4util11SortedArrayINS0_8MapEntryImN3wal8VRamInfo12ProcessEntryEEEED1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::StaticArray<wal::WatchdogInfo*, 8>::remove(wal::WatchdogInfo* const&)",
+      "name": "_ZN6common4util11StaticArrayIPN3wal12WatchdogInfoELi8EE6removeERKS4_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::GLSerializer::write(void const*, unsigned long)",
+      "name": "_ZN6common4util12GLSerializer5writeEPKvm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::CriticalBlock::lock(void*)",
+      "name": "_ZN6common4util13CriticalBlock4lockEPv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::CriticalBlock::CriticalBlock(void*, char const*)",
+      "name": "_ZN6common4util13CriticalBlockC1EPvPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::CountingAllocator::~CountingAllocator()",
+      "name": "_ZN6common4util17CountingAllocatorD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::Map<unsigned long, wal::WalWindowProperties>::getOrCreate(unsigned long const&)",
+      "name": "_ZN6common4util3MapImN3wal19WalWindowPropertiesEE11getOrCreateERKm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::Map<unsigned long, wal::WalWindowProperties>::remove(unsigned long const&)",
+      "name": "_ZN6common4util3MapImN3wal19WalWindowPropertiesEE6removeERKm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::Map<unsigned long, wal::WalApplicationInterfaceImpl::WindowStruct>::getOrCreate(unsigned long const&)",
+      "name": "_ZN6common4util3MapImN3wal27WalApplicationInterfaceImpl12WindowStructEE11getOrCreateERKm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::Map<unsigned long, wal::WalApplicationInterfaceImpl::WindowStruct>::put(unsigned long const&, wal::WalApplicationInterfaceImpl::WindowStruct const&)",
+      "name": "_ZN6common4util3MapImN3wal27WalApplicationInterfaceImpl12WindowStructEE3putERKmRKS4_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::Map<unsigned long, wal::WalApplicationInterfaceImpl::WindowStruct>::remove(unsigned long const&)",
+      "name": "_ZN6common4util3MapImN3wal27WalApplicationInterfaceImpl12WindowStructEE6removeERKm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::Map<unsigned long, wal::VRamInfo::ProcessEntry>::put(unsigned long const&, wal::VRamInfo::ProcessEntry const&)",
+      "name": "_ZN6common4util3MapImN3wal8VRamInfo12ProcessEntryEE3putERKmRKS4_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::CRef<common::util::StaticArray<char, 256> >::release()",
+      "name": "_ZN6common4util4CRefINS0_11StaticArrayIcLi256EEEE7releaseEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::CRef<common::util::StaticArray<char, 256> >::CRef(common::util::StaticArray<char, 256>*)",
+      "name": "_ZN6common4util4CRefINS0_11StaticArrayIcLi256EEEEC1EPS3_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::CRef<common::util::Binary>::release()",
+      "name": "_ZN6common4util4CRefINS0_6BinaryEE7releaseEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::CRef<common::util::Binary>::CRef(common::util::Binary*)",
+      "name": "_ZN6common4util4CRefINS0_6BinaryEEC1EPS2_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::CRef<common::util::Binary>::operator=(common::util::CRef<common::util::Binary> const&)",
+      "name": "_ZN6common4util4CRefINS0_6BinaryEEaSERKS3_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::Binary::create(char const*)",
+      "name": "_ZN6common4util6Binary6createEPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::Binary::create(unsigned long)",
+      "name": "_ZN6common4util6Binary6createEm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::Binary::create()",
+      "name": "_ZN6common4util6Binary6createEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::MapEntry<unsigned long, wal::WalWindowProperties>::compare(void const*, void const*)",
+      "name": "_ZN6common4util8MapEntryImN3wal19WalWindowPropertiesEE7compareEPKvS6_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::MapEntry<unsigned long, wal::WalApplicationInterfaceImpl::WindowStruct>::compare(void const*, void const*)",
+      "name": "_ZN6common4util8MapEntryImN3wal27WalApplicationInterfaceImpl12WindowStructEE7compareEPKvS7_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::MapEntry<unsigned long, wal::VRamInfo::ProcessEntry>::compare(void const*, void const*)",
+      "name": "_ZN6common4util8MapEntryImN3wal8VRamInfo12ProcessEntryEE7compareEPKvS7_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::MapEntry<unsigned long, wal::VRamInfo::ProcessEntry>::operator=(common::util::MapEntry<unsigned long, wal::VRamInfo::ProcessEntry> const&)",
+      "name": "_ZN6common4util8MapEntryImN3wal8VRamInfo12ProcessEntryEEaSERKS5_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::SortedArray<wal::VRamInfo::VRamEntry>::get(wal::VRamInfo::VRamEntry const&) const",
+      "name": "_ZNK6common4util11SortedArrayIN3wal8VRamInfo9VRamEntryEE3getERKS4_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::SortedArray<common::util::MapEntry<unsigned long, wal::WalWindowProperties> >::get(common::util::MapEntry<unsigned long, wal::WalWindowProperties> const&) const",
+      "name": "_ZNK6common4util11SortedArrayINS0_8MapEntryImN3wal19WalWindowPropertiesEEEE3getERKS5_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::SortedArray<common::util::MapEntry<unsigned long, wal::WalApplicationInterfaceImpl::WindowStruct> >::get(common::util::MapEntry<unsigned long, wal::WalApplicationInterfaceImpl::WindowStruct> const&) const",
+      "name": "_ZNK6common4util11SortedArrayINS0_8MapEntryImN3wal27WalApplicationInterfaceImpl12WindowStructEEEE3getERKS6_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::SortedArray<common::util::MapEntry<unsigned long, wal::VRamInfo::ProcessEntry> >::get(common::util::MapEntry<unsigned long, wal::VRamInfo::ProcessEntry> const&) const",
+      "name": "_ZNK6common4util11SortedArrayINS0_8MapEntryImN3wal8VRamInfo12ProcessEntryEEEE3getERKS6_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::Map<unsigned long, wal::WalWindowProperties>::get(unsigned long const&) const",
+      "name": "_ZNK6common4util3MapImN3wal19WalWindowPropertiesEE3getERKm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::Map<unsigned long, wal::WalApplicationInterfaceImpl::WindowStruct>::get(unsigned long const&) const",
+      "name": "_ZNK6common4util3MapImN3wal27WalApplicationInterfaceImpl12WindowStructEE3getERKm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "common::util::Map<unsigned long, wal::VRamInfo::ProcessEntry>::get(unsigned long const&) const",
+      "name": "_ZNK6common4util3MapImN3wal8VRamInfo12ProcessEntryEE3getERKm",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "vtable for wal::WalListener",
+      "name": "_ZTVN3wal11WalListenerE",
+      "size": 44,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    }
+  ],
+  "profile": "original-nbt-direct-capture",
+  "provider": "libwal_nvidia.so",
+  "schema_version": 2,
+  "sha256": "23bc05cd1fe9a72cd4ce0523f46b5b16e81cb4a12490accad98651b5f77af1d5"
+}

@@ -10,7 +10,7 @@ import tarfile
 import uuid
 
 from abi_provenance import digest_file
-from build_all import ROOT, hmi_stub_sources
+from build_all import ROOT
 
 PROBE = ROOT / "toolchain/probes/abi_probe.cpp"
 SPAWN_HEADER = ROOT / "src/idrive/qnx_spawn_compat.h"
@@ -114,13 +114,12 @@ def hmi_matrix_builds(directories):
 
 
 def hmi_test_sources(contract):
-    generated = hmi_stub_sources(contract)
     result = {}
     for filename, library in (("app.c", "libAppFramework.A.so"), ("core.c", "libCoreFramework.A.so")):
-        source = generated[filename]
-        if source.count(b" {}\n") != len(contract["stubs"][library]):
-            raise ValueError("Unexpected generated HMI stub format")
-        result["hmi-" + filename] = b"#include <stdlib.h>\n" + source.replace(b" {}\n", b" { abort(); }\n")
+        lines = ["#include <stdlib.h>\n"]
+        lines.extend("void %s(void) { abort(); }\n" % symbol
+                     for symbol in contract["stubs"][library])
+        result["hmi-" + filename] = "".join(lines).encode("ascii")
     return result
 
 
