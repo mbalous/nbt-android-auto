@@ -18,7 +18,7 @@ No separate Android Auto interface is needed. NBT Evo and CIC are not supported.
 > the [NBT reset guide](src/idrive/reboot/README.md).
 
 [Video of an earlier prototype](https://www.instagram.com/reel/DfkW1wYsB__/) ·
-[Vehicle test notes](CAR-TEST-aa-dev.md) · [Changelog](CHANGELOG.md)
+[Vehicle test notes](CAR-TEST-aa-dev.md)
 
 ## What works
 
