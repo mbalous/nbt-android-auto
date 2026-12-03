@@ -15,6 +15,7 @@ from unittest import mock
 import xml.etree.ElementTree as ET
 
 import build_all
+import framework_api
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -32,6 +33,20 @@ payload = load_module("make_payload", "installer/make_payload.py")
 
 
 class SessionPackageTests(unittest.TestCase):
+    def setUp(self):
+        baseline = framework_api.declarations()["accepted_hmi_imports"]
+        self.review = {
+            "profile": "original-nbt-direct-capture",
+            "profile_sha256": framework_api.digest(framework_api.PROFILE),
+            "declarations_sha256": framework_api.digest(framework_api.DECLARATIONS),
+            "imports": baseline,
+            "unreviewed": {provider: [] for provider in baseline},
+        }
+        for module in (build_all, payload):
+            patcher = mock.patch.object(module, "review_plugin", return_value=self.review)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
     def test_hmi_resources_normalize_bom_and_crlf(self):
         source = ROOT / "src/idrive"
         with tempfile.TemporaryDirectory() as directory:
@@ -133,15 +148,17 @@ class SessionPackageTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 payload.latest_build(root / "empty")
 
-    def package_fixture(self, root, toolchain="qnx-sdp", mode="stubs"):
+    def package_fixture(self, root, toolchain="qnx-sdp", mode="stubs", experimental=False):
         built, pem_dir, out = root / "build", root / "pems", root / "payload"
         for source, _, _, _ in payload.built_files(built, pem_dir):
             if source.is_relative_to(root):
                 source.parent.mkdir(parents=True, exist_ok=True)
                 source.write_bytes(b"fixture")
         build_all.write_provenance(built, toolchain, mode, "test-build")
-        with mock.patch.object(payload, "OUT", out), mock.patch(
-                "sys.argv", ["make_payload.py", "test", "--built", str(built), "--pem-dir", str(pem_dir)]):
+        arguments = ["make_payload.py", "test", "--built", str(built), "--pem-dir", str(pem_dir)]
+        if experimental:
+            arguments.append("--allow-experimental-framework-api")
+        with mock.patch.object(payload, "OUT", out), mock.patch("sys.argv", arguments):
             payload.main()
         return built, pem_dir, out
 
@@ -157,7 +174,7 @@ class SessionPackageTests(unittest.TestCase):
                     metadata.unlink()
                 elif bad == "unknown":
                     record = json.loads(metadata.read_text())
-                    record["schema"] = 2
+                    record["schema"] = 1
                     metadata.write_text(json.dumps(record))
                 else:
                     (built / "programs" / "libNbtAndroidAuto.so").write_bytes(b"changed")
@@ -174,7 +191,8 @@ class SessionPackageTests(unittest.TestCase):
             with mock.patch.object(installer, "payload_dir", return_value=out), \
                     mock.patch.object(installer, "Nbt") as connect:
                 with self.assertRaisesRegex(installer.InstallError, "requires --allow-qnx-hmi-stubs"):
-                    installer.run_cli(SimpleNamespace(cli="install", allow_qnx_hmi_stubs=False))
+                    installer.run_cli(SimpleNamespace(cli="install", allow_qnx_hmi_stubs=False,
+                                                      allow_experimental_framework_api=False))
                 connect.assert_not_called()
                 with self.assertRaises(installer.InstallError):
                     installer.install(nbt, lambda _: None, root="/test", force=True, restart=True)
@@ -191,7 +209,7 @@ class SessionPackageTests(unittest.TestCase):
                 self.assertTrue(nbt.put.called)
                 args = SimpleNamespace(cli="install", allow_qnx_hmi_stubs=True, key="key", host="unused", port=22,
                                        user="test", known_hosts=None, root="/test", force=False, restart=False,
-                                       gateway="")
+                                       gateway="", allow_experimental_framework_api=False)
                 with mock.patch.object(installer, "paramiko", object()), mock.patch.object(installer, "install") as install:
                     installer.run_cli(args)
                     self.assertTrue(install.call_args.kwargs["allow_qnx_hmi_stubs"])
@@ -213,7 +231,8 @@ class SessionPackageTests(unittest.TestCase):
                     record = json.loads(path.read_text())
                     del record["build_provenance"]
                     path.write_text(json.dumps(record))
-                    installer.check_install_allowed(installer.load_manifest())
+                    with self.assertRaises(installer.InstallError):
+                        installer.load_manifest()
 
         for bad in ("null", "unknown", "mismatch", "missing-mode"):
             with self.subTest(bad=bad), tempfile.TemporaryDirectory() as directory:
@@ -232,6 +251,74 @@ class SessionPackageTests(unittest.TestCase):
                 with mock.patch.object(installer, "payload_dir", return_value=out), \
                         self.assertRaises(installer.InstallError):
                     installer.load_manifest()
+
+    def test_unreviewed_api_gate_requires_independent_package_and_install_opt_ins(self):
+        provider = "libAppFramework.A.so"
+        self.review["unreviewed"][provider] = [self.review["imports"][provider][0]]
+        for toolchain, mode in (("qnx-sdp", "real"), ("open-experimental", "stubs"),
+                                ("open-experimental", "real"), ("qnx-sdp", "stubs")):
+            with self.subTest(toolchain=toolchain, mode=mode), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                built, pem_dir, out = self.package_fixture(root, toolchain, mode, experimental=True)
+                marker = out / "keep"
+                marker.write_text("existing output")
+                with mock.patch.object(payload, "OUT", out), mock.patch(
+                        "sys.argv", ["make_payload.py", "test", "--built", str(built),
+                                     "--pem-dir", str(pem_dir)]):
+                    with self.assertRaisesRegex(SystemExit, "allow-experimental-framework-api"):
+                        payload.main()
+                self.assertEqual(marker.read_text(), "existing output")
+                with mock.patch.object(installer, "payload_dir", return_value=out):
+                    manifest = installer.load_manifest()
+                    with mock.patch.object(installer, "Nbt") as connect:
+                        with self.assertRaises(installer.InstallError):
+                            installer.run_cli(SimpleNamespace(
+                                cli="install", allow_qnx_hmi_stubs=True,
+                                allow_experimental_framework_api=False))
+                        connect.assert_not_called()
+                    nbt = mock.Mock()
+                    with self.assertRaises(installer.InstallError):
+                        installer.install(nbt, lambda _: None, allow_qnx_hmi_stubs=True, force=True)
+                    nbt.put.assert_not_called()
+                    nbt.run.assert_not_called()
+                    self.assertFalse(installer.confirm_gui_install(manifest, lambda _: False))
+                    if mode == "stubs" and toolchain == "qnx-sdp":
+                        answers = iter([True, False])
+                        self.assertFalse(installer.confirm_gui_install(manifest, lambda _: next(answers)))
+                        with self.assertRaisesRegex(installer.InstallError, "allow-qnx-hmi-stubs"):
+                            installer.check_install_allowed(manifest, allow_experimental_framework_api=True)
+                    self.assertTrue(installer.confirm_gui_install(manifest, lambda _: True))
+                    installer.check_install_allowed(manifest, True, True)
+                    with mock.patch.object(installer, "preflight"):
+                        nbt.run.return_value = (0, b"", b"")
+                        installer.install(nbt, lambda _: None, root="/test", allow_qnx_hmi_stubs=True,
+                                          allow_experimental_framework_api=True)
+                    self.assertTrue(nbt.put.called)
+
+    def test_packaging_rejects_stale_review_and_installer_rejects_malformed_review(self):
+        with tempfile.TemporaryDirectory() as directory:
+            built, pem_dir, out = self.package_fixture(Path(directory), "qnx-sdp", "real")
+            metadata = built / "build-provenance.json"
+            original = json.loads(metadata.read_text())
+            for change in ("missing", "digest", "symbols", "unreviewed"):
+                altered = json.loads(json.dumps(original))
+                if change == "missing":
+                    del altered["api_review"]
+                elif change == "digest":
+                    altered["api_review"]["declarations_sha256"] = "0" * 64
+                elif change == "symbols":
+                    altered["api_review"]["imports"]["libAppFramework.A.so"].append("new_symbol")
+                else:
+                    altered["api_review"]["unreviewed"]["libAppFramework.A.so"] = ["not_imported"]
+                metadata.write_text(json.dumps(altered))
+                with mock.patch.object(payload, "OUT", out), mock.patch(
+                        "sys.argv", ["make_payload.py", "test", "--built", str(built),
+                                     "--pem-dir", str(pem_dir)]):
+                    with self.subTest(change=change), self.assertRaises(SystemExit):
+                        payload.main()
+            for review in (None, {}, dict(self.review, declarations_sha256="bad")):
+                with self.subTest(review=review), self.assertRaises(installer.InstallError):
+                    installer.validate_provenance(dict(original, api_review=review), b"fixture")
 
 
 class GatewayInstallerTests(unittest.TestCase):

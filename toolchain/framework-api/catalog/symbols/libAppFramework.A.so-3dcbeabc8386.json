@@ -1,0 +1,1409 @@
+{
+  "elf": {
+    "class": "ELF32",
+    "data": "2's complement, little endian",
+    "machine": "Intel 80386",
+    "needed": [
+      "libcpp-ne.so.4",
+      "libCoreFramework.A.so",
+      "libc.so.3",
+      "libm.so.2",
+      "libsocket.so.3"
+    ],
+    "soname": "libAppFramework.A.so"
+  },
+  "exports": [
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::MessageList::removeMessage(bmw::Message const*)",
+      "name": "_ZN3bmw11MessageList13removeMessageEPKNS_7MessageE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::MessageList::addHeadMessage(bmw::Message*)",
+      "name": "_ZN3bmw11MessageList14addHeadMessageEPNS_7MessageE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::MessageList::addTailMessage(bmw::Message*)",
+      "name": "_ZN3bmw11MessageList14addTailMessageEPNS_7MessageE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::MessageList::dequeueMessage()",
+      "name": "_ZN3bmw11MessageList14dequeueMessageEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::MessageList::enqueueMessage(bmw::Message const&)",
+      "name": "_ZN3bmw11MessageList14enqueueMessageERKNS_7MessageE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::MessageList::removeHeadMessage()",
+      "name": "_ZN3bmw11MessageList17removeHeadMessageEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::MessageList::removeTailMessage()",
+      "name": "_ZN3bmw11MessageList17removeTailMessageEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::MessageList::insertMessageAfterPos(bmw::Message const*, bmw::Message*)",
+      "name": "_ZN3bmw11MessageList21insertMessageAfterPosEPKNS_7MessageEPS1_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::MessageList::insertMessageBeforePos(bmw::Message const*, bmw::Message*)",
+      "name": "_ZN3bmw11MessageList22insertMessageBeforePosEPKNS_7MessageEPS1_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::MessageList::lock()",
+      "name": "_ZN3bmw11MessageList4lockEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::MessageList::clear()",
+      "name": "_ZN3bmw11MessageList5clearEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::MessageList::unlock()",
+      "name": "_ZN3bmw11MessageList6unlockEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::MessageList::MessageList()",
+      "name": "_ZN3bmw11MessageListC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::MessageList::MessageList()",
+      "name": "_ZN3bmw11MessageListC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::MessageList::~MessageList()",
+      "name": "_ZN3bmw11MessageListD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::MessageList::~MessageList()",
+      "name": "_ZN3bmw11MessageListD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginAppHandler::nextExecTime()",
+      "name": "_ZN3bmw16PluginAppHandler12nextExecTimeEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginAppHandler::handleMessage(bmw::Message const&)",
+      "name": "_ZN3bmw16PluginAppHandler13handleMessageERKNS_7MessageE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginAppHandler::post(bmw::Runnable*)",
+      "name": "_ZN3bmw16PluginAppHandler4postEPNS_8RunnableE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginAppHandler::post(bmw::Runnable*, unsigned int)",
+      "name": "_ZN3bmw16PluginAppHandler4postEPNS_8RunnableEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginAppHandler::post(bmw::Message const&)",
+      "name": "_ZN3bmw16PluginAppHandler4postERKNS_7MessageE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginAppHandler::post(bmw::Message const&, unsigned int)",
+      "name": "_ZN3bmw16PluginAppHandler4postERKNS_7MessageEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginAppHandler::stop(bmw::Runnable*)",
+      "name": "_ZN3bmw16PluginAppHandler4stopEPNS_8RunnableE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginAppHandler::start()",
+      "name": "_ZN3bmw16PluginAppHandler5startEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginAppHandler::enqueue(bmw::Message const&)",
+      "name": "_ZN3bmw16PluginAppHandler7enqueueERKNS_7MessageE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginAppHandler::dispatch()",
+      "name": "_ZN3bmw16PluginAppHandler8dispatchEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginAppHandler::PluginAppHandler(bmw::IDispatcher&)",
+      "name": "_ZN3bmw16PluginAppHandlerC1ERNS_11IDispatcherE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginAppHandler::PluginAppHandler(bmw::IDispatcher&)",
+      "name": "_ZN3bmw16PluginAppHandlerC2ERNS_11IDispatcherE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginAppHandler::~PluginAppHandler()",
+      "name": "_ZN3bmw16PluginAppHandlerD0Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginAppHandler::~PluginAppHandler()",
+      "name": "_ZN3bmw16PluginAppHandlerD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginAppHandler::~PluginAppHandler()",
+      "name": "_ZN3bmw16PluginAppHandlerD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Message::setDoneCallback(bmw::Runnable*)",
+      "name": "_ZN3bmw7Message15setDoneCallbackEPNS_8RunnableE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Message::setMap(bmw::Map<unsigned int, bmw::Variant> const&)",
+      "name": "_ZN3bmw7Message6setMapERKNS_3MapIjNS_7VariantEEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Message::setData(bmw::Parcel const&)",
+      "name": "_ZN3bmw7Message7setDataERKNS_6ParcelE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Message::Message(bmw::Runnable*)",
+      "name": "_ZN3bmw7MessageC1EPNS_8RunnableE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Message::Message(bmw::Runnable*, bmw::Parcel const&)",
+      "name": "_ZN3bmw7MessageC1EPNS_8RunnableERKNS_6ParcelE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Message::Message(bmw::Message const&)",
+      "name": "_ZN3bmw7MessageC1ERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Message::Message(unsigned int)",
+      "name": "_ZN3bmw7MessageC1Ej",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Message::Message(unsigned int, bmw::Parcel const&)",
+      "name": "_ZN3bmw7MessageC1EjRKNS_6ParcelE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Message::Message()",
+      "name": "_ZN3bmw7MessageC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Message::Message(bmw::Runnable*)",
+      "name": "_ZN3bmw7MessageC2EPNS_8RunnableE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Message::Message(bmw::Runnable*, bmw::Parcel const&)",
+      "name": "_ZN3bmw7MessageC2EPNS_8RunnableERKNS_6ParcelE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Message::Message(bmw::Message const&)",
+      "name": "_ZN3bmw7MessageC2ERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Message::Message(unsigned int)",
+      "name": "_ZN3bmw7MessageC2Ej",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Message::Message(unsigned int, bmw::Parcel const&)",
+      "name": "_ZN3bmw7MessageC2EjRKNS_6ParcelE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Message::Message()",
+      "name": "_ZN3bmw7MessageC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Message::~Message()",
+      "name": "_ZN3bmw7MessageD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Message::~Message()",
+      "name": "_ZN3bmw7MessageD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Message::operator=(bmw::Message const&)",
+      "name": "_ZN3bmw7MessageaSERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::addHandler(unsigned int, bmw::Delegate<bool, bmw::Parcel const&, void, void, void> const&)",
+      "name": "_ZN3bmw9PluginApp10addHandlerEjRKNS_8DelegateIbRKNS_6ParcelEvvvEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::addHandler(unsigned int, unsigned int, bmw::Delegate<bool, bmw::Parcel const&, void, void, void> const&)",
+      "name": "_ZN3bmw9PluginApp10addHandlerEjjRKNS_8DelegateIbRKNS_6ParcelEvvvEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::deactivate()",
+      "name": "_ZN3bmw9PluginApp10deactivateEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::onFinalize()",
+      "name": "_ZN3bmw9PluginApp10onFinalizeEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::handleEvent(unsigned int, unsigned int, bmw::Parcel const&)",
+      "name": "_ZN3bmw9PluginApp11handleEventEjjRKNS_6ParcelE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::setProperty(unsigned int, unsigned int, bmw::Parcel const&)",
+      "name": "_ZN3bmw9PluginApp11setPropertyEjjRKNS_6ParcelE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::updateModel(unsigned int, char const*)",
+      "name": "_ZN3bmw9PluginApp11updateModelEjPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::updateModel(unsigned int, wchar_t const*)",
+      "name": "_ZN3bmw9PluginApp11updateModelEjPKw",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::updateModel(unsigned int, bmw::BasicString<char> const&)",
+      "name": "_ZN3bmw9PluginApp11updateModelEjRKNS_11BasicStringIcEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::updateModel(unsigned int, bmw::BasicString<unsigned short> const&)",
+      "name": "_ZN3bmw9PluginApp11updateModelEjRKNS_11BasicStringItEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::updateModel(unsigned int, bmw::DataTableBase const&)",
+      "name": "_ZN3bmw9PluginApp11updateModelEjRKNS_13DataTableBaseE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::updateModel(unsigned int, bmw::DataTableBase const&, unsigned int, unsigned int, unsigned int)",
+      "name": "_ZN3bmw9PluginApp11updateModelEjRKNS_13DataTableBaseEjjj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::updateModel(unsigned int, bmw::DataTableBase const&, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int)",
+      "name": "_ZN3bmw9PluginApp11updateModelEjRKNS_13DataTableBaseEjjjjj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::updateModel(unsigned int, bmw::Date const&)",
+      "name": "_ZN3bmw9PluginApp11updateModelEjRKNS_4DateE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::updateModel(unsigned int, bmw::Time const&)",
+      "name": "_ZN3bmw9PluginApp11updateModelEjRKNS_4TimeE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::updateModel(unsigned int, bmw::Image const&)",
+      "name": "_ZN3bmw9PluginApp11updateModelEjRKNS_5ImageE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::updateModel(unsigned int, bmw::Parcel const&, unsigned char)",
+      "name": "_ZN3bmw9PluginApp11updateModelEjRKNS_6ParcelEh",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::updateModel(unsigned int, bmw::TextID const&)",
+      "name": "_ZN3bmw9PluginApp11updateModelEjRKNS_6TextIDE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::updateModel(unsigned int, bmw::ImageID const&)",
+      "name": "_ZN3bmw9PluginApp11updateModelEjRKNS_7ImageIDE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::updateModel(unsigned int, bmw::DateTime const&)",
+      "name": "_ZN3bmw9PluginApp11updateModelEjRKNS_8DateTimeE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::updateModel(unsigned int, bool)",
+      "name": "_ZN3bmw9PluginApp11updateModelEjb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::updateModel(unsigned int, char)",
+      "name": "_ZN3bmw9PluginApp11updateModelEjc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::updateModel(unsigned int, unsigned char)",
+      "name": "_ZN3bmw9PluginApp11updateModelEjh",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::updateModel(unsigned int, int)",
+      "name": "_ZN3bmw9PluginApp11updateModelEji",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::updateModel(unsigned int, unsigned int)",
+      "name": "_ZN3bmw9PluginApp11updateModelEjj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::updateModel(unsigned int, short)",
+      "name": "_ZN3bmw9PluginApp11updateModelEjs",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::updateModel(unsigned int, unsigned short)",
+      "name": "_ZN3bmw9PluginApp11updateModelEjt",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::triggerEvent(unsigned int)",
+      "name": "_ZN3bmw9PluginApp12triggerEventEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::triggerEvent(unsigned int, bmw::Parcel const&)",
+      "name": "_ZN3bmw9PluginApp12triggerEventEjRKNS_6ParcelE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::handleMessage(bmw::Message const&)",
+      "name": "_ZN3bmw9PluginApp13handleMessageERKNS_7MessageE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::invokeCommand(unsigned int, bmw::Parcel const&)",
+      "name": "_ZN3bmw9PluginApp13invokeCommandEjRKNS_6ParcelE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::removeHandler(unsigned int)",
+      "name": "_ZN3bmw9PluginApp13removeHandlerEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::removeHandler(unsigned int, unsigned int)",
+      "name": "_ZN3bmw9PluginApp13removeHandlerEjj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::invokeCDSUpdate(bmw::BasicString<char>&, bmw::BasicString<unsigned short>&)",
+      "name": "_ZN3bmw9PluginApp15invokeCDSUpdateERNS_11BasicStringIcEERNS1_ItEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::invokeDataUpdate(unsigned int, bmw::Parcel const&)",
+      "name": "_ZN3bmw9PluginApp16invokeDataUpdateEjRKNS_6ParcelE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::requestDataValue(unsigned int)",
+      "name": "_ZN3bmw9PluginApp16requestDataValueEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::voiceStopSession()",
+      "name": "_ZN3bmw9PluginApp16voiceStopSessionEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::addHandlerWithMap(unsigned int, bmw::Delegate<bool, bmw::Map<unsigned int, bmw::Variant> const&, void, void, void> const&)",
+      "name": "_ZN3bmw9PluginApp17addHandlerWithMapEjRKNS_8DelegateIbRKNS_3MapIjNS_7VariantEEEvvvEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::addHandlerWithMap(unsigned int, unsigned int, bmw::Delegate<bool, bmw::Map<unsigned int, bmw::Variant> const&, void, void, void> const&)",
+      "name": "_ZN3bmw9PluginApp17addHandlerWithMapEjjRKNS_8DelegateIbRKNS_3MapIjNS_7VariantEEEvvvEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::validateComponent(unsigned int)",
+      "name": "_ZN3bmw9PluginApp17validateComponentEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::activateDataUpdate(unsigned int, bool)",
+      "name": "_ZN3bmw9PluginApp18activateDataUpdateEjb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::addContentProvider(unsigned int, bmw::Delegate<bool, bmw::Parcel const&, void, void, void> const&)",
+      "name": "_ZN3bmw9PluginApp18addContentProviderEjRKNS_8DelegateIbRKNS_6ParcelEvvvEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::handleEventWithMap(unsigned int, unsigned int, bmw::Map<unsigned int, bmw::Variant> const&)",
+      "name": "_ZN3bmw9PluginApp18handleEventWithMapEjjRKNS_3MapIjNS_7VariantEEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::setPropertyWithMap(unsigned int, unsigned int, bmw::Map<unsigned int, bmw::Variant> const&)",
+      "name": "_ZN3bmw9PluginApp18setPropertyWithMapEjjRKNS_3MapIjNS_7VariantEEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::updateModelWithMap(unsigned int, bmw::Map<unsigned int, bmw::Variant> const&)",
+      "name": "_ZN3bmw9PluginApp18updateModelWithMapEjRKNS_3MapIjNS_7VariantEEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::cdsGetPropertyAsync(bmw::BasicString<char>&, bmw::Delegate<bool, bmw::BasicString<unsigned short> const&, void, void, void> const&)",
+      "name": "_ZN3bmw9PluginApp19cdsGetPropertyAsyncERNS_11BasicStringIcEERKNS_8DelegateIbRKNS1_ItEEvvvEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::cdsSetPropertyAsync(bmw::BasicString<char>&, bmw::BasicString<unsigned short>&)",
+      "name": "_ZN3bmw9PluginApp19cdsSetPropertyAsyncERNS_11BasicStringIcEERNS1_ItEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::invalidateComponent(unsigned int)",
+      "name": "_ZN3bmw9PluginApp19invalidateComponentEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::triggerEventWithMap(unsigned int, bmw::Map<unsigned int, bmw::Variant> const&)",
+      "name": "_ZN3bmw9PluginApp19triggerEventWithMapEjRKNS_3MapIjNS_7VariantEEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::voiceRequestSession(int)",
+      "name": "_ZN3bmw9PluginApp19voiceRequestSessionEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::addDataUpdateHandler(unsigned int, bmw::Delegate<bool, bmw::Parcel const&, void, void, void> const&)",
+      "name": "_ZN3bmw9PluginApp20addDataUpdateHandlerEjRKNS_8DelegateIbRKNS_6ParcelEvvvEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::invokeCommandWithMap(unsigned int, bmw::Map<unsigned int, bmw::Variant> const&)",
+      "name": "_ZN3bmw9PluginApp20invokeCommandWithMapEjRKNS_3MapIjNS_7VariantEEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::removeContentProvider(unsigned int)",
+      "name": "_ZN3bmw9PluginApp21removeContentProviderEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::invokeVoiceStateChanged(unsigned short)",
+      "name": "_ZN3bmw9PluginApp23invokeVoiceStateChangedEt",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::removeDataUpdateHandler(unsigned int)",
+      "name": "_ZN3bmw9PluginApp23removeDataUpdateHandlerEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::addContentProviderWithMap(unsigned int, bmw::Delegate<bool, bmw::Map<unsigned int, bmw::Variant> const&, void, void, void> const&)",
+      "name": "_ZN3bmw9PluginApp25addContentProviderWithMapEjRKNS_8DelegateIbRKNS_3MapIjNS_7VariantEEEvvvEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::voiceSetStateChangedHandler(bmw::Delegate<bool, short, void, void, void> const&)",
+      "name": "_ZN3bmw9PluginApp27voiceSetStateChangedHandlerERKNS_8DelegateIbsvvvEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::voiceResetStateChangedHandler()",
+      "name": "_ZN3bmw9PluginApp29voiceResetStateChangedHandlerEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::cdsAddPropertyChangedEventHandler(bmw::BasicString<char>&, unsigned int, bmw::Delegate<bool, bmw::BasicString<unsigned short> const&, void, void, void> const&)",
+      "name": "_ZN3bmw9PluginApp33cdsAddPropertyChangedEventHandlerERNS_11BasicStringIcEEjRKNS_8DelegateIbRKNS1_ItEEvvvEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::cdsRemovePropertyChangedEventHandler(bmw::BasicString<char>&)",
+      "name": "_ZN3bmw9PluginApp36cdsRemovePropertyChangedEventHandlerERNS_11BasicStringIcEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::init()",
+      "name": "_ZN3bmw9PluginApp4initEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::post(bmw::Runnable*)",
+      "name": "_ZN3bmw9PluginApp4postEPNS_8RunnableE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::post(bmw::Runnable*, unsigned int)",
+      "name": "_ZN3bmw9PluginApp4postEPNS_8RunnableEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::post(bmw::Message const&)",
+      "name": "_ZN3bmw9PluginApp4postERKNS_7MessageE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::post(bmw::Message const&, unsigned int)",
+      "name": "_ZN3bmw9PluginApp4postERKNS_7MessageEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::stop()",
+      "name": "_ZN3bmw9PluginApp4stopEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::start()",
+      "name": "_ZN3bmw9PluginApp5startEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::onInit()",
+      "name": "_ZN3bmw9PluginApp6onInitEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::onError(unsigned int, bmw::BasicString<char> const&)",
+      "name": "_ZN3bmw9PluginApp7onErrorEjRKNS_11BasicStringIcEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::stopped()",
+      "name": "_ZN3bmw9PluginApp7stoppedEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::activate()",
+      "name": "_ZN3bmw9PluginApp8activateEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::finalize()",
+      "name": "_ZN3bmw9PluginApp8finalizeEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::PluginApp(bmw::IDispatcher&, bmw::BasicString<char>, bmw::Bundle const&, bmw::Bundle const&)",
+      "name": "_ZN3bmw9PluginAppC1ERNS_11IDispatcherENS_11BasicStringIcEERKNS_6BundleES7_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::PluginApp(bmw::IDispatcher&, bmw::BasicString<char>, bmw::Bundle const&, bmw::Bundle const&)",
+      "name": "_ZN3bmw9PluginAppC2ERNS_11IDispatcherENS_11BasicStringIcEERKNS_6BundleES7_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::~PluginApp()",
+      "name": "_ZN3bmw9PluginAppD0Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::~PluginApp()",
+      "name": "_ZN3bmw9PluginAppD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::~PluginApp()",
+      "name": "_ZN3bmw9PluginAppD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::MessageList::headMessage() const",
+      "name": "_ZNK3bmw11MessageList11headMessageEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::MessageList::nextMessage(bmw::Message*) const",
+      "name": "_ZNK3bmw11MessageList11nextMessageEPNS_7MessageE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::MessageList::prevMessage(bmw::Message*) const",
+      "name": "_ZNK3bmw11MessageList11prevMessageEPNS_7MessageE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::MessageList::tailMessage() const",
+      "name": "_ZNK3bmw11MessageList11tailMessageEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::MessageList::oldestMessage() const",
+      "name": "_ZNK3bmw11MessageList13oldestMessageEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::MessageList::size() const",
+      "name": "_ZNK3bmw11MessageList4sizeEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::MessageList::empty() const",
+      "name": "_ZNK3bmw11MessageList5emptyEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Message::getID() const",
+      "name": "_ZNK3bmw7Message5getIDEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Message::getMap() const",
+      "name": "_ZNK3bmw7Message6getMapEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Message::getData() const",
+      "name": "_ZNK3bmw7Message7getDataEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::getResourceFile(bmw::ResourceType::ResourceTypes) const",
+      "name": "_ZNK3bmw9PluginApp15getResourceFileENS_12ResourceType13ResourceTypesE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PluginApp::getName() const",
+      "name": "_ZNK3bmw9PluginApp7getNameEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "non-virtual thunk to bmw::PluginApp::handleMessage(bmw::Message const&)",
+      "name": "_ZThn4_N3bmw9PluginApp13handleMessageERKNS_7MessageE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "non-virtual thunk to bmw::PluginApp::~PluginApp()",
+      "name": "_ZThn4_N3bmw9PluginAppD0Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "non-virtual thunk to bmw::PluginApp::~PluginApp()",
+      "name": "_ZThn4_N3bmw9PluginAppD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "__bss_start",
+      "type": "NOTYPE",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_btext",
+      "type": "NOTYPE",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_edata",
+      "type": "NOTYPE",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_end",
+      "type": "NOTYPE",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_fini",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_init",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::IPluginApp::~IPluginApp()",
+      "name": "_ZN3bmw10IPluginAppD0Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::IPluginApp::~IPluginApp()",
+      "name": "_ZN3bmw10IPluginAppD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::BasicString<char>::assignCopy(int, char const*)",
+      "name": "_ZN3bmw11BasicStringIcE10assignCopyEiPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::BasicString<char>::BasicString(char const*)",
+      "name": "_ZN3bmw11BasicStringIcEC1EPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::BasicString<char>::BasicString(bmw::BasicString<char> const&)",
+      "name": "_ZN3bmw11BasicStringIcEC1ERKS1_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::BasicString<char>::~BasicString()",
+      "name": "_ZN3bmw11BasicStringIcED1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::BasicString<char>::operator=(bmw::BasicString<char> const&)",
+      "name": "_ZN3bmw11BasicStringIcEaSERKS1_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::MethodClosure0<bmw::PluginApp>::run()",
+      "name": "_ZN3bmw14MethodClosure0INS_9PluginAppEE3runEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::MethodClosure0<bmw::PluginApp>::~MethodClosure0()",
+      "name": "_ZN3bmw14MethodClosure0INS_9PluginAppEED0Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::MethodClosure0<bmw::PluginApp>::~MethodClosure0()",
+      "name": "_ZN3bmw14MethodClosure0INS_9PluginAppEED1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Map<bmw::BasicString<char>, bmw::Delegate<bool, bmw::BasicString<unsigned short> const&, void, void, void> >::newAssoc()",
+      "name": "_ZN3bmw3MapINS_11BasicStringIcEENS_8DelegateIbRKNS1_ItEEvvvEEE8newAssocEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Map<bmw::BasicString<char>, bmw::Delegate<bool, bmw::BasicString<unsigned short> const&, void, void, void> >::removeAll()",
+      "name": "_ZN3bmw3MapINS_11BasicStringIcEENS_8DelegateIbRKNS1_ItEEvvvEEE9removeAllEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Map<bmw::BasicString<char>, bmw::Delegate<bool, bmw::BasicString<unsigned short> const&, void, void, void> >::removeKey(bmw::BasicString<char> const&)",
+      "name": "_ZN3bmw3MapINS_11BasicStringIcEENS_8DelegateIbRKNS1_ItEEvvvEEE9removeKeyERKS2_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Map<bmw::BasicString<char>, bmw::Delegate<bool, bmw::BasicString<unsigned short> const&, void, void, void> >::operator[](bmw::BasicString<char> const&)",
+      "name": "_ZN3bmw3MapINS_11BasicStringIcEENS_8DelegateIbRKNS1_ItEEvvvEEEixERKS2_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Map<bmw::Pair<unsigned int, unsigned int>, bmw::Delegate<bool, bmw::Map<unsigned int, bmw::Variant> const&, void, void, void> >::~Map()",
+      "name": "_ZN3bmw3MapINS_4PairIjjEENS_8DelegateIbRKNS0_IjNS_7VariantEEEvvvEEED1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Map<bmw::Pair<unsigned int, unsigned int>, bmw::Delegate<bool, bmw::Map<unsigned int, bmw::Variant> const&, void, void, void> >::operator[](bmw::Pair<unsigned int, unsigned int> const&)",
+      "name": "_ZN3bmw3MapINS_4PairIjjEENS_8DelegateIbRKNS0_IjNS_7VariantEEEvvvEEEixERKS2_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Map<bmw::Pair<unsigned int, unsigned int>, bmw::Delegate<bool, bmw::Parcel const&, void, void, void> >::~Map()",
+      "name": "_ZN3bmw3MapINS_4PairIjjEENS_8DelegateIbRKNS_6ParcelEvvvEEED1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Map<bmw::Pair<unsigned int, unsigned int>, bmw::Delegate<bool, bmw::Parcel const&, void, void, void> >::operator[](bmw::Pair<unsigned int, unsigned int> const&)",
+      "name": "_ZN3bmw3MapINS_4PairIjjEENS_8DelegateIbRKNS_6ParcelEvvvEEEixERKS2_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Map<unsigned int, bmw::Variant>::copyFrom(bmw::Map<unsigned int, bmw::Variant> const&)",
+      "name": "_ZN3bmw3MapIjNS_7VariantEE8copyFromERKS2_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Map<unsigned int, bmw::Variant>::newAssoc()",
+      "name": "_ZN3bmw3MapIjNS_7VariantEE8newAssocEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Map<unsigned int, bmw::Variant>::~Map()",
+      "name": "_ZN3bmw3MapIjNS_7VariantEED1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Map<unsigned int, bmw::Variant>::operator[](unsigned int const&)",
+      "name": "_ZN3bmw3MapIjNS_7VariantEEixERKj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Map<unsigned int, bmw::Delegate<bool, bmw::Map<unsigned int, bmw::Variant> const&, void, void, void> >::~Map()",
+      "name": "_ZN3bmw3MapIjNS_8DelegateIbRKNS0_IjNS_7VariantEEEvvvEEED1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Map<unsigned int, bmw::Delegate<bool, bmw::Map<unsigned int, bmw::Variant> const&, void, void, void> >::operator[](unsigned int const&)",
+      "name": "_ZN3bmw3MapIjNS_8DelegateIbRKNS0_IjNS_7VariantEEEvvvEEEixERKj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Map<unsigned int, bmw::Delegate<bool, bmw::Parcel const&, void, void, void> >::~Map()",
+      "name": "_ZN3bmw3MapIjNS_8DelegateIbRKNS_6ParcelEvvvEEED1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Map<unsigned int, bmw::Delegate<bool, bmw::Parcel const&, void, void, void> >::operator[](unsigned int const&)",
+      "name": "_ZN3bmw3MapIjNS_8DelegateIbRKNS_6ParcelEvvvEEEixERKj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Parcel::Parcel(bmw::Parcel const&)",
+      "name": "_ZN3bmw6ParcelC1ERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Variant::~Variant()",
+      "name": "_ZN3bmw7VariantD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Variant::operator=(bmw::Variant const&)",
+      "name": "_ZN3bmw7VariantaSERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Runnable::~Runnable()",
+      "name": "_ZN3bmw8RunnableD0Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Runnable::~Runnable()",
+      "name": "_ZN3bmw8RunnableD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Map<bmw::BasicString<char>, bmw::Delegate<bool, bmw::BasicString<unsigned short> const&, void, void, void> >::getAssocAt(bmw::BasicString<char> const&, unsigned int&) const",
+      "name": "_ZNK3bmw3MapINS_11BasicStringIcEENS_8DelegateIbRKNS1_ItEEvvvEEE10getAssocAtERKS2_Rj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Map<unsigned int, bmw::Delegate<bool, bmw::Parcel const&, void, void, void> >::lookup(unsigned int const&, bmw::Delegate<bool, bmw::Parcel const&, void, void, void>&) const",
+      "name": "_ZNK3bmw3MapIjNS_8DelegateIbRKNS_6ParcelEvvvEEE6lookupERKjRS5_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::BasicString<char>& bmw::Variant::as<bmw::BasicString<char>&>() const",
+      "name": "_ZNK3bmw7Variant2asIRNS_11BasicStringIcEEEET_v",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bool bmw::Variant::is<bmw::BasicString<char> >() const",
+      "name": "_ZNK3bmw7Variant2isINS_11BasicStringIcEEEEbv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo for bmw::IPluginApp",
+      "name": "_ZTIN3bmw10IPluginAppE",
+      "size": 8,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo for bmw::MethodClosure0<bmw::PluginApp>",
+      "name": "_ZTIN3bmw14MethodClosure0INS_9PluginAppEEE",
+      "size": 12,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo for bmw::PluginAppHandler",
+      "name": "_ZTIN3bmw16PluginAppHandlerE",
+      "size": 12,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo for bmw::Runnable",
+      "name": "_ZTIN3bmw8RunnableE",
+      "size": 8,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo for bmw::PluginApp",
+      "name": "_ZTIN3bmw9PluginAppE",
+      "size": 32,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo name for bmw::IPluginApp",
+      "name": "_ZTSN3bmw10IPluginAppE",
+      "size": 19,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo name for bmw::MethodClosure0<bmw::PluginApp>",
+      "name": "_ZTSN3bmw14MethodClosure0INS_9PluginAppEEE",
+      "size": 39,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo name for bmw::PluginAppHandler",
+      "name": "_ZTSN3bmw16PluginAppHandlerE",
+      "size": 25,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo name for bmw::Runnable",
+      "name": "_ZTSN3bmw8RunnableE",
+      "size": 16,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo name for bmw::PluginApp",
+      "name": "_ZTSN3bmw9PluginAppE",
+      "size": 17,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "vtable for bmw::IPluginApp",
+      "name": "_ZTVN3bmw10IPluginAppE",
+      "size": 88,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "vtable for bmw::MethodClosure0<bmw::PluginApp>",
+      "name": "_ZTVN3bmw14MethodClosure0INS_9PluginAppEEE",
+      "size": 20,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "vtable for bmw::PluginAppHandler",
+      "name": "_ZTVN3bmw16PluginAppHandlerE",
+      "size": 28,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "vtable for bmw::Runnable",
+      "name": "_ZTVN3bmw8RunnableE",
+      "size": 20,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "vtable for bmw::PluginApp",
+      "name": "_ZTVN3bmw9PluginAppE",
+      "size": 148,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    }
+  ],
+  "profile": "original-nbt-direct-capture",
+  "provider": "libAppFramework.A.so",
+  "schema_version": 2,
+  "sha256": "3dcbeabc83867bd81cb1d9f27e48f66e936ddb1edecde122da62f8acb7362ccf"
+}

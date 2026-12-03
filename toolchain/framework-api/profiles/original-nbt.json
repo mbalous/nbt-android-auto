@@ -1,0 +1,14 @@
+{
+  "description": "Original-NBT framework exports recovered from the supplied direct head-unit capture.",
+  "profile": "original-nbt-direct-capture",
+  "providers": {
+    "libAppFramework.A.so": "3dcbeabc83867bd81cb1d9f27e48f66e936ddb1edecde122da62f8acb7362ccf",
+    "libCoreFramework.A.so": "64d8e201052efb0975406d5e29df14d53ce382f98c943112c9c9ca5b2387ff91",
+    "liba2i_client.so": "1b493021fcfc958f7910f4021327be60d74af7f74ea4830406db9d08a2f98378",
+    "libimp_sys_most_base_nbt.so.11": "73904c4dec196b70a1d78dca5255306ef3494c2ec07a47117c34d5d382e0cc30",
+    "libsys_dsi_colibry.so.3": "4b681012c80cb4a6abc1978231f9e30ec8182e4ed458ba697e09752db66bb3c3",
+    "libusbdi.so.2": "d24b193de5bb90ced833c013d270f3f549b8e0f0cf1790202bfc9392299c5ac1",
+    "libwal_nvidia.so": "23bc05cd1fe9a72cd4ce0523f46b5b16e81cb4a12490accad98651b5f77af1d5"
+  },
+  "schema_version": 2
+}

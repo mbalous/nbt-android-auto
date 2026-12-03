@@ -1,0 +1,213 @@
+{
+  "elf": {
+    "class": "ELF32",
+    "data": "2's complement, little endian",
+    "machine": "Intel 80386",
+    "needed": [
+      "libc.so.3"
+    ],
+    "soname": "liba2i_client.so"
+  },
+  "exports": [
+    {
+      "binding": "GLOBAL",
+      "name": "A2I_Client_Close",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "A2I_Client_GetBuffer",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "A2I_Client_GetDeviceInformation",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "A2I_Client_GetErrorDescription",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "A2I_Client_GetNotification",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "A2I_Client_GetNotification_AllBuffer",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "A2I_Client_GetSampleRateTransferFlag",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "A2I_Client_Open",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "A2I_Client_Out_Drain",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "A2I_Client_Out_Flush",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "A2I_Client_Out_GetEvent",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "A2I_Client_Out_GetPosition",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "A2I_Client_Out_Pause",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "A2I_Client_Out_Resume",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "A2I_Client_Out_Write",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "A2I_Client_SetVerbose",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "A2I_Client_Start",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "A2I_Client_Stop",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_QNX_info_a2i_client",
+      "size": 256,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "__bss_start",
+      "type": "NOTYPE",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_a2i_client_conf",
+      "size": 12,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_btext",
+      "type": "NOTYPE",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_edata",
+      "type": "NOTYPE",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_end",
+      "type": "NOTYPE",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_fini",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_init",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "error_strings",
+      "size": 96,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "slogb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "slogf",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "slogi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "sr_mapping_array",
+      "size": 128,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "vslogf",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    }
+  ],
+  "profile": "original-nbt-direct-capture",
+  "provider": "liba2i_client.so",
+  "schema_version": 2,
+  "sha256": "1b493021fcfc958f7910f4021327be60d74af7f74ea4830406db9d08a2f98378"
+}

@@ -1,0 +1,77 @@
+# Binary-free original-NBT API development
+
+Developers can discover APIs, compile/link features, and test their own logic without BMW binaries.
+This is a compatibility surface, not a BMW SDK, runtime emulator, or vehicle-safety certification.
+The catalog contains only the seven providers selected in `profiles/original-nbt.json`.
+
+## One tool
+
+```sh
+python3 scripts/framework_api.py check
+python3 scripts/framework_api.py query 'PluginApp::start()' --provider libAppFramework.A.so
+python3 scripts/framework_api.py query --list-providers
+python3 scripts/framework_api.py stubs --output build/api-stubs --provider liba2i_client.so
+python3 -m unittest discover -s scripts -p 'test_framework_api.py' -v
+```
+
+`stubs` writes `<provider>.c` sources. Normal open/SDP-stub builds generate their HMI sources automatically.
+Generated functions trap if called; data objects are size-only placeholders. Never execute, package, or install
+these libraries. Their target SONAME must remain the real provider's name, not the catalog shard filename.
+
+## Adding a feature
+
+1. Query the catalog. An export proves availability in one captured build, not a callable signature.
+2. Use `include/` declarations supported by existing callers, or document new ABI evidence before adding a
+   declaration. C names do not prove parameter types; ordinary C++ mangling does not prove return types.
+3. Keep feature logic testable with a focused fake, following `src/idrive/test_exit_handoff.cpp`.
+   Model only the operations the test needs, assert their effects, and fail on unexpected operations.
+   A fake's success says nothing about BMW behavior, ownership, scheduling, or lifecycle transitions.
+4. Update the plugin's exact `toolchain/hmi-stubs/contract.json` imports when adding an HMI call.
+   `declarations.json:accepted_hmi_imports` is an **independent existing-usage baseline**: changing the consumer
+   contract does not approve the new API. Baseline additions require deliberate maintainer review and evidence.
+5. Build and test offline. New HMI imports outside the baseline require
+   `--allow-experimental-framework-api` both when packaging and when installing (or explicit installer GUI
+   confirmation). These are independent acknowledgements; packaging does not authorize installation.
+   The existing SDP `--allow-qnx-hmi-stubs` requirement still applies separately.
+
+For example, `bmw::PluginApp::post(bmw::Runnable*, unsigned)` is caller-supported, but a new feature must still
+respect the existing Runnable lifetime and HMI dispatch lifecycle. `PluginApp::start()` remains discoverable
+but symbol-only: no reviewed return type or permission to take over the HMI lifecycle is implied.
+
+The gate covers **static HMI framework imports only**. Changes using existing calls, new `dlsym` calls, and
+non-HMI executables still require explicit review and target qualification. Real-library linking is not
+qualification. No API in this catalog certifies a feature safe for vehicle deployment.
+
+## Compact metadata (schema 2)
+
+- `catalog/index.json` maps selected provider names to full SHA-256 identities and shard filenames.
+- `catalog/symbols/<provider>-<first-12-hash-characters>.json` contains the provider/full hash, target architecture,
+  SONAME, dependencies, and exports (raw name, optional demangled display name, type, binding, visibility, object
+  size). The suffix is readable identification; only the full hash establishes the captured build identity.
+  Unsupported/versioned names remain discoverable but are not emitted as guessed C definitions.
+- `profiles/original-nbt.json` pins the selected provider builds. Normal development needs no captured binaries.
+- `declarations.json` ties callable symbols to providers, headers, caller evidence, and shared ABI notes.
+  Its provider hashes bind that evidence and the usage baseline to specific selected builds, so refreshing a
+  firmware profile cannot silently carry old API review to a different build.
+  `caller-supported` means inherited caller evidence, not independent ABI verification; `layout-partial` also
+  warns about incomplete layout/callback assumptions. Symbols absent from this file are intentionally symbol-only.
+  Shared notes record layout, ownership/lifetime, threading/lifecycle, and runtime limitations without repeating
+  the same claims on every method.
+
+Build provenance schema 2 binds the HMI plugin hash to its actual framework imports, unreviewed additions, and
+profile/declaration digests. Packaging rechecks these against the plugin and current metadata. The installer
+validates required metadata and payload hashes before connecting. Missing or old provenance is rejected.
+This is a development-policy guardrail, not an authenticated approval or defense against deliberate metadata edits.
+
+## Maintainer refresh
+
+Only maintainers need a private capture. Update the selected full hashes deliberately, then regenerate:
+
+```sh
+python3 scripts/framework_api.py refresh --source /private/capture
+python3 scripts/framework_api.py refresh --source /private/capture --check
+```
+
+Refresh selects only pinned hashes, never executes input files, and rejects symlinks. No raw bytes, implementation
+code, capture-wide inventories, or local capture paths are committed. Add a provider only when development needs
+it; review independently authored declarations and their provenance before publishing. Refresh does not qualify APIs.

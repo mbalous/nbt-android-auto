@@ -12,6 +12,10 @@ a released installer payload.
   connection attempts or sessions, stopped idle audio-route retries, and rejected MOST sends after a known communication
   loss. The reported deep-sleep regression remains unverified: the activated service still polls USB and holds its
   stock-USB lease.
+- Added a compact, seven-provider framework API catalog, caller-evidenced HMI/A2I declarations and trapping link
+  stubs behind one API tool. Symbol availability, exact plugin imports and accepted existing usage remain separate;
+  new static HMI imports require explicit experimental packaging/install opt-in. This enables binary-free feature
+  development and focused host testing, not BMW runtime emulation or vehicle qualification.
 - Removed obsolete PNG, WAL and USB-file video experiments and their supervisor modes, plus legacy manual
   deployment scripts. Use the current installer and stock-video path instead. The retained Annex-B parser
   comparison is now `scripts/compare_annexb_idle.py`.

@@ -1,0 +1,254 @@
+{
+  "accepted_hmi_imports": {
+    "libAppFramework.A.so": [
+      "_ZN3bmw11BasicStringIcEC1EPKc",
+      "_ZN3bmw11BasicStringIcED1Ev",
+      "_ZN3bmw9PluginApp10addHandlerEjjRKNS_8DelegateIbRKNS_6ParcelEvvvEE",
+      "_ZN3bmw9PluginApp11updateModelEjRKNS_6TextIDE",
+      "_ZN3bmw9PluginApp11updateModelEji",
+      "_ZN3bmw9PluginApp12triggerEventEj",
+      "_ZN3bmw9PluginApp33cdsAddPropertyChangedEventHandlerERNS_11BasicStringIcEEjRKNS_8DelegateIbRKNS1_ItEEvvvEE",
+      "_ZN3bmw9PluginApp4postEPNS_8RunnableEj",
+      "_ZN3bmw9PluginAppC1ERNS_11IDispatcherENS_11BasicStringIcEERKNS_6BundleES7_",
+      "_ZN3bmw9PluginAppD1Ev"
+    ],
+    "libCoreFramework.A.so": [
+      "_ZN3bmw6TextIDC1Ej",
+      "_ZNK3bmw6Parcel8readBoolERb"
+    ]
+  },
+  "apis": {
+    "A2I_Client_Close": {
+      "availability": "caller-supported",
+      "declaration": "int A2I_Client_Close(void**)",
+      "evidence": [
+        "src/android_auto/audio/nbt_a2i_beep.c:main"
+      ],
+      "header": "nbt/a2i_client.h",
+      "notes": "a2i",
+      "provider": "liba2i_client.so",
+      "runtime": "used-by-existing-diagnostic"
+    },
+    "A2I_Client_GetBuffer": {
+      "availability": "caller-supported",
+      "declaration": "int A2I_Client_GetBuffer(void*, void**, size_t*)",
+      "evidence": [
+        "src/android_auto/audio/nbt_a2i_beep.c:main"
+      ],
+      "header": "nbt/a2i_client.h",
+      "notes": "a2i",
+      "provider": "liba2i_client.so",
+      "runtime": "used-by-existing-diagnostic"
+    },
+    "A2I_Client_GetErrorDescription": {
+      "availability": "caller-supported",
+      "declaration": "const char* A2I_Client_GetErrorDescription(int)",
+      "evidence": [
+        "src/android_auto/audio/nbt_a2i_beep.c:main"
+      ],
+      "header": "nbt/a2i_client.h",
+      "notes": "a2i",
+      "provider": "liba2i_client.so",
+      "runtime": "used-by-existing-diagnostic"
+    },
+    "A2I_Client_GetNotification": {
+      "availability": "caller-supported",
+      "declaration": "int A2I_Client_GetNotification(void*)",
+      "evidence": [
+        "src/android_auto/audio/nbt_a2i_beep.c:main"
+      ],
+      "header": "nbt/a2i_client.h",
+      "notes": "a2i",
+      "provider": "liba2i_client.so",
+      "runtime": "used-by-existing-diagnostic"
+    },
+    "A2I_Client_Open": {
+      "availability": "caller-supported",
+      "declaration": "int A2I_Client_Open(void**, const NbtA2IClientConfig*)",
+      "evidence": [
+        "src/android_auto/audio/nbt_a2i_beep.c:main"
+      ],
+      "header": "nbt/a2i_client.h",
+      "notes": "a2i",
+      "provider": "liba2i_client.so",
+      "runtime": "used-by-existing-diagnostic"
+    },
+    "A2I_Client_Out_Write": {
+      "availability": "caller-supported",
+      "declaration": "int A2I_Client_Out_Write(void*, const void*, size_t, uint32_t)",
+      "evidence": [
+        "src/android_auto/audio/nbt_a2i_beep.c:main"
+      ],
+      "header": "nbt/a2i_client.h",
+      "notes": "a2i",
+      "provider": "liba2i_client.so",
+      "runtime": "used-by-existing-diagnostic"
+    },
+    "A2I_Client_Start": {
+      "availability": "caller-supported",
+      "declaration": "int A2I_Client_Start(void*)",
+      "evidence": [
+        "src/android_auto/audio/nbt_a2i_beep.c:main"
+      ],
+      "header": "nbt/a2i_client.h",
+      "notes": "a2i",
+      "provider": "liba2i_client.so",
+      "runtime": "used-by-existing-diagnostic"
+    },
+    "_ZN3bmw11BasicStringIcEC1EPKc": {
+      "availability": "layout-partial",
+      "declaration": "BasicString<char>(const char*)",
+      "evidence": [
+        "src/idrive/aa_entry_plugin.cpp:create"
+      ],
+      "header": "bmw/hmi.hpp",
+      "notes": "hmi",
+      "provider": "libAppFramework.A.so",
+      "runtime": "used-by-existing-plugin"
+    },
+    "_ZN3bmw11BasicStringIcED1Ev": {
+      "availability": "layout-partial",
+      "declaration": "~BasicString<char>()",
+      "evidence": [
+        "src/idrive/aa_entry_plugin.cpp:create"
+      ],
+      "header": "bmw/hmi.hpp",
+      "notes": "hmi",
+      "provider": "libAppFramework.A.so",
+      "runtime": "used-by-existing-plugin"
+    },
+    "_ZN3bmw6TextIDC1Ej": {
+      "availability": "layout-partial",
+      "declaration": "explicit TextID(unsigned id)",
+      "evidence": [
+        "src/idrive/aa_entry_plugin.cpp:381"
+      ],
+      "header": "bmw/hmi.hpp",
+      "notes": "hmi",
+      "provider": "libCoreFramework.A.so",
+      "runtime": "used-by-existing-plugin"
+    },
+    "_ZN3bmw9PluginApp10addHandlerEjjRKNS_8DelegateIbRKNS_6ParcelEvvvEE": {
+      "availability": "layout-partial",
+      "declaration": "void addHandler(unsigned, unsigned, const ActionDelegate&)",
+      "evidence": [
+        "src/idrive/aa_entry_plugin.cpp:create"
+      ],
+      "header": "bmw/hmi.hpp",
+      "notes": "hmi",
+      "provider": "libAppFramework.A.so",
+      "runtime": "used-by-existing-plugin"
+    },
+    "_ZN3bmw9PluginApp11updateModelEjRKNS_6TextIDE": {
+      "availability": "caller-supported",
+      "declaration": "void updateModel(unsigned, const TextID&)",
+      "evidence": [
+        "src/idrive/aa_entry_plugin.cpp:381"
+      ],
+      "header": "bmw/hmi.hpp",
+      "notes": "hmi",
+      "provider": "libAppFramework.A.so",
+      "runtime": "used-by-existing-plugin"
+    },
+    "_ZN3bmw9PluginApp11updateModelEji": {
+      "availability": "caller-supported",
+      "declaration": "void updateModel(unsigned, int)",
+      "evidence": [
+        "src/idrive/aa_entry_plugin.cpp:508"
+      ],
+      "header": "bmw/hmi.hpp",
+      "notes": "hmi",
+      "provider": "libAppFramework.A.so",
+      "runtime": "used-by-existing-plugin"
+    },
+    "_ZN3bmw9PluginApp12triggerEventEj": {
+      "availability": "caller-supported",
+      "declaration": "void triggerEvent(unsigned)",
+      "evidence": [
+        "src/idrive/aa_entry_plugin.cpp:230"
+      ],
+      "header": "bmw/hmi.hpp",
+      "notes": "hmi",
+      "provider": "libAppFramework.A.so",
+      "runtime": "used-by-existing-plugin"
+    },
+    "_ZN3bmw9PluginApp33cdsAddPropertyChangedEventHandlerERNS_11BasicStringIcEEjRKNS_8DelegateIbRKNS1_ItEEvvvEE": {
+      "availability": "layout-partial",
+      "declaration": "void cdsAddPropertyChangedEventHandler(BasicString<char>&, unsigned, const CdsDelegate&)",
+      "evidence": [
+        "src/idrive/aa_entry_plugin.cpp:289"
+      ],
+      "header": "bmw/hmi.hpp",
+      "notes": "hmi",
+      "provider": "libAppFramework.A.so",
+      "runtime": "used-by-existing-plugin"
+    },
+    "_ZN3bmw9PluginApp4postEPNS_8RunnableEj": {
+      "availability": "caller-supported",
+      "declaration": "void post(Runnable*, unsigned)",
+      "evidence": [
+        "src/idrive/aa_entry_plugin.cpp:284"
+      ],
+      "header": "bmw/hmi.hpp",
+      "notes": "hmi",
+      "provider": "libAppFramework.A.so",
+      "runtime": "used-by-existing-plugin"
+    },
+    "_ZN3bmw9PluginAppC1ERNS_11IDispatcherENS_11BasicStringIcEERKNS_6BundleES7_": {
+      "availability": "caller-supported",
+      "declaration": "PluginApp(IDispatcher&, BasicString<char>, const Bundle&, const Bundle&)",
+      "evidence": [
+        "src/idrive/aa_entry_plugin.cpp:create"
+      ],
+      "header": "bmw/hmi.hpp",
+      "notes": "hmi",
+      "provider": "libAppFramework.A.so",
+      "runtime": "used-by-existing-plugin"
+    },
+    "_ZN3bmw9PluginAppD1Ev": {
+      "availability": "caller-supported",
+      "declaration": "~PluginApp()",
+      "evidence": [
+        "src/idrive/aa_entry_plugin.cpp:destroy"
+      ],
+      "header": "bmw/hmi.hpp",
+      "notes": "hmi",
+      "provider": "libAppFramework.A.so",
+      "runtime": "used-by-existing-plugin"
+    },
+    "_ZNK3bmw6Parcel8readBoolERb": {
+      "availability": "caller-supported",
+      "declaration": "bool readBool(bool&) const",
+      "evidence": [
+        "src/idrive/aa_entry_plugin.cpp:396"
+      ],
+      "header": "bmw/hmi.hpp",
+      "notes": "hmi",
+      "provider": "libCoreFramework.A.so",
+      "runtime": "used-by-existing-plugin"
+    }
+  },
+  "notes": {
+    "a2i": {
+      "layout": "Packed original-NBT x86 configuration; unknown fields retain diagnostic values.",
+      "ownership": "Diagnostic opens a handle, obtains a framework-owned buffer and closes via a pointer to the handle.",
+      "runtime": "Diagnostic caller evidence is not qualification of new routing, timing, or lifecycle behavior.",
+      "signature": "Inherited from the existing diagnostic's dlsym call types, not established by C symbol names.",
+      "threading": "Single-threaded diagnostic usage only; concurrent handle access is not established."
+    },
+    "hmi": {
+      "layout": "Original-NBT x86 only. BasicString is one pointer; TextID and PluginApp retain oversized caller storage, not complete recovered class definitions.",
+      "ownership": "Preserve existing caller construction, destruction, delegate and Runnable lifetime patterns; callback ownership is not established generally.",
+      "runtime": "Existing usage is a review baseline, not target qualification for new features or firmware.",
+      "signature": "Inherited declarations match existing repository callers; symbol names do not prove return types.",
+      "threading": "Existing HMI dispatch lifecycle only; thread safety and new lifecycle transitions are not established."
+    }
+  },
+  "profile": "original-nbt-direct-capture",
+  "provider_sha256": {
+    "libAppFramework.A.so": "3dcbeabc83867bd81cb1d9f27e48f66e936ddb1edecde122da62f8acb7362ccf",
+    "libCoreFramework.A.so": "64d8e201052efb0975406d5e29df14d53ce382f98c943112c9c9ca5b2387ff91",
+    "liba2i_client.so": "1b493021fcfc958f7910f4021327be60d74af7f74ea4830406db9d08a2f98378"
+  },
+  "schema_version": 2
+}

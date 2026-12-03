@@ -1,0 +1,2975 @@
+{
+  "elf": {
+    "class": "ELF32",
+    "data": "2's complement, little endian",
+    "machine": "Intel 80386",
+    "needed": [
+      "libbacktrace.so.1",
+      "libsys_colibry.so.4",
+      "libsys_trace_clienttrace.so.4",
+      "libsys_dsi_servicebroker.so.2",
+      "libsys_dsi_trace.so.3",
+      "libsocket.so.3",
+      "libcpp-ne.so.4",
+      "libc.so.3"
+    ],
+    "soname": "libsys_dsi_colibry.so.3"
+  },
+  "exports": [
+    {
+      "binding": "GLOBAL",
+      "demangled": "adopt_iov_pointers(iovec*&, int&, unsigned int)",
+      "name": "_Z18adopt_iov_pointersRP5iovecRij",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIClient::attachInterface()",
+      "name": "_ZN10CDSIClient15attachInterfaceEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIClient::detachInterface(bool)",
+      "name": "_ZN10CDSIClient15detachInterfaceEb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIClient::setNotification(unsigned int)",
+      "name": "_ZN10CDSIClient15setNotificationEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIClient::clearNotification(unsigned int)",
+      "name": "_ZN10CDSIClient17clearNotificationEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIClient::handleDataResponse(CDSIIStream&)",
+      "name": "_ZN10CDSIClient18handleDataResponseER11CDSIIStream",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIClient::removeNotification()",
+      "name": "_ZN10CDSIClient18removeNotificationEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIClient::sendConnectRequest(int, int)",
+      "name": "_ZN10CDSIClient18sendConnectRequestEii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIClient::clearAllNotifications()",
+      "name": "_ZN10CDSIClient21clearAllNotificationsEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIClient::sendConnectRequestTCP(CDSITCPSocket)",
+      "name": "_ZN10CDSIClient21sendConnectRequestTCPE13CDSITCPSocket",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIClient::sendDisconnectRequest()",
+      "name": "_ZN10CDSIClient21sendDisconnectRequestEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIClient::setServerAvailableNotification(int)",
+      "name": "_ZN10CDSIClient30setServerAvailableNotificationEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIClient::CDSIClient(char const*, char const*, int, int)",
+      "name": "_ZN10CDSIClientC1EPKcS1_ii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIClient::CDSIClient(char const*, char const*, int, int)",
+      "name": "_ZN10CDSIClientC2EPKcS1_ii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIClient::~CDSIClient()",
+      "name": "_ZN10CDSIClientD0Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIClient::~CDSIClient()",
+      "name": "_ZN10CDSIClientD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIClient::~CDSIClient()",
+      "name": "_ZN10CDSIClientD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServer::findSessionId(int, SPartyID const&)",
+      "name": "_ZN10CDSIServer13findSessionIdEiRK8SPartyID",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServer::removeSession(int)",
+      "name": "_ZN10CDSIServer13removeSessionEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServer::unblockRequest()",
+      "name": "_ZN10CDSIServer14unblockRequestEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServer::isSessionActive(int)",
+      "name": "_ZN10CDSIServer15isSessionActiveEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServer::prepareResponse(int)",
+      "name": "_ZN10CDSIServer15prepareResponseEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServer::addActiveSession(int)",
+      "name": "_ZN10CDSIServer16addActiveSessionEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServer::sendNotification(unsigned int, DSI::UpdateType, short, short)",
+      "name": "_ZN10CDSIServer16sendNotificationEjN3DSI10UpdateTypeEss",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServer::handleDataRequest(CDSIIStream&)",
+      "name": "_ZN10CDSIServer17handleDataRequestER11CDSIIStream",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServer::registerInterface(int)",
+      "name": "_ZN10CDSIServer17registerInterfaceEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServer::sendErrorToClient(SPartyID const&, unsigned int, DSI::ResultType, unsigned int)",
+      "name": "_ZN10CDSIServer17sendErrorToClientERK8SPartyIDjN3DSI10ResultTypeEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServer::removeNotification(SPartyID const&, int, unsigned int)",
+      "name": "_ZN10CDSIServer18removeNotificationERK8SPartyIDij",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServer::removeNotification(SPartyID const&, unsigned int)",
+      "name": "_ZN10CDSIServer18removeNotificationERK8SPartyIDj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServer::clearActiveSessions()",
+      "name": "_ZN10CDSIServer19clearActiveSessionsEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServer::unregisterInterface()",
+      "name": "_ZN10CDSIServer19unregisterInterfaceEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServer::findClientConnection(SPartyID const&, CDSIServer::ClientConnection&)",
+      "name": "_ZN10CDSIServer20findClientConnectionERK8SPartyIDRNS_16ClientConnectionE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServer::handleClientDetached(unsigned int)",
+      "name": "_ZN10CDSIServer20handleClientDetachedEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServer::handleConnectRequest(CDSIIStream&, int, CDSIChannel&)",
+      "name": "_ZN10CDSIServer20handleConnectRequestER11CDSIIStreamiR11CDSIChannel",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServer::processInternalEvent(int, void*)",
+      "name": "_ZN10CDSIServer20processInternalEventEiPv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServer::registerInterfaceTCP(unsigned int, int)",
+      "name": "_ZN10CDSIServer20registerInterfaceTCPEji",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServer::handleConnectRequestTCP(DSI::MessageHeader const&, CDSITCPSocket)",
+      "name": "_ZN10CDSIServer23handleConnectRequestTCPERKN3DSI13MessageHeaderE13CDSITCPSocket",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServer::handleDisconnectRequest(SPartyID&)",
+      "name": "_ZN10CDSIServer23handleDisconnectRequestER8SPartyID",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServer::removeSessionNotifications(int)",
+      "name": "_ZN10CDSIServer26removeSessionNotificationsEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServer::cleanup()",
+      "name": "_ZN10CDSIServer7cleanupEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServer::CDSIServer(char const*, char const*, int, int, bool, bool)",
+      "name": "_ZN10CDSIServerC1EPKcS1_iibb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServer::CDSIServer(char const*, char const*, int, int, bool, bool)",
+      "name": "_ZN10CDSIServerC2EPKcS1_iibb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServer::~CDSIServer()",
+      "name": "_ZN10CDSIServerD0Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServer::~CDSIServer()",
+      "name": "_ZN10CDSIServerD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServer::~CDSIServer()",
+      "name": "_ZN10CDSIServerD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIChannel::attach(int, int, int, int)",
+      "name": "_ZN11CDSIChannel6attachEiiii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIChannel::create()",
+      "name": "_ZN11CDSIChannel6createEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIChannel::detach()",
+      "name": "_ZN11CDSIChannel6detachEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIChannel::destroy()",
+      "name": "_ZN11CDSIChannel7destroyEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIChannel::CDSIChannel()",
+      "name": "_ZN11CDSIChannelC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIChannel::CDSIChannel()",
+      "name": "_ZN11CDSIChannelC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIIStream::receive(int)",
+      "name": "_ZN11CDSIIStream7receiveEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIIStream::CDSIIStream(CDSIChannel&)",
+      "name": "_ZN11CDSIIStreamC1ER11CDSIChannel",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIIStream::CDSIIStream()",
+      "name": "_ZN11CDSIIStreamC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIIStream::CDSIIStream(CDSIChannel&)",
+      "name": "_ZN11CDSIIStreamC2ER11CDSIChannel",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIIStream::CDSIIStream()",
+      "name": "_ZN11CDSIIStreamC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIIStream::~CDSIIStream()",
+      "name": "_ZN11CDSIIStreamD0Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIIStream::~CDSIIStream()",
+      "name": "_ZN11CDSIIStreamD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIIStream::~CDSIIStream()",
+      "name": "_ZN11CDSIIStreamD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIOStream::send(int)",
+      "name": "_ZN11CDSIOStream4sendEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIOStream::sendTCP(int)",
+      "name": "_ZN11CDSIOStream7sendTCPEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIOStream::sendType(char const*, char const*, int, int, char const*, unsigned short)",
+      "name": "_ZN11CDSIOStream8sendTypeEPKcS1_iiS1_t",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIOStream::sendType(char const*, char const*, int, int, char const*, unsigned short, unsigned int)",
+      "name": "_ZN11CDSIOStream8sendTypeEPKcS1_iiS1_tj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIOStream::sendType(char const*, int, int, char const*, unsigned short)",
+      "name": "_ZN11CDSIOStream8sendTypeEPKciiS1_t",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIOStream::CDSIOStream(CDSIChannel&, CDSITCPSocket&, DSI::ResultType, DSI::Command, unsigned int, int, SPartyID const&, SPartyID const&)",
+      "name": "_ZN11CDSIOStreamC1ER11CDSIChannelR13CDSITCPSocketN3DSI10ResultTypeENS4_7CommandEjiRK8SPartyIDS9_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIOStream::CDSIOStream(CDSIChannel&, CDSITCPSocket&, DSI::RequestType, DSI::Command, unsigned int, SPartyID const&, SPartyID const&, int)",
+      "name": "_ZN11CDSIOStreamC1ER11CDSIChannelR13CDSITCPSocketN3DSI11RequestTypeENS4_7CommandEjRK8SPartyIDS9_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIOStream::CDSIOStream()",
+      "name": "_ZN11CDSIOStreamC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIOStream::CDSIOStream(CDSIChannel&, CDSITCPSocket&, DSI::ResultType, DSI::Command, unsigned int, int, SPartyID const&, SPartyID const&)",
+      "name": "_ZN11CDSIOStreamC2ER11CDSIChannelR13CDSITCPSocketN3DSI10ResultTypeENS4_7CommandEjiRK8SPartyIDS9_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIOStream::CDSIOStream(CDSIChannel&, CDSITCPSocket&, DSI::RequestType, DSI::Command, unsigned int, SPartyID const&, SPartyID const&, int)",
+      "name": "_ZN11CDSIOStreamC2ER11CDSIChannelR13CDSITCPSocketN3DSI11RequestTypeENS4_7CommandEjRK8SPartyIDS9_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIOStream::CDSIOStream()",
+      "name": "_ZN11CDSIOStreamC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIOStream::~CDSIOStream()",
+      "name": "_ZN11CDSIOStreamD0Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIOStream::~CDSIOStream()",
+      "name": "_ZN11CDSIOStreamD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIOStream::~CDSIOStream()",
+      "name": "_ZN11CDSIOStreamD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSITCPSocket::setNoDelay(bool)",
+      "name": "_ZN13CDSITCPSocket10setNoDelayEb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSITCPSocket::getPeerName(char*, int, unsigned short*)",
+      "name": "_ZN13CDSITCPSocket11getPeerNameEPciPt",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSITCPSocket::isConnected()",
+      "name": "_ZN13CDSITCPSocket11isConnectedEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSITCPSocket::getLocalPort()",
+      "name": "_ZN13CDSITCPSocket12getLocalPortEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSITCPSocket::setRecvTimeout(unsigned int)",
+      "name": "_ZN13CDSITCPSocket14setRecvTimeoutEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSITCPSocket::setSendTimeout(unsigned int)",
+      "name": "_ZN13CDSITCPSocket14setSendTimeoutEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSITCPSocket::recv(void*, int)",
+      "name": "_ZN13CDSITCPSocket4recvEPvi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSITCPSocket::send(iovec const*, int, int)",
+      "name": "_ZN13CDSITCPSocket4sendEPK5iovecii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSITCPSocket::send(void const*, int, int)",
+      "name": "_ZN13CDSITCPSocket4sendEPKvii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSITCPSocket::close()",
+      "name": "_ZN13CDSITCPSocket5closeEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSITCPSocket::accept(CDSITCPSocket&)",
+      "name": "_ZN13CDSITCPSocket6acceptERS_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSITCPSocket::create(int, unsigned int)",
+      "name": "_ZN13CDSITCPSocket6createEij",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSITCPSocket::select(THBVector<CDSITCPSocket> const&, int)",
+      "name": "_ZN13CDSITCPSocket6selectERK9THBVectorIS_Ei",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSITCPSocket::connect(char const*, int)",
+      "name": "_ZN13CDSITCPSocket7connectEPKci",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSITCPSocket::connect(unsigned int, int)",
+      "name": "_ZN13CDSITCPSocket7connectEji",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSITCPSocket::isValid()",
+      "name": "_ZN13CDSITCPSocket7isValidEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSITCPSocket::CDSITCPSocket(int)",
+      "name": "_ZN13CDSITCPSocketC1Ei",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSITCPSocket::CDSITCPSocket()",
+      "name": "_ZN13CDSITCPSocketC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSITCPSocket::CDSITCPSocket(int)",
+      "name": "_ZN13CDSITCPSocketC2Ei",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSITCPSocket::CDSITCPSocket()",
+      "name": "_ZN13CDSITCPSocketC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSITCPSocket::~CDSITCPSocket()",
+      "name": "_ZN13CDSITCPSocketD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSITCPSocket::~CDSITCPSocket()",
+      "name": "_ZN13CDSITCPSocketD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIConnection::findClient(SPartyID const&)",
+      "name": "_ZN14CDSIConnection10findClientERK8SPartyID",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIConnection::findClient(int)",
+      "name": "_ZN14CDSIConnection10findClientEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIConnection::findServer(SPartyID const&)",
+      "name": "_ZN14CDSIConnection10findServerERK8SPartyID",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIConnection::findServer(int)",
+      "name": "_ZN14CDSIConnection10findServerEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIConnection::senderLoop()",
+      "name": "_ZN14CDSIConnection10senderLoopEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIConnection::setAPSMode(int, char const*)",
+      "name": "_ZN14CDSIConnection10setAPSModeEiPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIConnection::armionotify()",
+      "name": "_ZN14CDSIConnection11armionotifyEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIConnection::handlePulse(_pulse&)",
+      "name": "_ZN14CDSIConnection11handlePulseER6_pulse",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIConnection::receiverLoop()",
+      "name": "_ZN14CDSIConnection12receiverLoopEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIConnection::handleMessage(CDSIIStream&)",
+      "name": "_ZN14CDSIConnection13handleMessageER11CDSIIStream",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIConnection::receiverLoopTCP()",
+      "name": "_ZN14CDSIConnection15receiverLoopTCPEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIConnection::postInternalEvent(int, int, int, void*)",
+      "name": "_ZN14CDSIConnection17postInternalEventEiiiPv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIConnection::sendInternalEvent(int, int, int, void*)",
+      "name": "_ZN14CDSIConnection17sendInternalEventEiiiPv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIConnection::handleNewNetworkInterface(void*, unsigned int, void*)",
+      "name": "_ZN14CDSIConnection25handleNewNetworkInterfaceEPvjS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIConnection::handleNewNetworkInterface(unsigned int, void*)",
+      "name": "_ZN14CDSIConnection25handleNewNetworkInterfaceEjPv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIConnection::add(CDSIClient&)",
+      "name": "_ZN14CDSIConnection3addER10CDSIClient",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIConnection::add(CDSIServer&)",
+      "name": "_ZN14CDSIConnection3addER10CDSIServer",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIConnection::run()",
+      "name": "_ZN14CDSIConnection3runEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIConnection::stop(int)",
+      "name": "_ZN14CDSIConnection4stopEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIConnection::start(void (*)())",
+      "name": "_ZN14CDSIConnection5startEPFvvE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIConnection::start()",
+      "name": "_ZN14CDSIConnection5startEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIConnection::remove(CDSIClient&)",
+      "name": "_ZN14CDSIConnection6removeER10CDSIClient",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIConnection::remove(CDSIServer&)",
+      "name": "_ZN14CDSIConnection6removeER10CDSIServer",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIConnection::ionotify(CDSIConnection::IONotify*, int, int, int, int)",
+      "name": "_ZN14CDSIConnection8ionotifyEPNS_8IONotifyEiiii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIConnection::startTCP()",
+      "name": "_ZN14CDSIConnection8startTCPEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIConnection::CDSIConnection()",
+      "name": "_ZN14CDSIConnectionC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIConnection::CDSIConnection()",
+      "name": "_ZN14CDSIConnectionC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIConnection::~CDSIConnection()",
+      "name": "_ZN14CDSIConnectionD0Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIConnection::~CDSIConnection()",
+      "name": "_ZN14CDSIConnectionD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIConnection::~CDSIConnection()",
+      "name": "_ZN14CDSIConnectionD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIStreamBase::setCapacity(unsigned int)",
+      "name": "_ZN14CDSIStreamBase11setCapacityEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIStreamBase::load(void const*, unsigned int)",
+      "name": "_ZN14CDSIStreamBase4loadEPKvj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIStreamBase::close()",
+      "name": "_ZN14CDSIStreamBase5closeEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIStreamBase::reset(unsigned int)",
+      "name": "_ZN14CDSIStreamBase5resetEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIStreamBase::CDSIStreamBase()",
+      "name": "_ZN14CDSIStreamBaseC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIStreamBase::CDSIStreamBase()",
+      "name": "_ZN14CDSIStreamBaseC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIStreamBase::~CDSIStreamBase()",
+      "name": "_ZN14CDSIStreamBaseD0Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIStreamBase::~CDSIStreamBase()",
+      "name": "_ZN14CDSIStreamBaseD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIStreamBase::~CDSIStreamBase()",
+      "name": "_ZN14CDSIStreamBaseD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSITCPIStream::receive()",
+      "name": "_ZN14CDSITCPIStream7receiveEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSITCPIStream::CDSITCPIStream(DSI::MessageHeader const&, CDSITCPSocket&)",
+      "name": "_ZN14CDSITCPIStreamC1ERKN3DSI13MessageHeaderER13CDSITCPSocket",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSITCPIStream::CDSITCPIStream(DSI::MessageHeader const&, CDSITCPSocket&)",
+      "name": "_ZN14CDSITCPIStreamC2ERKN3DSI13MessageHeaderER13CDSITCPSocket",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServicebroker::GetSBHandle()",
+      "name": "_ZN17CDSIServicebroker11GetSBHandleEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServicebroker::closeHandle()",
+      "name": "_ZN17CDSIServicebroker11closeHandleEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServicebroker::mSBAccessLock",
+      "name": "_ZN17CDSIServicebroker13mSBAccessLockE",
+      "size": 8,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServicebroker::attachInterface(SFNDInterfaceDescription&, SConnectionInfo&)",
+      "name": "_ZN17CDSIServicebroker15attachInterfaceER24SFNDInterfaceDescriptionR15SConnectionInfo",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServicebroker::detachInterface(SPartyID const&)",
+      "name": "_ZN17CDSIServicebroker15detachInterfaceERK8SPartyID",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServicebroker::clearNotification(unsigned int)",
+      "name": "_ZN17CDSIServicebroker17clearNotificationEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServicebroker::registerInterface(CDSIServer&, int, CHBString const&)",
+      "name": "_ZN17CDSIServicebroker17registerInterfaceER10CDSIServeriRK9CHBString",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServicebroker::registerInterface(THBPtrVector<CDSIServer>&, int)",
+      "name": "_ZN17CDSIServicebroker17registerInterfaceER12THBPtrVectorI10CDSIServerEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServicebroker::attachInterfaceTCP(SFNDInterfaceDescription&, STCPConnectionInfo&)",
+      "name": "_ZN17CDSIServicebroker18attachInterfaceTCPER24SFNDInterfaceDescriptionR18STCPConnectionInfo",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServicebroker::unregisterInterface(SPartyID const&)",
+      "name": "_ZN17CDSIServicebroker19unregisterInterfaceERK8SPartyID",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServicebroker::registerInterfaceTCP(CDSIServer&, unsigned int, unsigned int)",
+      "name": "_ZN17CDSIServicebroker20registerInterfaceTCPER10CDSIServerjj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServicebroker::setClientDetachNotification(SPartyID const&, int, unsigned int)",
+      "name": "_ZN17CDSIServicebroker27setClientDetachNotificationERK8SPartyIDij",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServicebroker::setServerAvailableNotification(SFNDInterfaceDescription&, int, int)",
+      "name": "_ZN17CDSIServicebroker30setServerAvailableNotificationER24SFNDInterfaceDescriptionii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServicebroker::setServerDisconnectNotification(SPartyID const&, int, unsigned int)",
+      "name": "_ZN17CDSIServicebroker31setServerDisconnectNotificationERK8SPartyIDij",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServicebroker::mSBHandle",
+      "name": "_ZN17CDSIServicebroker9mSBHandleE",
+      "size": 4,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServicebroker::CDSIServicebroker()",
+      "name": "_ZN17CDSIServicebrokerC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServicebroker::CDSIServicebroker()",
+      "name": "_ZN17CDSIServicebrokerC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServicebroker::~CDSIServicebroker()",
+      "name": "_ZN17CDSIServicebrokerD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIServicebroker::~CDSIServicebroker()",
+      "name": "_ZN17CDSIServicebrokerD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "DSIServiceRegistry::add(SPartyID const&, CHBString const&, int, int)",
+      "name": "_ZN18DSIServiceRegistry3addERK8SPartyIDRK9CHBStringii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "DSIServiceRegistry::get(SPartyID const&, CHBString&, int&, int&)",
+      "name": "_ZN18DSIServiceRegistry3getERK8SPartyIDR9CHBStringRiS5_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "DSIServiceRegistry::remove(SPartyID const&)",
+      "name": "_ZN18DSIServiceRegistry6removeERK8SPartyID",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "DSI::setLogLevel(unsigned int)",
+      "name": "_ZN3DSI11setLogLevelEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "DSI::MessageHeader::clear()",
+      "name": "_ZN3DSI13MessageHeader5clearEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "DSI::MessageHeader::MessageHeader()",
+      "name": "_ZN3DSI13MessageHeaderC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "DSI::MessageHeader::MessageHeader()",
+      "name": "_ZN3DSI13MessageHeaderC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "DSI::getLocalIpAddress()",
+      "name": "_ZN3DSI17getLocalIpAddressEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "DSI::getLocalIpAddressString()",
+      "name": "_ZN3DSI23getLocalIpAddressStringEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "DSI::createId()",
+      "name": "_ZN3DSI8createIdEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "DSI::toString(DSI::ResultType)",
+      "name": "_ZN3DSI8toStringENS_10ResultTypeE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "DSI::toString(DSI::RequestType)",
+      "name": "_ZN3DSI8toStringENS_11RequestTypeE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "DSI::toString(DSI::Command)",
+      "name": "_ZN3DSI8toStringENS_7CommandE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "DSI::toString(DSI::PulseCode)",
+      "name": "_ZN3DSI8toStringENS_9PulseCodeE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "DSILog::initialize()",
+      "name": "_ZN6DSILog10initializeEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "DSILog::setLevel(int)",
+      "name": "_ZN6DSILog8setLevelEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIBase::getUpdateIDString(unsigned int)",
+      "name": "_ZN8CDSIBase17getUpdateIDStringEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIBase::CDSIBase(char const*, char const*, int, int)",
+      "name": "_ZN8CDSIBaseC1EPKcS1_ii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIBase::CDSIBase(char const*, char const*, int, int)",
+      "name": "_ZN8CDSIBaseC2EPKcS1_ii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIBase::~CDSIBase()",
+      "name": "_ZN8CDSIBaseD0Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIBase::~CDSIBase()",
+      "name": "_ZN8CDSIBaseD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSIBase::~CDSIBase()",
+      "name": "_ZN8CDSIBaseD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "CDSITCPSocket::getLocalName(unsigned int&) const",
+      "name": "_ZNK13CDSITCPSocket12getLocalNameERj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "__bss_start",
+      "type": "NOTYPE",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_btext",
+      "type": "NOTYPE",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_edata",
+      "type": "NOTYPE",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_end",
+      "type": "NOTYPE",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_fini",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_init",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "gsTraceServerScopeDef_sys_colibry_dsi_CDSIClient_global",
+      "size": 16,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "gsTraceServerScopeDef_sys_colibry_dsi_CDSIClient_handleDataResponse",
+      "size": 16,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "gsTraceServerScopeDef_sys_colibry_dsi_CDSIConnection_aps",
+      "size": 16,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "gsTraceServerScopeDef_sys_colibry_dsi_CDSIConnection_global",
+      "size": 16,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "gsTraceServerScopeDef_sys_colibry_dsi_CDSIConnection_handleMessage",
+      "size": 16,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "gsTraceServerScopeDef_sys_colibry_dsi_CDSIConnection_handlePulse",
+      "size": 16,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "gsTraceServerScopeDef_sys_colibry_dsi_CDSIConnection_ionotify",
+      "size": 16,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "gsTraceServerScopeDef_sys_colibry_dsi_CDSIConnection_receiverLoop",
+      "size": 16,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "gsTraceServerScopeDef_sys_colibry_dsi_CDSIConnection_receiverLoopTCP",
+      "size": 16,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "gsTraceServerScopeDef_sys_colibry_dsi_CDSIConnection_senderLoop",
+      "size": 16,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "gsTraceServerScopeDef_sys_colibry_dsi_CDSIIStream_receive",
+      "size": 16,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "gsTraceServerScopeDef_sys_colibry_dsi_CDSIOStream_send",
+      "size": 16,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "gsTraceServerScopeDef_sys_colibry_dsi_CDSIServer_global",
+      "size": 16,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "gsTraceServerScopeDef_sys_colibry_dsi_CDSIServer_handleDataRequest",
+      "size": 16,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "gsTraceServerScopeDef_sys_colibry_dsi_CDSIServer_removeNotification",
+      "size": 16,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "gsTraceServerScopeDef_sys_colibry_dsi_CDSIServer_sendNotification",
+      "size": 16,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "gsTraceServerScopeDef_sys_colibry_dsi_CDSIServicebroker_global",
+      "size": 16,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "gsTraceServerScopeDef_sys_colibry_dsi_CDSITCPIStream_receive",
+      "size": 16,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "gsTraceServerScopeDef_sys_colibry_dsi_CDSITCPSocket_global",
+      "size": 16,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "CDSIClient::processInternalEvent(int, void*)",
+      "name": "_ZN10CDSIClient20processInternalEventEiPv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "CDSIClient::cleanup()",
+      "name": "_ZN10CDSIClient7cleanupEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "CDSIServer::ClientConnection::ClientConnection()",
+      "name": "_ZN10CDSIServer16ClientConnectionC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void CDSIOStream::write<int>(int const&)",
+      "name": "_ZN11CDSIOStream5writeIiEEvRKT_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "int HBAlgorithm::lowerBound<THBPair<int, CDSIServer::Notification>, THBPair<int, CDSIServer::Notification>, THBMapCmp<int, CDSIServer::Notification, THBBefore<int> > >(THBPair<int, CDSIServer::Notification> const*, int, THBPair<int, CDSIServer::Notification> const&, THBMapCmp<int, CDSIServer::Notification, THBBefore<int> >)",
+      "name": "_ZN11HBAlgorithm10lowerBoundI7THBPairIiN10CDSIServer12NotificationEES4_9THBMapCmpIiS3_9THBBeforeIiEEEEiPKT_iRKT0_T1_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "int HBAlgorithm::lowerBound<THBPair<unsigned int, DSIServiceRegistry::SRegistryData>, THBPair<unsigned int, DSIServiceRegistry::SRegistryData>, THBMapCmp<unsigned int, DSIServiceRegistry::SRegistryData, THBBefore<unsigned int> > >(THBPair<unsigned int, DSIServiceRegistry::SRegistryData> const*, int, THBPair<unsigned int, DSIServiceRegistry::SRegistryData> const&, THBMapCmp<unsigned int, DSIServiceRegistry::SRegistryData, THBBefore<unsigned int> >)",
+      "name": "_ZN11HBAlgorithm10lowerBoundI7THBPairIjN18DSIServiceRegistry13SRegistryDataEES4_9THBMapCmpIjS3_9THBBeforeIjEEEEiPKT_iRKT0_T1_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBPtrVector<CDSIClient>::remove(CDSIClient*)",
+      "name": "_ZN12THBPtrVectorI10CDSIClientE6removeEPS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBPtrVector<CDSIClient>::push_back(CDSIClient*)",
+      "name": "_ZN12THBPtrVectorI10CDSIClientE9push_backEPS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBPtrVector<CDSIServer>::remove(CDSIServer*)",
+      "name": "_ZN12THBPtrVectorI10CDSIServerE6removeEPS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBPtrVector<CDSIServer>::push_back(CDSIServer*)",
+      "name": "_ZN12THBPtrVectorI10CDSIServerE9push_backEPS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "CDSITCPSocket::getLastError()",
+      "name": "_ZN13CDSITCPSocket12getLastErrorEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "CHBRamwatcher::isEnabled()",
+      "name": "_ZN13CHBRamwatcher9isEnabledEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "CHBThreadCtrl::IRunnable::~IRunnable()",
+      "name": "_ZN13CHBThreadCtrl9IRunnableD0Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "CHBThreadCtrl::IRunnable::~IRunnable()",
+      "name": "_ZN13CHBThreadCtrl9IRunnableD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "CDSIConnection::CDSIPrivate::CDSIPrivate()",
+      "name": "_ZN14CDSIConnection11CDSIPrivateC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "CDSIConnection::CDSIPrivate::~CDSIPrivate()",
+      "name": "_ZN14CDSIConnection11CDSIPrivateD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "CDSIConnection::getIPPort()",
+      "name": "_ZN14CDSIConnection9getIPPortEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "CDSITCPIStream::~CDSITCPIStream()",
+      "name": "_ZN14CDSITCPIStreamD0Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "CDSITCPIStream::~CDSITCPIStream()",
+      "name": "_ZN14CDSITCPIStreamD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "CHBTraceHelper::getInstance()",
+      "name": "_ZN14CHBTraceHelper11getInstanceEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "HBChannelAccess::errorReply(int, int)",
+      "name": "_ZN15HBChannelAccess10errorReplyEii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "HBChannelAccess::read(int, void*, int, int)",
+      "name": "_ZN15HBChannelAccess4readEiPvii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "HBChannelAccess::attachEx(int&, int const&, int, unsigned int, char const*)",
+      "name": "_ZN15HBChannelAccess8attachExERiRKiijPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "HBChannelAccess::sendPulse(int const&, signed char, int)",
+      "name": "_ZN15HBChannelAccess9sendPulseERKiai",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBSortedVector<THBPair<int, CDSIServer::Notification>, THBMapCmp<int, CDSIServer::Notification, THBBefore<int> > >::insert(THBPair<int, CDSIServer::Notification> const&)",
+      "name": "_ZN15THBSortedVectorI7THBPairIiN10CDSIServer12NotificationEE9THBMapCmpIiS2_9THBBeforeIiEEE6insertERKS3_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBSortedVector<THBPair<unsigned int, DSIServiceRegistry::SRegistryData>, THBMapCmp<unsigned int, DSIServiceRegistry::SRegistryData, THBBefore<unsigned int> > >::insert(THBPair<unsigned int, DSIServiceRegistry::SRegistryData> const&)",
+      "name": "_ZN15THBSortedVectorI7THBPairIjN18DSIServiceRegistry13SRegistryDataEE9THBMapCmpIjS2_9THBBeforeIjEEE6insertERKS3_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "CMulticoreConsole::write(void const*, unsigned int, bool)",
+      "name": "_ZN17CMulticoreConsole5writeEPKvjb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "HBOperatingSystem::getLastError()",
+      "name": "_ZN17HBOperatingSystem12getLastErrorEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "HBOperatingSystem::setLastError(int)",
+      "name": "_ZN17HBOperatingSystem12setLastErrorEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "CHBCriticalSection::lock()",
+      "name": "_ZN18CHBCriticalSection4lockEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "CHBCriticalSection::unlock()",
+      "name": "_ZN18CHBCriticalSection6unlockEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "DSIServiceRegistry::SRegistryData::SRegistryData(DSIServiceRegistry::SRegistryData const&)",
+      "name": "_ZN18DSIServiceRegistry13SRegistryDataC1ERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "DSIServiceRegistry::SRegistryData::operator=(DSIServiceRegistry::SRegistryData const&)",
+      "name": "_ZN18DSIServiceRegistry13SRegistryDataaSERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void CHBVectorHelperSimple::construct<CDSIConnection::CDSIPrivate::eSocketType>(CDSIConnection::CDSIPrivate::eSocketType*, CDSIConnection::CDSIPrivate::eSocketType const*, int)",
+      "name": "_ZN21CHBVectorHelperSimple9constructIN14CDSIConnection11CDSIPrivate11eSocketTypeEEEvPT_PKS4_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void CHBVectorHelperSimple::construct<void*>(void**, void* const*, int)",
+      "name": "_ZN21CHBVectorHelperSimple9constructIPvEEvPT_PKS2_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void CHBVectorHelperSimple::construct<int>(int*, int const*, int)",
+      "name": "_ZN21CHBVectorHelperSimple9constructIiEEvPT_PKS1_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void CHBVectorHelperComplex::destruct<CDSITCPSocket>(CDSITCPSocket*, int)",
+      "name": "_ZN22CHBVectorHelperComplex8destructI13CDSITCPSocketEEvPT_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void CHBVectorHelperComplex::destruct<THBPair<unsigned int, DSIServiceRegistry::SRegistryData> >(THBPair<unsigned int, DSIServiceRegistry::SRegistryData>*, int)",
+      "name": "_ZN22CHBVectorHelperComplex8destructI7THBPairIjN18DSIServiceRegistry13SRegistryDataEEEEvPT_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void CHBVectorHelperComplex::destruct<CDSIServer::ClientConnection>(CDSIServer::ClientConnection*, int)",
+      "name": "_ZN22CHBVectorHelperComplex8destructIN10CDSIServer16ClientConnectionEEEvPT_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void CHBVectorHelperComplex::construct<CDSITCPSocket>(CDSITCPSocket*, CDSITCPSocket const*, int)",
+      "name": "_ZN22CHBVectorHelperComplex9constructI13CDSITCPSocketEEvPT_PKS2_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void CHBVectorHelperComplex::construct<THBPair<int, CDSIServer::Notification> >(THBPair<int, CDSIServer::Notification>*, THBPair<int, CDSIServer::Notification> const*, int)",
+      "name": "_ZN22CHBVectorHelperComplex9constructI7THBPairIiN10CDSIServer12NotificationEEEEvPT_PKS5_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void CHBVectorHelperComplex::construct<THBPair<unsigned int, DSIServiceRegistry::SRegistryData> >(THBPair<unsigned int, DSIServiceRegistry::SRegistryData>*, THBPair<unsigned int, DSIServiceRegistry::SRegistryData> const*, int)",
+      "name": "_ZN22CHBVectorHelperComplex9constructI7THBPairIjN18DSIServiceRegistry13SRegistryDataEEEEvPT_PKS5_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void CHBVectorHelperComplex::construct<CDSIServer::SessionData>(CDSIServer::SessionData*, CDSIServer::SessionData const*, int)",
+      "name": "_ZN22CHBVectorHelperComplex9constructIN10CDSIServer11SessionDataEEEvPT_PKS3_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void CHBVectorHelperComplex::construct<CDSIServer::Notification>(CDSIServer::Notification*, CDSIServer::Notification const*, int)",
+      "name": "_ZN22CHBVectorHelperComplex9constructIN10CDSIServer12NotificationEEEvPT_PKS3_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void CHBVectorHelperComplex::construct<CDSIServer::ClientConnection>(CDSIServer::ClientConnection*, CDSIServer::ClientConnection const*, int)",
+      "name": "_ZN22CHBVectorHelperComplex9constructIN10CDSIServer16ClientConnectionEEEvPT_PKS3_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void CHBVectorHelperComplex::construct<CDSIConnection::SIONotifyData>(CDSIConnection::SIONotifyData*, CDSIConnection::SIONotifyData const*, int)",
+      "name": "_ZN22CHBVectorHelperComplex9constructIN14CDSIConnection13SIONotifyDataEEEvPT_PKS3_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBArrayDeleteDeletionPolicy<char>::destruct(char*)",
+      "name": "_ZN28THBArrayDeleteDeletionPolicyIcE8destructEPc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void HB::copy<CDSITCPSocket>(CDSITCPSocket*, CDSITCPSocket const*, int)",
+      "name": "_ZN2HB4copyI13CDSITCPSocketEEvPT_PKS2_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void HB::copy<THBPair<int, CDSIServer::Notification> >(THBPair<int, CDSIServer::Notification>*, THBPair<int, CDSIServer::Notification> const*, int)",
+      "name": "_ZN2HB4copyI7THBPairIiN10CDSIServer12NotificationEEEEvPT_PKS5_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void HB::copy<THBPair<unsigned int, DSIServiceRegistry::SRegistryData> >(THBPair<unsigned int, DSIServiceRegistry::SRegistryData>*, THBPair<unsigned int, DSIServiceRegistry::SRegistryData> const*, int)",
+      "name": "_ZN2HB4copyI7THBPairIjN18DSIServiceRegistry13SRegistryDataEEEEvPT_PKS5_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void HB::copy<CDSIServer::SessionData>(CDSIServer::SessionData*, CDSIServer::SessionData const*, int)",
+      "name": "_ZN2HB4copyIN10CDSIServer11SessionDataEEEvPT_PKS3_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void HB::copy<CDSIServer::Notification>(CDSIServer::Notification*, CDSIServer::Notification const*, int)",
+      "name": "_ZN2HB4copyIN10CDSIServer12NotificationEEEvPT_PKS3_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void HB::copy<CDSIServer::ClientConnection>(CDSIServer::ClientConnection*, CDSIServer::ClientConnection const*, int)",
+      "name": "_ZN2HB4copyIN10CDSIServer16ClientConnectionEEEvPT_PKS3_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void HB::copy<CDSIConnection::CDSIPrivate::eSocketType>(CDSIConnection::CDSIPrivate::eSocketType*, CDSIConnection::CDSIPrivate::eSocketType const*, int)",
+      "name": "_ZN2HB4copyIN14CDSIConnection11CDSIPrivate11eSocketTypeEEEvPT_PKS4_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void HB::copy<CDSIConnection::SIONotifyData>(CDSIConnection::SIONotifyData*, CDSIConnection::SIONotifyData const*, int)",
+      "name": "_ZN2HB4copyIN14CDSIConnection13SIONotifyDataEEEvPT_PKS3_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void HB::copy<void*>(void**, void* const*, int)",
+      "name": "_ZN2HB4copyIPvEEvPT_PKS2_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void HB::copy<int>(int*, int const*, int)",
+      "name": "_ZN2HB4copyIiEEvPT_PKS1_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBOperatorDeleteDeletionPolicy<CDSIIStream>::destruct(CDSIIStream*)",
+      "name": "_ZN31THBOperatorDeleteDeletionPolicyI11CDSIIStreamE8destructEPS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBOperatorDeleteDeletionPolicy<CDSITCPIStream>::destruct(CDSITCPIStream*)",
+      "name": "_ZN31THBOperatorDeleteDeletionPolicyI14CDSITCPIStreamE8destructEPS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "DSI::ConnectRequestInfo::clear()",
+      "name": "_ZN3DSI18ConnectRequestInfo5clearEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "DSI::EventInfo::clear()",
+      "name": "_ZN3DSI9EventInfo5clearEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBMap<int, CDSIServer::Notification, THBBefore<int> >::insert(int const&, CDSIServer::Notification const&)",
+      "name": "_ZN6THBMapIiN10CDSIServer12NotificationE9THBBeforeIiEE6insertERKiRKS1_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBMap<unsigned int, DSIServiceRegistry::SRegistryData, THBBefore<unsigned int> >::~THBMap()",
+      "name": "_ZN6THBMapIjN18DSIServiceRegistry13SRegistryDataE9THBBeforeIjEED1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBPair<unsigned int, DSIServiceRegistry::SRegistryData>::THBPair(THBPair<unsigned int, DSIServiceRegistry::SRegistryData> const&)",
+      "name": "_ZN7THBPairIjN18DSIServiceRegistry13SRegistryDataEEC1ERKS2_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBPair<unsigned int, DSIServiceRegistry::SRegistryData>::THBPair(unsigned int const&, DSIServiceRegistry::SRegistryData const&)",
+      "name": "_ZN7THBPairIjN18DSIServiceRegistry13SRegistryDataEEC1ERKjRKS1_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBPair<unsigned int, DSIServiceRegistry::SRegistryData>::operator=(THBPair<unsigned int, DSIServiceRegistry::SRegistryData> const&)",
+      "name": "_ZN7THBPairIjN18DSIServiceRegistry13SRegistryDataEEaSERKS2_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBPimpl<CHBMutex, CDSIConnection::CDSIPrivate>::~THBPimpl()",
+      "name": "_ZN8THBPimplI8CHBMutexN14CDSIConnection11CDSIPrivateEED1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "CHBString::operator=(CHBString const&)",
+      "name": "_ZN9CHBStringaSERKS_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void HBPrivate::CHBCopyHelperSimple::copy<void*>(void**, void* const*, int)",
+      "name": "_ZN9HBPrivate19CHBCopyHelperSimple4copyIPvEEvPT_PKS3_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void HBPrivate::CHBCopyHelperSimple::copy<int>(int*, int const*, int)",
+      "name": "_ZN9HBPrivate19CHBCopyHelperSimple4copyIiEEvPT_PKS2_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void HBPrivate::CHBCopyHelperComplex::copy<CDSITCPSocket>(CDSITCPSocket*, CDSITCPSocket const*, int)",
+      "name": "_ZN9HBPrivate20CHBCopyHelperComplex4copyI13CDSITCPSocketEEvPT_PKS3_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void HBPrivate::CHBCopyHelperComplex::copy<THBPair<int, CDSIServer::Notification> >(THBPair<int, CDSIServer::Notification>*, THBPair<int, CDSIServer::Notification> const*, int)",
+      "name": "_ZN9HBPrivate20CHBCopyHelperComplex4copyI7THBPairIiN10CDSIServer12NotificationEEEEvPT_PKS6_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void HBPrivate::CHBCopyHelperComplex::copy<THBPair<unsigned int, DSIServiceRegistry::SRegistryData> >(THBPair<unsigned int, DSIServiceRegistry::SRegistryData>*, THBPair<unsigned int, DSIServiceRegistry::SRegistryData> const*, int)",
+      "name": "_ZN9HBPrivate20CHBCopyHelperComplex4copyI7THBPairIjN18DSIServiceRegistry13SRegistryDataEEEEvPT_PKS6_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void HBPrivate::CHBCopyHelperComplex::copy<CDSIServer::SessionData>(CDSIServer::SessionData*, CDSIServer::SessionData const*, int)",
+      "name": "_ZN9HBPrivate20CHBCopyHelperComplex4copyIN10CDSIServer11SessionDataEEEvPT_PKS4_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void HBPrivate::CHBCopyHelperComplex::copy<CDSIServer::Notification>(CDSIServer::Notification*, CDSIServer::Notification const*, int)",
+      "name": "_ZN9HBPrivate20CHBCopyHelperComplex4copyIN10CDSIServer12NotificationEEEvPT_PKS4_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void HBPrivate::CHBCopyHelperComplex::copy<CDSIServer::ClientConnection>(CDSIServer::ClientConnection*, CDSIServer::ClientConnection const*, int)",
+      "name": "_ZN9HBPrivate20CHBCopyHelperComplex4copyIN10CDSIServer16ClientConnectionEEEvPT_PKS4_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void HBPrivate::CHBCopyHelperComplex::copy<CDSIConnection::CDSIPrivate::eSocketType>(CDSIConnection::CDSIPrivate::eSocketType*, CDSIConnection::CDSIPrivate::eSocketType const*, int)",
+      "name": "_ZN9HBPrivate20CHBCopyHelperComplex4copyIN14CDSIConnection11CDSIPrivate11eSocketTypeEEEvPT_PKS5_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "void HBPrivate::CHBCopyHelperComplex::copy<CDSIConnection::SIONotifyData>(CDSIConnection::SIONotifyData*, CDSIConnection::SIONotifyData const*, int)",
+      "name": "_ZN9HBPrivate20CHBCopyHelperComplex4copyIN14CDSIConnection13SIONotifyDataEEEvPT_PKS4_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSITCPSocket>::setElements(int, CDSITCPSocket const*, int)",
+      "name": "_ZN9THBVectorI13CDSITCPSocketE11setElementsEiPKS0_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSITCPSocket>::allocVectorData(int)",
+      "name": "_ZN9THBVectorI13CDSITCPSocketE15allocVectorDataEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSITCPSocket>::internalReserve(int)",
+      "name": "_ZN9THBVectorI13CDSITCPSocketE15internalReserveEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSITCPSocket>::get(int)",
+      "name": "_ZN9THBVectorI13CDSITCPSocketE3getEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSITCPSocket>::erase(int)",
+      "name": "_ZN9THBVectorI13CDSITCPSocketE5eraseEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSITCPSocket>::erase(int, int)",
+      "name": "_ZN9THBVectorI13CDSITCPSocketE5eraseEii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSITCPSocket>::insert(int, CDSITCPSocket const&)",
+      "name": "_ZN9THBVectorI13CDSITCPSocketE6insertEiRKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSITCPSocket>::push_back(CDSITCPSocket const&)",
+      "name": "_ZN9THBVectorI13CDSITCPSocketE9push_backERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSITCPSocket>::~THBVector()",
+      "name": "_ZN9THBVectorI13CDSITCPSocketED1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<THBPair<int, CDSIServer::Notification> >::setElements(int, THBPair<int, CDSIServer::Notification> const*, int)",
+      "name": "_ZN9THBVectorI7THBPairIiN10CDSIServer12NotificationEEE11setElementsEiPKS3_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<THBPair<int, CDSIServer::Notification> >::allocVectorData(int)",
+      "name": "_ZN9THBVectorI7THBPairIiN10CDSIServer12NotificationEEE15allocVectorDataEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<THBPair<int, CDSIServer::Notification> >::internalReserve(int)",
+      "name": "_ZN9THBVectorI7THBPairIiN10CDSIServer12NotificationEEE15internalReserveEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<THBPair<int, CDSIServer::Notification> >::get(int)",
+      "name": "_ZN9THBVectorI7THBPairIiN10CDSIServer12NotificationEEE3getEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<THBPair<int, CDSIServer::Notification> >::erase(int)",
+      "name": "_ZN9THBVectorI7THBPairIiN10CDSIServer12NotificationEEE5eraseEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<THBPair<int, CDSIServer::Notification> >::erase(int, int)",
+      "name": "_ZN9THBVectorI7THBPairIiN10CDSIServer12NotificationEEE5eraseEii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<THBPair<int, CDSIServer::Notification> >::insert(int, THBPair<int, CDSIServer::Notification> const&)",
+      "name": "_ZN9THBVectorI7THBPairIiN10CDSIServer12NotificationEEE6insertEiRKS3_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<THBPair<int, CDSIServer::Notification> >::~THBVector()",
+      "name": "_ZN9THBVectorI7THBPairIiN10CDSIServer12NotificationEEED1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<THBPair<unsigned int, DSIServiceRegistry::SRegistryData> >::setElements(int, THBPair<unsigned int, DSIServiceRegistry::SRegistryData> const*, int)",
+      "name": "_ZN9THBVectorI7THBPairIjN18DSIServiceRegistry13SRegistryDataEEE11setElementsEiPKS3_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<THBPair<unsigned int, DSIServiceRegistry::SRegistryData> >::allocVectorData(int)",
+      "name": "_ZN9THBVectorI7THBPairIjN18DSIServiceRegistry13SRegistryDataEEE15allocVectorDataEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<THBPair<unsigned int, DSIServiceRegistry::SRegistryData> >::internalReserve(int)",
+      "name": "_ZN9THBVectorI7THBPairIjN18DSIServiceRegistry13SRegistryDataEEE15internalReserveEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<THBPair<unsigned int, DSIServiceRegistry::SRegistryData> >::get(int)",
+      "name": "_ZN9THBVectorI7THBPairIjN18DSIServiceRegistry13SRegistryDataEEE3getEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<THBPair<unsigned int, DSIServiceRegistry::SRegistryData> >::erase(int)",
+      "name": "_ZN9THBVectorI7THBPairIjN18DSIServiceRegistry13SRegistryDataEEE5eraseEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<THBPair<unsigned int, DSIServiceRegistry::SRegistryData> >::erase(int, int)",
+      "name": "_ZN9THBVectorI7THBPairIjN18DSIServiceRegistry13SRegistryDataEEE5eraseEii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<THBPair<unsigned int, DSIServiceRegistry::SRegistryData> >::insert(int, THBPair<unsigned int, DSIServiceRegistry::SRegistryData> const&)",
+      "name": "_ZN9THBVectorI7THBPairIjN18DSIServiceRegistry13SRegistryDataEEE6insertEiRKS3_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<THBPair<unsigned int, DSIServiceRegistry::SRegistryData> >::~THBVector()",
+      "name": "_ZN9THBVectorI7THBPairIjN18DSIServiceRegistry13SRegistryDataEEED1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIServer::SessionData>::setElements(int, CDSIServer::SessionData const*, int)",
+      "name": "_ZN9THBVectorIN10CDSIServer11SessionDataEE11setElementsEiPKS1_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIServer::SessionData>::allocVectorData(int)",
+      "name": "_ZN9THBVectorIN10CDSIServer11SessionDataEE15allocVectorDataEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIServer::SessionData>::internalReserve(int)",
+      "name": "_ZN9THBVectorIN10CDSIServer11SessionDataEE15internalReserveEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIServer::SessionData>::get(int)",
+      "name": "_ZN9THBVectorIN10CDSIServer11SessionDataEE3getEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIServer::SessionData>::erase(int)",
+      "name": "_ZN9THBVectorIN10CDSIServer11SessionDataEE5eraseEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIServer::SessionData>::erase(int, int)",
+      "name": "_ZN9THBVectorIN10CDSIServer11SessionDataEE5eraseEii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIServer::SessionData>::insert(int, CDSIServer::SessionData const&)",
+      "name": "_ZN9THBVectorIN10CDSIServer11SessionDataEE6insertEiRKS1_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIServer::SessionData>::push_back(CDSIServer::SessionData const&)",
+      "name": "_ZN9THBVectorIN10CDSIServer11SessionDataEE9push_backERKS1_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIServer::SessionData>::~THBVector()",
+      "name": "_ZN9THBVectorIN10CDSIServer11SessionDataEED1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIServer::Notification>::setElements(int, CDSIServer::Notification const*, int)",
+      "name": "_ZN9THBVectorIN10CDSIServer12NotificationEE11setElementsEiPKS1_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIServer::Notification>::allocVectorData(int)",
+      "name": "_ZN9THBVectorIN10CDSIServer12NotificationEE15allocVectorDataEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIServer::Notification>::internalReserve(int)",
+      "name": "_ZN9THBVectorIN10CDSIServer12NotificationEE15internalReserveEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIServer::Notification>::get(int)",
+      "name": "_ZN9THBVectorIN10CDSIServer12NotificationEE3getEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIServer::Notification>::erase(int)",
+      "name": "_ZN9THBVectorIN10CDSIServer12NotificationEE5eraseEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIServer::Notification>::erase(int, int)",
+      "name": "_ZN9THBVectorIN10CDSIServer12NotificationEE5eraseEii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIServer::Notification>::insert(int, CDSIServer::Notification const&)",
+      "name": "_ZN9THBVectorIN10CDSIServer12NotificationEE6insertEiRKS1_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIServer::Notification>::push_back(CDSIServer::Notification const&)",
+      "name": "_ZN9THBVectorIN10CDSIServer12NotificationEE9push_backERKS1_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIServer::Notification>::~THBVector()",
+      "name": "_ZN9THBVectorIN10CDSIServer12NotificationEED1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIServer::ClientConnection>::setElements(int, CDSIServer::ClientConnection const*, int)",
+      "name": "_ZN9THBVectorIN10CDSIServer16ClientConnectionEE11setElementsEiPKS1_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIServer::ClientConnection>::allocVectorData(int)",
+      "name": "_ZN9THBVectorIN10CDSIServer16ClientConnectionEE15allocVectorDataEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIServer::ClientConnection>::internalReserve(int)",
+      "name": "_ZN9THBVectorIN10CDSIServer16ClientConnectionEE15internalReserveEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIServer::ClientConnection>::get(int)",
+      "name": "_ZN9THBVectorIN10CDSIServer16ClientConnectionEE3getEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIServer::ClientConnection>::erase(int)",
+      "name": "_ZN9THBVectorIN10CDSIServer16ClientConnectionEE5eraseEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIServer::ClientConnection>::erase(int, int)",
+      "name": "_ZN9THBVectorIN10CDSIServer16ClientConnectionEE5eraseEii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIServer::ClientConnection>::insert(int, CDSIServer::ClientConnection const&)",
+      "name": "_ZN9THBVectorIN10CDSIServer16ClientConnectionEE6insertEiRKS1_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIServer::ClientConnection>::push_back(CDSIServer::ClientConnection const&)",
+      "name": "_ZN9THBVectorIN10CDSIServer16ClientConnectionEE9push_backERKS1_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIServer::ClientConnection>::~THBVector()",
+      "name": "_ZN9THBVectorIN10CDSIServer16ClientConnectionEED1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIConnection::CDSIPrivate::eSocketType>::setElements(int, CDSIConnection::CDSIPrivate::eSocketType const*, int)",
+      "name": "_ZN9THBVectorIN14CDSIConnection11CDSIPrivate11eSocketTypeEE11setElementsEiPKS2_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIConnection::CDSIPrivate::eSocketType>::allocVectorData(int)",
+      "name": "_ZN9THBVectorIN14CDSIConnection11CDSIPrivate11eSocketTypeEE15allocVectorDataEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIConnection::CDSIPrivate::eSocketType>::internalReserve(int)",
+      "name": "_ZN9THBVectorIN14CDSIConnection11CDSIPrivate11eSocketTypeEE15internalReserveEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIConnection::CDSIPrivate::eSocketType>::get(int)",
+      "name": "_ZN9THBVectorIN14CDSIConnection11CDSIPrivate11eSocketTypeEE3getEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIConnection::CDSIPrivate::eSocketType>::erase(int)",
+      "name": "_ZN9THBVectorIN14CDSIConnection11CDSIPrivate11eSocketTypeEE5eraseEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIConnection::CDSIPrivate::eSocketType>::erase(int, int)",
+      "name": "_ZN9THBVectorIN14CDSIConnection11CDSIPrivate11eSocketTypeEE5eraseEii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIConnection::CDSIPrivate::eSocketType>::insert(int, CDSIConnection::CDSIPrivate::eSocketType const&)",
+      "name": "_ZN9THBVectorIN14CDSIConnection11CDSIPrivate11eSocketTypeEE6insertEiRKS2_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIConnection::CDSIPrivate::eSocketType>::push_back(CDSIConnection::CDSIPrivate::eSocketType const&)",
+      "name": "_ZN9THBVectorIN14CDSIConnection11CDSIPrivate11eSocketTypeEE9push_backERKS2_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIConnection::CDSIPrivate::eSocketType>::~THBVector()",
+      "name": "_ZN9THBVectorIN14CDSIConnection11CDSIPrivate11eSocketTypeEED1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIConnection::SIONotifyData>::setElements(int, CDSIConnection::SIONotifyData const*, int)",
+      "name": "_ZN9THBVectorIN14CDSIConnection13SIONotifyDataEE11setElementsEiPKS1_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIConnection::SIONotifyData>::allocVectorData(int)",
+      "name": "_ZN9THBVectorIN14CDSIConnection13SIONotifyDataEE15allocVectorDataEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIConnection::SIONotifyData>::internalReserve(int)",
+      "name": "_ZN9THBVectorIN14CDSIConnection13SIONotifyDataEE15internalReserveEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIConnection::SIONotifyData>::get(int)",
+      "name": "_ZN9THBVectorIN14CDSIConnection13SIONotifyDataEE3getEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIConnection::SIONotifyData>::erase(int)",
+      "name": "_ZN9THBVectorIN14CDSIConnection13SIONotifyDataEE5eraseEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIConnection::SIONotifyData>::erase(int, int)",
+      "name": "_ZN9THBVectorIN14CDSIConnection13SIONotifyDataEE5eraseEii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIConnection::SIONotifyData>::insert(int, CDSIConnection::SIONotifyData const&)",
+      "name": "_ZN9THBVectorIN14CDSIConnection13SIONotifyDataEE6insertEiRKS1_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIConnection::SIONotifyData>::push_back(CDSIConnection::SIONotifyData const&)",
+      "name": "_ZN9THBVectorIN14CDSIConnection13SIONotifyDataEE9push_backERKS1_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIConnection::SIONotifyData>::~THBVector()",
+      "name": "_ZN9THBVectorIN14CDSIConnection13SIONotifyDataEED1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<void*>::setElements(int, void* const*, int)",
+      "name": "_ZN9THBVectorIPvE11setElementsEiPKS0_i",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<void*>::allocVectorData(int)",
+      "name": "_ZN9THBVectorIPvE15allocVectorDataEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<void*>::internalReserve(int)",
+      "name": "_ZN9THBVectorIPvE15internalReserveEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<void*>::get(int)",
+      "name": "_ZN9THBVectorIPvE3getEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<void*>::erase(int)",
+      "name": "_ZN9THBVectorIPvE5eraseEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<void*>::erase(int, int)",
+      "name": "_ZN9THBVectorIPvE5eraseEii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<void*>::insert(int, void* const&)",
+      "name": "_ZN9THBVectorIPvE6insertEiRKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<void*>::remove(void* const&)",
+      "name": "_ZN9THBVectorIPvE6removeERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<void*>::push_back(void* const&)",
+      "name": "_ZN9THBVectorIPvE9push_backERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<void*>::~THBVector()",
+      "name": "_ZN9THBVectorIPvED1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<int>::setElements(int, int const*, int)",
+      "name": "_ZN9THBVectorIiE11setElementsEiPKii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<int>::allocVectorData(int)",
+      "name": "_ZN9THBVectorIiE15allocVectorDataEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<int>::internalReserve(int)",
+      "name": "_ZN9THBVectorIiE15internalReserveEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<int>::insert(int, int const&)",
+      "name": "_ZN9THBVectorIiE6insertEiRKi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<int>::push_back(int const&)",
+      "name": "_ZN9THBVectorIiE9push_backERKi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<int>::~THBVector()",
+      "name": "_ZN9THBVectorIiED1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBScopedPtr<CDSIIStream, THBOperatorDeleteDeletionPolicy<CDSIIStream> >::operator*() const",
+      "name": "_ZNK12THBScopedPtrI11CDSIIStream31THBOperatorDeleteDeletionPolicyIS0_EEdeEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBSortedVector<THBPair<int, CDSIServer::Notification>, THBMapCmp<int, CDSIServer::Notification, THBBefore<int> > >::lower_bound(THBPair<int, CDSIServer::Notification> const&) const",
+      "name": "_ZNK15THBSortedVectorI7THBPairIiN10CDSIServer12NotificationEE9THBMapCmpIiS2_9THBBeforeIiEEE11lower_boundERKS3_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBSortedVector<THBPair<int, CDSIServer::Notification>, THBMapCmp<int, CDSIServer::Notification, THBBefore<int> > >::find(THBPair<int, CDSIServer::Notification> const&) const",
+      "name": "_ZNK15THBSortedVectorI7THBPairIiN10CDSIServer12NotificationEE9THBMapCmpIiS2_9THBBeforeIiEEE4findERKS3_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBSortedVector<THBPair<unsigned int, DSIServiceRegistry::SRegistryData>, THBMapCmp<unsigned int, DSIServiceRegistry::SRegistryData, THBBefore<unsigned int> > >::lower_bound(THBPair<unsigned int, DSIServiceRegistry::SRegistryData> const&) const",
+      "name": "_ZNK15THBSortedVectorI7THBPairIjN18DSIServiceRegistry13SRegistryDataEE9THBMapCmpIjS2_9THBBeforeIjEEE11lower_boundERKS3_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBSortedVector<THBPair<unsigned int, DSIServiceRegistry::SRegistryData>, THBMapCmp<unsigned int, DSIServiceRegistry::SRegistryData, THBBefore<unsigned int> > >::find(THBPair<unsigned int, DSIServiceRegistry::SRegistryData> const&) const",
+      "name": "_ZNK15THBSortedVectorI7THBPairIjN18DSIServiceRegistry13SRegistryDataEE9THBMapCmpIjS2_9THBBeforeIjEEE4findERKS3_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBMap<int, CDSIServer::Notification, THBBefore<int> >::find(int const&) const",
+      "name": "_ZNK6THBMapIiN10CDSIServer12NotificationE9THBBeforeIiEE4findERKi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSITCPSocket>::calcNewCapacity(int) const",
+      "name": "_ZNK9THBVectorI13CDSITCPSocketE15calcNewCapacityEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSITCPSocket>::get(int) const",
+      "name": "_ZNK9THBVectorI13CDSITCPSocketE3getEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<THBPair<int, CDSIServer::Notification> >::calcNewCapacity(int) const",
+      "name": "_ZNK9THBVectorI7THBPairIiN10CDSIServer12NotificationEEE15calcNewCapacityEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<THBPair<int, CDSIServer::Notification> >::get(int) const",
+      "name": "_ZNK9THBVectorI7THBPairIiN10CDSIServer12NotificationEEE3getEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<THBPair<unsigned int, DSIServiceRegistry::SRegistryData> >::calcNewCapacity(int) const",
+      "name": "_ZNK9THBVectorI7THBPairIjN18DSIServiceRegistry13SRegistryDataEEE15calcNewCapacityEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<THBPair<unsigned int, DSIServiceRegistry::SRegistryData> >::get(int) const",
+      "name": "_ZNK9THBVectorI7THBPairIjN18DSIServiceRegistry13SRegistryDataEEE3getEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIServer::SessionData>::calcNewCapacity(int) const",
+      "name": "_ZNK9THBVectorIN10CDSIServer11SessionDataEE15calcNewCapacityEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIServer::Notification>::calcNewCapacity(int) const",
+      "name": "_ZNK9THBVectorIN10CDSIServer12NotificationEE15calcNewCapacityEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIServer::ClientConnection>::calcNewCapacity(int) const",
+      "name": "_ZNK9THBVectorIN10CDSIServer16ClientConnectionEE15calcNewCapacityEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIConnection::CDSIPrivate::eSocketType>::calcNewCapacity(int) const",
+      "name": "_ZNK9THBVectorIN14CDSIConnection11CDSIPrivate11eSocketTypeEE15calcNewCapacityEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<CDSIConnection::SIONotifyData>::calcNewCapacity(int) const",
+      "name": "_ZNK9THBVectorIN14CDSIConnection13SIONotifyDataEE15calcNewCapacityEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<void*>::calcNewCapacity(int) const",
+      "name": "_ZNK9THBVectorIPvE15calcNewCapacityEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<void*>::find(void* const&) const",
+      "name": "_ZNK9THBVectorIPvE4findERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<int>::calcNewCapacity(int) const",
+      "name": "_ZNK9THBVectorIiE15calcNewCapacityEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "THBVector<int>::find(int const&) const",
+      "name": "_ZNK9THBVectorIiE4findERKi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo for CDSIClient",
+      "name": "_ZTI10CDSIClient",
+      "size": 12,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo for CDSIServer",
+      "name": "_ZTI10CDSIServer",
+      "size": 12,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo for CDSIIStream",
+      "name": "_ZTI11CDSIIStream",
+      "size": 12,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo for CDSIOStream",
+      "name": "_ZTI11CDSIOStream",
+      "size": 12,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo for CDSIConnection",
+      "name": "_ZTI14CDSIConnection",
+      "size": 32,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo for CDSIStreamBase",
+      "name": "_ZTI14CDSIStreamBase",
+      "size": 8,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo for CDSITCPIStream",
+      "name": "_ZTI14CDSITCPIStream",
+      "size": 12,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo for CHBNonCopyable",
+      "name": "_ZTI14CHBNonCopyable",
+      "size": 8,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo for CDSIBase",
+      "name": "_ZTI8CDSIBase",
+      "size": 12,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo for CHBThreadCtrl::IRunnable",
+      "name": "_ZTIN13CHBThreadCtrl9IRunnableE",
+      "size": 8,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo name for CDSIClient",
+      "name": "_ZTS10CDSIClient",
+      "size": 13,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo name for CDSIServer",
+      "name": "_ZTS10CDSIServer",
+      "size": 13,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo name for CDSIIStream",
+      "name": "_ZTS11CDSIIStream",
+      "size": 14,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo name for CDSIOStream",
+      "name": "_ZTS11CDSIOStream",
+      "size": 14,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo name for CDSIConnection",
+      "name": "_ZTS14CDSIConnection",
+      "size": 17,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo name for CDSIStreamBase",
+      "name": "_ZTS14CDSIStreamBase",
+      "size": 17,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo name for CDSITCPIStream",
+      "name": "_ZTS14CDSITCPIStream",
+      "size": 17,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo name for CHBNonCopyable",
+      "name": "_ZTS14CHBNonCopyable",
+      "size": 17,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo name for CDSIBase",
+      "name": "_ZTS8CDSIBase",
+      "size": 10,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo name for CHBThreadCtrl::IRunnable",
+      "name": "_ZTSN13CHBThreadCtrl9IRunnableE",
+      "size": 28,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "vtable for CDSIClient",
+      "name": "_ZTV10CDSIClient",
+      "size": 40,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "vtable for CDSIServer",
+      "name": "_ZTV10CDSIServer",
+      "size": 56,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "vtable for CDSIIStream",
+      "name": "_ZTV11CDSIIStream",
+      "size": 16,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "vtable for CDSIOStream",
+      "name": "_ZTV11CDSIOStream",
+      "size": 16,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "vtable for CDSIConnection",
+      "name": "_ZTV14CDSIConnection",
+      "size": 20,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "vtable for CDSIStreamBase",
+      "name": "_ZTV14CDSIStreamBase",
+      "size": 16,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "vtable for CDSITCPIStream",
+      "name": "_ZTV14CDSITCPIStream",
+      "size": 16,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "vtable for CDSIBase",
+      "name": "_ZTV8CDSIBase",
+      "size": 20,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "vtable for CHBThreadCtrl::IRunnable",
+      "name": "_ZTVN13CHBThreadCtrl9IRunnableE",
+      "size": 20,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    }
+  ],
+  "profile": "original-nbt-direct-capture",
+  "provider": "libsys_dsi_colibry.so.3",
+  "schema_version": 2,
+  "sha256": "4b681012c80cb4a6abc1978231f9e30ec8182e4ed458ba697e09752db66bb3c3"
+}
