@@ -3,6 +3,9 @@
 This page explains how the pieces are built and how to work on the car safely. **One command builds every program of
 the installed package** in the QNX VM: `python scripts/build_all.py` (see [Building everything](#building-everything)).
 
+**Vehicle installation is currently disabled:** the installer does not yet have a validated safe plugin activation
+and interrupted-update recovery protocol. A successful build, VM test or experimental opt-in does not bypass this.
+
 ## What you need
 
 - **QNX Software Development Platform 6.5.0 (x86)** in a virtual machine (VirtualBox works). It can be downloaded
@@ -24,9 +27,9 @@ Private files belong in `.local/` and build output in `build/`; both are ignored
 
 **Experimental open toolchain (CI / prototyping only):** [toolchain/README.md](../toolchain/README.md) builds most
 programs with an open GCC 4.4.2 toolchain in Docker (no SDP, no VM), including `accessory_window` and the HMI plugin
-(linked against stub HMI libraries by default). `./flash-aa-open.sh --build-only` runs this
-experimental build; its `--install` / `--install-only` options are an explicit, unsupported experimental override. Use
-the QNX 6.5.0 VM below for supported vehicle deployment binaries.
+(linked against stub HMI libraries by default). `./flash-aa-open.sh --build-only` runs this experimental build;
+its `--install` / `--install-only` options are currently blocked. The QNX 6.5.0 VM below is the intended build path
+for supported vehicle binaries once installation is enabled again.
 
 ### Developing against captured NBT framework APIs
 

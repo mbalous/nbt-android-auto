@@ -4,6 +4,9 @@
 
 Android Auto for the original BMW NBT head unit, using its existing display, audio system and iDrive controller. NBT Evo and CIC are not supported.
 
+> **Installation disabled:** The installer currently refuses vehicle installations. Safe plugin activation and
+> recovery from interrupted updates have not been established. Existing installations are not disabled by this change.
+
 ## Requirements
 
 - Original BMW NBT, not NBT Evo or CIC.
@@ -20,6 +23,9 @@ Alternatively, follow the [serial-port SSH guide](docs/SSH-ACCESS-SERIAL.md). Un
 configuration and is at your own risk.
 
 ## Install
+
+The commands below describe the intended workflow, but installation on a vehicle is currently blocked. Building a
+payload or passing experimental build flags does not bypass the block.
 
 If upgrading from a version before the executable rename, uninstall the old package and restart iDrive first. The
 installer does not migrate old files.
