@@ -532,82 +532,83 @@ static int version_probe(struct usbd_device* device, const usbd_device_instance_
     const unsigned char version[] = {0, 3, 0, 8, 0, 1, 0, 1, 0, 7, 0, 0};
     _Uint32t status, actual;
     int i, rc, result = 3;
-    if (!usbd_interface_descriptor(device, instance->config, instance->iface, instance->alternate, &iface)) goto done;
-    for (i = 0; (ed = usbd_parse_descriptors(device, iface, USB_DESC_ENDPOINT, i, &ep)); ++i) {
-        if ((ed->endpoint.bmAttributes & 3) != USB_ATTRIB_BULK) continue;
-        if (ed->endpoint.bEndpointAddress & USB_ENDPOINT_IN) bin = ed; else bout = ed;
-    }
-    if (!bin || !bout) goto done;
-    if (usbd_open_pipe(device, bin, &input) != EOK) { input = NULL; goto done; }
-    if (usbd_open_pipe(device, bout, &output) != EOK) { output = NULL; goto done; }
+    do {
+        if (!usbd_interface_descriptor(device, instance->config, instance->iface, instance->alternate, &iface)) break;
+        for (i = 0; (ed = usbd_parse_descriptors(device, iface, USB_DESC_ENDPOINT, i, &ep)); ++i) {
+            if ((ed->endpoint.bmAttributes & 3) != USB_ATTRIB_BULK) continue;
+            if (ed->endpoint.bEndpointAddress & USB_ENDPOINT_IN) bin = ed; else bout = ed;
+        }
+        if (!bin || !bout) break;
+        if (usbd_open_pipe(device, bin, &input) != EOK) { input = NULL; break; }
+        if (usbd_open_pipe(device, bout, &output) != EOK) { output = NULL; break; }
 #ifdef NBT_AA_CAPTURE
-    if(inspect_tls==4) {
-        struct capture_usb c;
-        const char* small_rx = getenv("NBT_AA_USB_RX_16K");
-        memset(&c, 0, sizeof(c));
-        if (usb_transfer_lifecycle_init(&c.lifecycle)) {
-            puts("AA_USB_CAPTURE_START_FAILED cannot initialize transfer lifecycle");
-            goto done;
-        }
-        rc = pthread_mutex_init(&c.diagnostics_mutex, NULL);
-        if (rc) {
-            printf("AA_USB_CAPTURE_START_FAILED diagnostics_mutex_rc=%d\n", rc);
+        if(inspect_tls==4) {
+            struct capture_usb c;
+            const char* small_rx = getenv("NBT_AA_USB_RX_16K");
+            memset(&c, 0, sizeof(c));
+            if (usb_transfer_lifecycle_init(&c.lifecycle)) {
+                puts("AA_USB_CAPTURE_START_FAILED cannot initialize transfer lifecycle");
+                break;
+            }
+            rc = pthread_mutex_init(&c.diagnostics_mutex, NULL);
+            if (rc) {
+                printf("AA_USB_CAPTURE_START_FAILED diagnostics_mutex_rc=%d\n", rc);
+                usb_transfer_lifecycle_destroy(&c.lifecycle);
+                break;
+            }
+            c.pipe[0] = output;
+            c.pipe[1] = input;
+            c.capacity[0] = NBT_CAPTURE_MAX_TRANSFER;
+            c.capacity[1] = small_rx && !strcmp(small_rx, "1") ? 16384U : NBT_CAPTURE_MAX_TRANSFER;
+            c.out_max_packet = usb_packet_size((unsigned)bout->endpoint.wMaxPacketSize);
+            for (i = 0; i < 2; ++i) {
+                c.urb[i] = usbd_alloc_urb(NULL);
+                c.dma[i] = (unsigned char*)usbd_alloc(c.capacity[i]);
+            }
+            if(c.out_max_packet && c.urb[0] && c.urb[1] && c.dma[0] && c.dma[1]) {
+                long long removal_ms;
+                unsigned removal_seen;
+                printf("AA_USB_CAPTURE_TARGET session=%s bus=%u device=%u generation=%u in=0x%02x out=0x%02x "
+                       "read_size=%u in_max_packet=%u out_max_packet=%u uptime_ms=%lld\n",
+                       capture_session_id(),(unsigned)instance->path,(unsigned)instance->devno,(unsigned)instance->generation,
+                       (unsigned)bin->endpoint.bEndpointAddress,(unsigned)bout->endpoint.bEndpointAddress,c.capacity[1],
+                       usb_packet_size((unsigned)bin->endpoint.wMaxPacketSize),c.out_max_packet,monotonic_ms());
+                result=nbt_video_capture_run(capture_transfer,capture_cancel,capture_stop_requested,capture_snapshot,
+                                             &c,getenv("NBT_AA_CAPTURE_PREFIX"),c.capacity[1]);
+                capture_diagnostics(&c, "SUMMARY");
+                removal_seen = removal_snapshot(&removal_ms);
+                printf("AA_USB_CAPTURE_STOP uptime_ms=%lld removal_seen=%u removal_ms=%lld result=%d\n",
+                       monotonic_ms(),removal_seen,removal_ms,result);
+            } else {
+                puts("AA_USB_CAPTURE_START_FAILED cannot allocate transfer buffers or invalid OUT max packet size");
+            }
+            for(i=0;i<2;++i) {if(c.urb[i])usbd_free_urb(c.urb[i]);if(c.dma[i])usbd_free(c.dma[i]);}
+            pthread_mutex_destroy(&c.diagnostics_mutex);
             usb_transfer_lifecycle_destroy(&c.lifecycle);
-            goto done;
+            break;
         }
-        c.pipe[0] = output;
-        c.pipe[1] = input;
-        c.capacity[0] = NBT_CAPTURE_MAX_TRANSFER;
-        c.capacity[1] = small_rx && !strcmp(small_rx, "1") ? 16384U : NBT_CAPTURE_MAX_TRANSFER;
-        c.out_max_packet = usb_packet_size((unsigned)bout->endpoint.wMaxPacketSize);
-        for (i = 0; i < 2; ++i) {
-            c.urb[i] = usbd_alloc_urb(NULL);
-            c.dma[i] = (unsigned char*)usbd_alloc(c.capacity[i]);
-        }
-        if(c.out_max_packet && c.urb[0] && c.urb[1] && c.dma[0] && c.dma[1]) {
-            long long removal_ms;
-            unsigned removal_seen;
-            printf("AA_USB_CAPTURE_TARGET session=%s bus=%u device=%u generation=%u in=0x%02x out=0x%02x "
-                   "read_size=%u in_max_packet=%u out_max_packet=%u uptime_ms=%lld\n",
-                   capture_session_id(),(unsigned)instance->path,(unsigned)instance->devno,(unsigned)instance->generation,
-                   (unsigned)bin->endpoint.bEndpointAddress,(unsigned)bout->endpoint.bEndpointAddress,c.capacity[1],
-                   usb_packet_size((unsigned)bin->endpoint.wMaxPacketSize),c.out_max_packet,monotonic_ms());
-            result=nbt_video_capture_run(capture_transfer,capture_cancel,capture_stop_requested,capture_snapshot,
-                                         &c,getenv("NBT_AA_CAPTURE_PREFIX"),c.capacity[1]);
-            capture_diagnostics(&c, "SUMMARY");
-            removal_seen = removal_snapshot(&removal_ms);
-            printf("AA_USB_CAPTURE_STOP uptime_ms=%lld removal_seen=%u removal_ms=%lld result=%d\n",
-                   monotonic_ms(),removal_seen,removal_ms,result);
-        } else {
-            puts("AA_USB_CAPTURE_START_FAILED cannot allocate transfer buffers or invalid OUT max packet size");
-        }
-        for(i=0;i<2;++i) {if(c.urb[i])usbd_free_urb(c.urb[i]);if(c.dma[i])usbd_free(c.dma[i]);}
-        pthread_mutex_destroy(&c.diagnostics_mutex);
-        usb_transfer_lifecycle_destroy(&c.lifecycle);
-        goto done;
-    }
 #endif
-    urb = usbd_alloc_urb(NULL); buffer = (unsigned char*)usbd_alloc(65536);
-    if (!urb || !buffer) goto done;
-    memcpy(buffer, version, sizeof(version));
-    rc = bulk_transfer(urb, output, buffer, sizeof(version), 0, &status, &actual);
-    printf("AA_VERSION_WRITE result=%d status=%08x bytes=%u\n", rc, (unsigned)status, (unsigned)actual);
-    if (rc != EOK || (status & USBD_URB_STATUS_MASK) != USBD_STATUS_CMP || actual != sizeof(version)) goto done;
-    rc = bulk_transfer(urb, input, buffer, 65536, 1, &status, &actual);
-    printf("AA_VERSION_READ result=%d status=%08x bytes=%u\n", rc, (unsigned)status, (unsigned)actual);
-    if (rc == EOK && (status & USBD_URB_STATUS_MASK) == USBD_STATUS_CMP && actual <= 65536 &&
-        version_response(buffer, actual, 1)) {
-        puts("AA_USB_VERSION_OK no_tls_no_projection=1"); result = 0;
-        if (inspect_tls == 1) result = tls_inspect(urb, input, output, buffer);
+        urb = usbd_alloc_urb(NULL); buffer = (unsigned char*)usbd_alloc(65536);
+        if (!urb || !buffer) break;
+        memcpy(buffer, version, sizeof(version));
+        rc = bulk_transfer(urb, output, buffer, sizeof(version), 0, &status, &actual);
+        printf("AA_VERSION_WRITE result=%d status=%08x bytes=%u\n", rc, (unsigned)status, (unsigned)actual);
+        if (rc != EOK || (status & USBD_URB_STATUS_MASK) != USBD_STATUS_CMP || actual != sizeof(version)) break;
+        rc = bulk_transfer(urb, input, buffer, 65536, 1, &status, &actual);
+        printf("AA_VERSION_READ result=%d status=%08x bytes=%u\n", rc, (unsigned)status, (unsigned)actual);
+        if (rc == EOK && (status & USBD_URB_STATUS_MASK) == USBD_STATUS_CMP && actual <= 65536 &&
+            version_response(buffer, actual, 1)) {
+            puts("AA_USB_VERSION_OK no_tls_no_projection=1"); result = 0;
+            if (inspect_tls == 1) result = tls_inspect(urb, input, output, buffer);
 #ifdef NBT_AA_TLS_HANDSHAKE
-        if (inspect_tls >= 2) {
-            struct tls_usb_context c;
-            c.urb=urb; c.input=input; c.output=output; c.dma=buffer;
-            result=nbt_tls_probe_run(tls_transfer,&c,inspect_tls == 3);
-        }
+            if (inspect_tls >= 2) {
+                struct tls_usb_context c;
+                c.urb=urb; c.input=input; c.output=output; c.dma=buffer;
+                result=nbt_tls_probe_run(tls_transfer,&c,inspect_tls == 3);
+            }
 #endif
-    }
-done:
+        }
+    } while (0);
     if (urb) usbd_free_urb(urb);
     if (buffer) usbd_free(buffer);
     if (input) usbd_close_pipe(input);
@@ -695,48 +696,50 @@ int main(int argc, char** argv) {
     callbacks.nentries = _USBDI_NFUNCS; callbacks.insertion = inserted; callbacks.removal = removed;
     params.vusb = USB_VERSION; params.vusbd = USBD_VERSION; params.ident = &ident;
     params.funcs = &callbacks; params.connect_wait = 1;
-    rc = usbd_connect(&params, &connection);
-    if (rc != EOK) { printf("AOA_CONNECT_FAILED code=%d\n", rc); goto done; }
-    sleep(1);
-    pthread_mutex_lock(&lock);
-    matches = found; removed_already = gone; instance = selected;
-    pthread_mutex_unlock(&lock);
-    if (matches != 1 || removed_already) {
-        printf("AOA_TARGET_REFUSED matches=%u removed=%u expected=%04x:%04x bus=%u device=%u\n",
-               matches, removed_already, target_vendor, target_product, target_bus, target_device); goto done;
-    }
-    rc = usbd_attach(connection, &instance, 0, &device);
-    if (rc != EOK) { device = NULL; printf("AOA_ATTACH_FAILED code=%d\n", rc); goto done; }
-    if (versioning || inspecting) { result = version_probe(device, &instance, inspecting); goto done; }
-    if (resetting) {
-        void* self = dlopen(NULL, RTLD_NOW);
-        int (*reset_device)(struct usbd_device*) =
-            self ? (int (*)(struct usbd_device*))dlsym(self, "usbd_reset_device") : NULL;
-        if (!reset_device) { puts("USB_RESET_UNAVAILABLE"); result = 5; goto done; }
-        rc = reset_device(device);
-        printf("USB_RESET rc=%d %04x:%04x bus=%u device=%u\n", rc, target_vendor, target_product, target_bus, target_device);
-        result = rc == EOK ? 0 : 5;
-        goto done;
-    }
-    descriptor = usbd_parse_descriptors(device, NULL, USB_DESC_DEVICE, 0, &node);
-    if (!descriptor || usbd_open_pipe(device, descriptor, &pipe) != EOK) { pipe = NULL; goto done; }
-    urb = usbd_alloc_urb(NULL); buffer = (unsigned char*)usbd_alloc(256);
-    if (!urb || !buffer) goto done;
-    if (!request(urb, pipe, buffer, 51, 0, 2, 1, &actual) || actual != 2) goto done;
-    protocol = buffer[0] | (buffer[1] << 8);
-    if (protocol != 1 && protocol != 2) { puts("AOA_PROTOCOL_UNSUPPORTED"); goto done; }
-    printf("AOA_PROTOCOL_OK version=%u identity=%04x:%04x bus=%u device=%u\n", protocol, target_vendor, target_product,
-           target_bus, target_device);
-    if (!switching) { result = 0; goto done; }
-    for (i = 0; i < 6; ++i) {
-        size_t size = strlen(identity[i]) + 1;
-        memcpy(buffer, identity[i], size);
-        if (!request(urb, pipe, buffer, 52, i, size, 0, &actual)) goto done;
-    }
-    /* START can cause immediate re-enumeration. Never retry an ambiguous result. */
-    result = request(urb, pipe, buffer, 53, 0, 0, 0, &actual) ? 0 : 4;
-    puts(result ? "AOA_START_OUTCOME_UNKNOWN_INSPECT_USB_NO_RETRY" : "AOA_START_SENT_INSPECT_USB");
-done:
+    do {
+        rc = usbd_connect(&params, &connection);
+        if (rc != EOK) { printf("AOA_CONNECT_FAILED code=%d\n", rc); break; }
+        sleep(1);
+        pthread_mutex_lock(&lock);
+        matches = found; removed_already = gone; instance = selected;
+        pthread_mutex_unlock(&lock);
+        if (matches != 1 || removed_already) {
+            printf("AOA_TARGET_REFUSED matches=%u removed=%u expected=%04x:%04x bus=%u device=%u\n",
+                   matches, removed_already, target_vendor, target_product, target_bus, target_device); break;
+        }
+        rc = usbd_attach(connection, &instance, 0, &device);
+        if (rc != EOK) { device = NULL; printf("AOA_ATTACH_FAILED code=%d\n", rc); break; }
+        if (versioning || inspecting) { result = version_probe(device, &instance, inspecting); break; }
+        if (resetting) {
+            void* self = dlopen(NULL, RTLD_NOW);
+            int (*reset_device)(struct usbd_device*) =
+                self ? (int (*)(struct usbd_device*))dlsym(self, "usbd_reset_device") : NULL;
+            if (!reset_device) { puts("USB_RESET_UNAVAILABLE"); result = 5; break; }
+            rc = reset_device(device);
+            printf("USB_RESET rc=%d %04x:%04x bus=%u device=%u\n", rc, target_vendor, target_product, target_bus, target_device);
+            result = rc == EOK ? 0 : 5;
+            break;
+        }
+        descriptor = usbd_parse_descriptors(device, NULL, USB_DESC_DEVICE, 0, &node);
+        if (!descriptor || usbd_open_pipe(device, descriptor, &pipe) != EOK) { pipe = NULL; break; }
+        urb = usbd_alloc_urb(NULL); buffer = (unsigned char*)usbd_alloc(256);
+        if (!urb || !buffer) break;
+        if (!request(urb, pipe, buffer, 51, 0, 2, 1, &actual) || actual != 2) break;
+        protocol = buffer[0] | (buffer[1] << 8);
+        if (protocol != 1 && protocol != 2) { puts("AOA_PROTOCOL_UNSUPPORTED"); break; }
+        printf("AOA_PROTOCOL_OK version=%u identity=%04x:%04x bus=%u device=%u\n", protocol, target_vendor, target_product,
+               target_bus, target_device);
+        if (!switching) { result = 0; break; }
+        for (i = 0; i < 6; ++i) {
+            size_t size = strlen(identity[i]) + 1;
+            memcpy(buffer, identity[i], size);
+            if (!request(urb, pipe, buffer, 52, i, size, 0, &actual)) break;
+        }
+        if (i != 6) break;
+        /* START can cause immediate re-enumeration. Never retry an ambiguous result. */
+        result = request(urb, pipe, buffer, 53, 0, 0, 0, &actual) ? 0 : 4;
+        puts(result ? "AOA_START_OUTCOME_UNKNOWN_INSPECT_USB_NO_RETRY" : "AOA_START_SENT_INSPECT_USB");
+    } while (0);
 #ifdef NBT_AA_TLS_HANDSHAKE
     nbt_tls_probe_free();
 #endif

@@ -26,9 +26,14 @@
 #define SPAWN_NOZOMBIE 8
 #define SPAWN_NEWPGROUP 0
 struct inheritance { int flags; pid_t pgroup; sigset_t sigmask, sigdefault; };
-static pid_t spawn(const char*, int, const int*, const struct inheritance*, char* const[], char* const[])
+static unsigned spawn_count;
+static std::string spawn_command;
+static pid_t spawn(const char*, int, const int*, const struct inheritance*, char* const argv[], char* const[])
 {
-    abort();
+    ++spawn_count;
+    if (argv[1] && !strcmp(argv[1], "-c") && argv[2])
+        spawn_command = argv[2];
+    return 123;
 }
 namespace bmw {
 template<class T> class BasicString {
@@ -49,7 +54,10 @@ static std::string test_dir;
 static std::string test_path(const char* path)
 {
     const char prefix[] = "/fs/ram3/";
-    return strncmp(path, prefix, sizeof(prefix)-1) == 0 ? test_dir + "/" + (path + sizeof(prefix)-1) : path;
+    const char package[] = "/var/opt/hmi/data/rw/NbtAndroidAutoRT/";
+    if (strncmp(path, prefix, sizeof(prefix)-1) == 0) return test_dir + "/" + (path + sizeof(prefix)-1);
+    if (strncmp(path, package, sizeof(package)-1) == 0) return test_dir + "/" + (path + sizeof(package)-1);
+    return path;
 }
 static int test_open(const char* path, int flags, ...)
 {
@@ -76,19 +84,20 @@ static int test_stat(const char* path, struct stat* st) { return stat(test_path(
 #undef stat
 
 static std::vector<unsigned> events;
+static unsigned posts;
+static bool parcel_focus;
 namespace bmw {
 class IDispatcher {};
 class Bundle {};
 PluginApp::PluginApp(IDispatcher&, BasicString<char>, const Bundle&, const Bundle&) {}
 PluginApp::~PluginApp() {}
-void PluginApp::post(Runnable*, unsigned) {}
+void PluginApp::post(Runnable*, unsigned) { ++posts; }
 void PluginApp::triggerEvent(unsigned event) { events.push_back(event); }
 void PluginApp::updateModel(unsigned, int) {}
 void PluginApp::updateModel(unsigned, const TextID&) {}
 void PluginApp::cdsAddPropertyChangedEventHandler(BasicString<char>&, unsigned, const CdsDelegate&) { abort(); }
-void PluginApp::addHandler(unsigned, unsigned, const ActionDelegate&) { abort(); }
-bool PluginApp::start() { abort(); }
-bool Parcel::readBool(bool&) const { abort(); }
+void PluginApp::addHandler(unsigned, unsigned, const ActionDelegate&) {}
+bool Parcel::readBool(bool& value) const { value = parcel_focus; return true; }
 TextID::TextID(unsigned) {}
 }
 
@@ -169,6 +178,34 @@ int main(int argc, char** argv)
     write_file(kShowRequest, "");
     e.target.run();
     require(!e.exitPending && !exists(kLeave), "explicit show cancels pending exit");
+
+    test_unlink(kState);
+    write_file(kBoot, "");
+    posts = spawn_count = 0;
+    bmw::IPluginApp* plugin = create(dispatcher, "test", bundle, bundle);
+    require(plugin && posts == 0 && spawn_count == 0, "plugin creation does not start background work");
+    bmw::Parcel focus;
+    parcel_focus = false;
+    Entry::entryFocus(&entry, focus);
+    Entry::holdFocus(&entry.slots[0], focus);
+    require(posts == 0 && spawn_count == 0, "initial unfocused events do not start background work");
+    parcel_focus = true;
+    Entry::entryFocus(&entry, focus);
+    require(spawn_count == 1 && g_cds.scheduled, "opening the page starts the service and subscriptions");
+    const unsigned after_open = posts;
+    Entry::entryFocus(&entry, focus);
+    require(spawn_count == 1 && posts == after_open, "repeated focus does not duplicate launch or subscriptions");
+    g_lastMode = 0;
+    restartService(NULL);
+    require(spawn_count == 2 && spawn_command.find("sh /var/opt/hmi/data/rw/NbtAndroidAutoRT/boot.sh") !=
+            std::string::npos, "fallback restart command is not truncated");
+    FILE* shell = popen("sh -n", "w");
+    require(shell && fputs(spawn_command.c_str(), shell) >= 0 && pclose(shell) == 0,
+            "fallback restart command has valid shell syntax");
+    destroy(plugin);
+    plugin = create(dispatcher, "test", bundle, bundle);
+    require(plugin && !entry.entryFocused && !g_entrySeen, "recreated plugin does not retain focus authorization");
+    destroy(plugin);
     puts("iDrive exit handoff OK");
     return 0;
 }

@@ -12,8 +12,8 @@
  *        nbt_hwvideo    asks VideoApp (MOST) to show that window in front of iDrive
  *   4. run the Android Auto session                (nbt_android_auto --capture-video <bus> <device>)
  *   5. when the session ends, stop the chain and start over.
- * nbt_knob (iDrive controller) and accessory_window (keeps the stock USB stack away from the phone) run for the whole
- * service life.
+ * accessory_window (keeps the stock USB stack away from the phone) runs for the whole service life.
+ * nbt_knob and nbt_cluster run only during a connection attempt/session.
  *
  * Behaviour switches are files in the runtime directory (written by boot.sh / the HMI plugin):
  *   center800   phone canvas 800x480 1:1 in the middle of the display      split800  same, at the left edge
@@ -49,8 +49,18 @@
 /* the package folder on flash: switch and config files the user creates live here (native_service itself runs in
  * RUNTIME_DIR, so relative names there would never see them) */
 #define PKG_DIR "/var/opt/hmi/data/rw/NbtAndroidAutoRT/"
+#ifndef HMI_STATE_FILE
 #define HMI_STATE_FILE "/fs/ram3/nbt-aa-state"
+#endif
+#ifndef HMI_REQUEST_FILE
 #define HMI_REQUEST_FILE "/fs/ram3/nbt-aa-request"
+#endif
+#ifndef CLUSTER_LOG
+#define CLUSTER_LOG "/fs/ram3/nbt-cluster.log"
+#endif
+#ifndef WATCH_SCRIPT
+#define WATCH_SCRIPT PKG_DIR "boot.sh"
+#endif
 #define CINEMO_LIBRARY_PATH "/opt/mm/lib/cinemo:/opt/mm/lib:/lib:/usr/lib"
 #define SYSTEM_LIBRARY_PATH "/opt/sys/lib:/lib:/usr/lib"
 
@@ -213,7 +223,7 @@ static void audio_route_cleanup_impl(int force)
              conn);
     r = system(cmd);
     if (r)
-        fprintf(stderr, "audio: route cleanup failed (%d), will retry\n", r);
+        fprintf(stderr, "audio: route cleanup failed (%d), pending until a session or shutdown\n", r);
 }
 
 static void audio_route_cleanup(void)
@@ -552,6 +562,35 @@ static Child spawn(char* const args[], const char* input, const char* log)
     return c;
 }
 
+static void start_session_helpers(Child* knob, Child* cluster, int cluster_enabled)
+{
+    setenv("LD_LIBRARY_PATH", SYSTEM_LIBRARY_PATH, 1);
+    if (!stopping && !access("nbt_knob", X_OK)) {
+        if (!mkfifo("input.fifo", 0600) || errno == EEXIST) {
+            char* args[] = {"./nbt_knob", 0};
+            *knob = spawn(args, 0, "knob.log");
+            if (!knob->pid)
+                perror("native_service: cannot start nbt_knob");
+        } else {
+            perror("native_service: cannot create input.fifo");
+        }
+    }
+    if (!stopping && cluster_enabled && !access("nbt_cluster", X_OK)) {
+        char* args[] = {"./nbt_cluster", 0};
+        *cluster = spawn(args, 0, CLUSTER_LOG);
+        if (!cluster->pid)
+            perror("native_service: cannot start nbt_cluster");
+    }
+    setenv("LD_LIBRARY_PATH", CINEMO_LIBRARY_PATH, 1);
+}
+
+static void stop_session_helpers(Child* knob, Child* cluster)
+{
+    end(cluster);
+    end(knob);
+    unlink("input.fifo");
+}
+
 /* ---- status for the HMI page ------------------------------------------------------------------------------------ */
 
 /* The private status.txt plus a world-readable copy /fs/ram3/nbt-aa-state ("state=..", "phone=0|1") for the HMI plugin
@@ -561,6 +600,37 @@ static Child spawn(char* const args[], const char* input, const char* log)
 static int g_phone_present;
 static long long g_last_report;
 static char g_last_state[32];
+static Child g_log_watcher = {0, -1, 0, 0};
+
+static int watch_session(const char* state)
+{
+    return !strcmp(state, "connecting") || !strcmp(state, "starting_decoder") ||
+           !strcmp(state, "running") || !strcmp(state, "draining");
+}
+
+static void update_log_watcher(const char* state)
+{
+    const int active = watch_session(state);
+    const int was_active = watch_session(g_last_state);
+    if (!active && was_active) {
+        end(&g_log_watcher);
+    } else if (active && !was_active && !stopping) {
+        char owner[24];
+        char* args[] = {"/bin/sh", WATCH_SCRIPT, "--watch", owner, 0};
+        if (access(WATCH_SCRIPT, R_OK)) {
+            perror("native_service: cannot read diagnostic watcher");
+            return;
+        }
+        snprintf(owner, sizeof(owner), "%ld", (long)getpid());
+        setenv("LD_LIBRARY_PATH", SYSTEM_LIBRARY_PATH, 1);
+        g_log_watcher = spawn(args, 0, "log-watch.log");
+        setenv("LD_LIBRARY_PATH", CINEMO_LIBRARY_PATH, 1);
+        if (!g_log_watcher.pid)
+            perror("native_service: cannot start diagnostic watcher");
+    } else if (active && strcmp(state, g_last_state) && g_log_watcher.pid && !alive(&g_log_watcher)) {
+        fprintf(stderr, "native_service: diagnostic watcher ended unexpectedly\n");
+    }
+}
 
 static void report(const char* state, unsigned session)
 {
@@ -577,7 +647,9 @@ static void report(const char* state, unsigned session)
         chmod(HMI_STATE_FILE ".tmp", 0644);
         rename(HMI_STATE_FILE ".tmp", HMI_STATE_FILE);
     }
-    snprintf(g_last_state, sizeof(g_last_state), "%s", state);
+    update_log_watcher(state);
+    if (state != g_last_state)
+        snprintf(g_last_state, sizeof(g_last_state), "%s", state);
     g_last_report = ms();
 }
 
@@ -866,9 +938,13 @@ static int start_video_chain(Child* http, Child* decoder, Child* hwv, Child* cap
                             (center || ana) ? "screencenter" : res720 ? "screen720" : "screen", 0};
     char name[64];
     long long limit;
+    if (stopping)
+        return 0;
     unlink("http.ready");
     snprintf(name, sizeof(name), "fifo-http-%u.%u.log", session, generation);
     *http = spawn(http_args, 0, name);
+    if (stopping)
+        return 0;
     snprintf(name, sizeof(name), "decoder-%u.%u.log", session, generation);
     *decoder = spawn(decoder_args, 0, name);
     limit = ms() + 10000;
@@ -959,6 +1035,7 @@ int main(int argc, char** argv)
     Child decoder = {0, -1, 0, 0}; /* decode_runner -> NmeCmdLine */
     Child capture = {0, -1, 0, 0}; /* nbt_android_auto --capture-video: the Android Auto session */
     Child knob = {0, -1, 0, 0};    /* nbt_knob: iDrive controller -> input.fifo */
+    Child cluster = {0, -1, 0, 0}; /* nbt_cluster: instrument-cluster navigation */
     Child hwv = {0, -1, 0, 0};     /* nbt_hwvideo: shows the video window in front of iDrive */
     (void)argv;
     int lock = -1, bus, device, type, resets = 0, result = 0;
@@ -987,426 +1064,436 @@ int main(int argc, char** argv)
         snprintf(d, sizeof(d), "the previous native_service (pid %d) had died", recovered);
         incident("service-recovered", d, 0);
     }
-    if (mkfifo("annexb.fifo", 0600))
-        goto done;
-
-    /* ---- environment for nbt_android_auto and the NBT-AAD core (read by the children) ---- */
-    setenv("LD_LIBRARY_PATH", CINEMO_LIBRARY_PATH, 1);
-    setenv("NBT_AA_TLS_CERT", RUNTIME_DIR "/cert.pem", 1);
-    setenv("NBT_AA_TLS_KEY", RUNTIME_DIR "/key.pem", 1);
-    setenv("NBT_AA_TLS_CA", RUNTIME_DIR "/ca.pem", 1);
-    setenv("NBT_AA_TLS_ALLOW_DATE_ERRORS", access(PKG_DIR "tls-allow-date-errors", F_OK) ? "0" : "1", 1);
-    /* Any phone: the phone's certificate must chain to ca.pem = Google Automotive Link root (valid until 2044), the root
-     * behind every Android Auto phone; validity and key usage are still checked. No per-app leaf pin any more (the OnePlus
-     * leaf sha256:893145f5... would break with another phone or an Android Auto app update). peer.pin restores a pin. */
-    setenv("NBT_AA_TLS_PEER", "chain", 1);
-    {
-        FILE* f = fopen("peer.pin", "r");
-        char pin[80];
-        if (f) {
-            if (fgets(pin, sizeof(pin), f)) {
-                size_t n = strlen(pin);
-                while (n && (pin[n - 1] == '\n' || pin[n - 1] == '\r'))
-                    pin[--n] = 0;
-                if (n == 71 && !strncmp(pin, "sha256:", 7)) /* "sha256:" + 64 hex digits */
-                    setenv("NBT_AA_TLS_PEER", pin, 1);
-            }
-            fclose(f);
-        }
-    }
-    setenv("NBT_AA_CAPTURE_PREFIX", RUNTIME_DIR "/session", 1);
-    setenv("NBT_AA_LIVE_FIFO", RUNTIME_DIR "/annexb.fifo", 1);
-    setenv("NBT_AA_USB_RX_16K", access(PKG_DIR "usb-rx-16k", F_OK) == 0 ? "1" : "0", 1);
-    /* identity the head unit reports to the phone in the service discovery response */
-    setenv("NBT_SDR_IDENTITY", "1", 1);
-    setenv("NBT_CAR_MAKE", "BMW", 1);
-    setenv("NBT_CAR_MODEL", "F07", 1);
-    /* Phone canvas 800x480 (NBT_VID_RES=1 in capture). The reference default insets 0,240,0,0 are meant for a 1280x720 canvas
-     * and left the phone only the top 240 rows (vehicle 2026-11-06: picture in the upper half only). 0,180,0,0 leaves
-     * 800x300 = the 8:3 shape of the 1280x480 display, stretched 1.6x both ways. Not overwritten when the caller sets it. */
-    setenv("NBT_VID_INSETS", "0,180,0,0", 0);
-    /* pad each H.264 access unit to 8 KB with a filler NAL so the decoder's byte buffers fill quickly (input lag) */
-    setenv("NBT_AA_PAD", "8192", 0);
-    {
-        char fps[16] = "20";
-        FILE* f = fopen(PKG_DIR "video.fps", "r");
-        if (f) {
-            if (!fgets(fps, sizeof(fps), f))
-                strcpy(fps, "20");
-            fclose(f);
-            fps[strcspn(fps, "\r\n ")] = 0;
-        }
-        setenv("NBT_AA_VIDEO_FPS", fps, 1);
-        setenv("NBT_AA_VIDEO_GATE", access(PKG_DIR "video.gate.off", F_OK) ? "1" : "0", 1);
-        setenv("NBT_AA_DROP_IDR", access(PKG_DIR "video.drop-idr", F_OK) ? "0" : "1", 1);
-    }
-    setenv("NBT_CAR_YEAR", "2014", 1);
-    setenv("NBT_HU_MODEL", "HU_NBT", 1);
-    set_audio_mode();
-    /* USB IN may wait 8 s, followed by callback/abort grace and a bounded socket handoff. */
-    setenv("NBT_RX_TIMEOUT_S", "15", 1);
-    /* now playing (song / artist / state) for nbt_cluster's track line in the cluster / HUD */
-    setenv("NBT_NOWPLAYING_FILE", RUNTIME_DIR "/nowplaying", 1);
-    unlink("nowplaying");
-    /* the car's master volume steers the Android Auto gain (nbt_knob -> "V" lines); aa-volume-off keeps 0 dB */
-    setenv("NBT_AA_VOLUME", access(PKG_DIR "aa-volume-off", F_OK) ? "1" : "0", 1);
-
-    /* ---- mode switches (files in the runtime directory) ---- */
-    gate = access("gate.mode", F_OK) == 0;
-    if (access("nbt_hwvideo", X_OK)) {
-        summary_error("native_service: nbt_hwvideo is not executable");
-        result = 2;
-        goto done;
-    }
-    setenv("NBT_AA_TRAILING_AUD", access(PKG_DIR "video.trailing-aud", F_OK) == 0 ? "1" : "0", 1);
-    /* res720 (hardware mode only): the phone sends 1280x720 and draws into rows 0..479 (1280x480, the display shape);
-     * the decoder crops these rows. Sharper vertically than 800x300; the capture stays 800x480. */
-    res720 = access("res720", F_OK) == 0;
-    if (res720) {
-        setenv("NBT_VID_RES", "2", 1);
-        setenv("NBT_VID_INSETS", "0,240,0,0", 1);
-    }
-    /* center800 (hardware mode only, wins over res720; user request 2026-11-08): the phone draws the whole 800x480 canvas,
-     * shown 1:1 in the middle of the 1280x480 display (black bars of 240 px left and right). No scaling at all: as sharp as
-     * the video path allows (the capture is 800x480 anyway), instead of 800x300 stretched 1.6x both ways. */
-    center = access("center800", F_OK) == 0;
-    /* split800 (user idea 2026-11-08): same 1:1 picture at the LEFT edge (0..799); iDrive stays visible on the right
-     * 480 px, exactly where its own split screen (480x480 windows) sits. This is the "16:9" mode of the HMI page. */
-    right = !center && access("split800", F_OK) == 0;
-    if (right)
-        center = 1;
-    if (center) {
-        res720 = 0;
-        setenv("NBT_VID_RES", "1", 1);
-        setenv("NBT_VID_INSETS", "0,0,0,0", 1);
-    }
-    /* anamorph (hardware mode only, user idea 2026-11-08): the phone is told that the pixels are 1.6x wider than tall
-     * (VideoConfig pixel_aspect_ratio_e4 = 16000) and draws its whole 800x480 canvas squeezed horizontally; the GPU
-     * stretches 800 -> 1280 only horizontally, so the picture fills the display with 480 instead of 300 rows.
-     * This is the "wide" mode of the HMI page. */
-    ana = !center && access("anamorph", F_OK) == 0;
-    if (ana) {
-        res720 = 0;
-        setenv("NBT_VID_RES", "1", 1);
-        setenv("NBT_VID_INSETS", "0,0,0,0", 1);
-        setenv("NBT_VID_PAR", "16000", 0);
-    }
-
-    /* ---- processes that run for the whole service life ---- */
-    {
-        char* args[] = {"./accessory_window", "--owned-window", 0};
-        lease = spawn(args, 0, "window.log");
-    }
-    usleep(500000);
-    if (!alive(&lease))
-        goto done;
-    /* Optional iDrive controller (nbt_knob present): observe-only MOST client, writes key lines into input.fifo, which the
-     * live AA session (nbt_android_auto --capture-video) reads. Runs for the whole service life, independent of sessions.
-     * nbt_knob needs /opt/sys/lib (libsys_dsi_colibry.so.3 and its dependencies; car 2026-11-07: "Library cannot be found"
-     * with the Cinemo library path), so it gets its own library path for the fork. */
-    if (!access("nbt_knob", X_OK) && (!mkfifo("input.fifo", 0600) || errno == EEXIST)) {
-        char* args[] = {"./nbt_knob", 0};
-        setenv("LD_LIBRARY_PATH", SYSTEM_LIBRARY_PATH, 1);
-        knob = spawn(args, 0, "knob.log");
-        setenv("LD_LIBRARY_PATH", CINEMO_LIBRARY_PATH, 1);
-    }
-
-    /* ---- one Android Auto session per loop pass ---- */
-    while (!stopping && alive(&lease)) {
-        char session_end[160] = "";
-        char video_token[64];
-        int video_started = 0, capture_state = SUMMARY_CAPTURE_NOT_STARTED, capture_evidence_safe = 1;
-        long long session_began;
-        audio_route_cleanup();
-        /* Optional HMI gate (file gate.mode in the runtime directory): the phone is only touched after the Android Auto
-         * page in the HMI was opened, which creates /fs/ram3/nbt-aa-request (see src/idrive/aa_entry_plugin.cpp). */
-        if (gate && access(HMI_REQUEST_FILE, F_OK)) {
-            find_phone(&bus, &device);
-            report("waiting_for_hmi", session);
-            sleep(1);
-            continue;
-        }
-        type = find_phone(&bus, &device);
-        if (stopping)
+    do {
+        if (mkfifo("annexb.fifo", 0600))
             break;
-        if (!type) {
-            retry.type = PHONE_NONE;
-            /* gone for more than 10 s: really unplugged (a USB reset of ours only makes it vanish for a moment) */
-            if (!absent_since)
-                absent_since = ms();
-            if (ms() - absent_since > 10000)
-                resets = 0;
-            report(g_phone_present ? "several_devices" : "waiting_for_phone", session);
-            sleep(1);
-            continue;
+
+        /* ---- environment for nbt_android_auto and the NBT-AAD core (read by the children) ---- */
+        setenv("LD_LIBRARY_PATH", CINEMO_LIBRARY_PATH, 1);
+        setenv("NBT_AA_TLS_CERT", RUNTIME_DIR "/cert.pem", 1);
+        setenv("NBT_AA_TLS_KEY", RUNTIME_DIR "/key.pem", 1);
+        setenv("NBT_AA_TLS_CA", RUNTIME_DIR "/ca.pem", 1);
+        setenv("NBT_AA_TLS_ALLOW_DATE_ERRORS", access(PKG_DIR "tls-allow-date-errors", F_OK) ? "0" : "1", 1);
+        /* Any phone: the phone's certificate must chain to ca.pem = Google Automotive Link root (valid until 2044), the root
+         * behind every Android Auto phone; validity and key usage are still checked. No per-app leaf pin any more (the OnePlus
+         * leaf sha256:893145f5... would break with another phone or an Android Auto app update). peer.pin restores a pin. */
+        setenv("NBT_AA_TLS_PEER", "chain", 1);
+        {
+            FILE* f = fopen("peer.pin", "r");
+            char pin[80];
+            if (f) {
+                if (fgets(pin, sizeof(pin), f)) {
+                    size_t n = strlen(pin);
+                    while (n && (pin[n - 1] == '\n' || pin[n - 1] == '\r'))
+                        pin[--n] = 0;
+                    if (n == 71 && !strncmp(pin, "sha256:", 7)) /* "sha256:" + 64 hex digits */
+                        setenv("NBT_AA_TLS_PEER", pin, 1);
+                }
+                fclose(f);
+            }
         }
-        absent_since = 0;
-        /* The last attempt failed (user 2026-11-12: after "Restart Android Auto" the phone often did not come back until
-         * it was replugged): reset its USB port, the software version of pulling the cable, and try again. "Reconnect the
-         * phone" only after 3 resets in a row; a real unplug (> 10 s) or a good session starts the count again. */
-        if (usb_retry_matches(retry, usb_retry_target(type, bus, device))) {
-            if (resets >= 3) {
-                report("replug_required", session);
-                g_incident_session = session;
-                incident("replug", "3 USB resets did not bring the phone back", 600000);
-                sleep(2);
+        setenv("NBT_AA_CAPTURE_PREFIX", RUNTIME_DIR "/session", 1);
+        setenv("NBT_AA_LIVE_FIFO", RUNTIME_DIR "/annexb.fifo", 1);
+        setenv("NBT_AA_USB_RX_16K", access(PKG_DIR "usb-rx-16k", F_OK) == 0 ? "1" : "0", 1);
+        /* identity the head unit reports to the phone in the service discovery response */
+        setenv("NBT_SDR_IDENTITY", "1", 1);
+        setenv("NBT_CAR_MAKE", "BMW", 1);
+        setenv("NBT_CAR_MODEL", "F07", 1);
+        /* Phone canvas 800x480 (NBT_VID_RES=1 in capture). The reference default insets 0,240,0,0 are meant for a 1280x720 canvas
+         * and left the phone only the top 240 rows (vehicle 2026-11-06: picture in the upper half only). 0,180,0,0 leaves
+         * 800x300 = the 8:3 shape of the 1280x480 display, stretched 1.6x both ways. Not overwritten when the caller sets it. */
+        setenv("NBT_VID_INSETS", "0,180,0,0", 0);
+        /* pad each H.264 access unit to 8 KB with a filler NAL so the decoder's byte buffers fill quickly (input lag) */
+        setenv("NBT_AA_PAD", "8192", 0);
+        {
+            char fps[16] = "20";
+            FILE* f = fopen(PKG_DIR "video.fps", "r");
+            if (f) {
+                if (!fgets(fps, sizeof(fps), f))
+                    strcpy(fps, "20");
+                fclose(f);
+                fps[strcspn(fps, "\r\n ")] = 0;
+            }
+            setenv("NBT_AA_VIDEO_FPS", fps, 1);
+            setenv("NBT_AA_VIDEO_GATE", access(PKG_DIR "video.gate.off", F_OK) ? "1" : "0", 1);
+            setenv("NBT_AA_DROP_IDR", access(PKG_DIR "video.drop-idr", F_OK) ? "0" : "1", 1);
+        }
+        setenv("NBT_CAR_YEAR", "2014", 1);
+        setenv("NBT_HU_MODEL", "HU_NBT", 1);
+        set_audio_mode();
+        /* USB IN may wait 8 s, followed by callback/abort grace and a bounded socket handoff. */
+        setenv("NBT_RX_TIMEOUT_S", "15", 1);
+        /* now playing (song / artist / state) for nbt_cluster's track line in the cluster / HUD */
+        setenv("NBT_NOWPLAYING_FILE", RUNTIME_DIR "/nowplaying", 1);
+        unlink("nowplaying");
+        /* the car's master volume steers the Android Auto gain (nbt_knob -> "V" lines); aa-volume-off keeps 0 dB */
+        setenv("NBT_AA_VOLUME", access(PKG_DIR "aa-volume-off", F_OK) ? "1" : "0", 1);
+
+        /* ---- mode switches (files in the runtime directory) ---- */
+        gate = access("gate.mode", F_OK) == 0;
+        if (access("nbt_hwvideo", X_OK)) {
+            summary_error("native_service: nbt_hwvideo is not executable");
+            result = 2;
+            break;
+        }
+        setenv("NBT_AA_TRAILING_AUD", access(PKG_DIR "video.trailing-aud", F_OK) == 0 ? "1" : "0", 1);
+        /* res720 (hardware mode only): the phone sends 1280x720 and draws into rows 0..479 (1280x480, the display shape);
+         * the decoder crops these rows. Sharper vertically than 800x300; the capture stays 800x480. */
+        res720 = access("res720", F_OK) == 0;
+        if (res720) {
+            setenv("NBT_VID_RES", "2", 1);
+            setenv("NBT_VID_INSETS", "0,240,0,0", 1);
+        }
+        /* center800 (hardware mode only, wins over res720; user request 2026-11-08): the phone draws the whole 800x480 canvas,
+         * shown 1:1 in the middle of the 1280x480 display (black bars of 240 px left and right). No scaling at all: as sharp as
+         * the video path allows (the capture is 800x480 anyway), instead of 800x300 stretched 1.6x both ways. */
+        center = access("center800", F_OK) == 0;
+        /* split800 (user idea 2026-11-08): same 1:1 picture at the LEFT edge (0..799); iDrive stays visible on the right
+         * 480 px, exactly where its own split screen (480x480 windows) sits. This is the "16:9" mode of the HMI page. */
+        right = !center && access("split800", F_OK) == 0;
+        if (right)
+            center = 1;
+        if (center) {
+            res720 = 0;
+            setenv("NBT_VID_RES", "1", 1);
+            setenv("NBT_VID_INSETS", "0,0,0,0", 1);
+        }
+        /* anamorph (hardware mode only, user idea 2026-11-08): the phone is told that the pixels are 1.6x wider than tall
+         * (VideoConfig pixel_aspect_ratio_e4 = 16000) and draws its whole 800x480 canvas squeezed horizontally; the GPU
+         * stretches 800 -> 1280 only horizontally, so the picture fills the display with 480 instead of 300 rows.
+         * This is the "wide" mode of the HMI page. */
+        ana = !center && access("anamorph", F_OK) == 0;
+        if (ana) {
+            res720 = 0;
+            setenv("NBT_VID_RES", "1", 1);
+            setenv("NBT_VID_INSETS", "0,0,0,0", 1);
+            setenv("NBT_VID_PAR", "16000", 0);
+        }
+
+        /* ---- processes that run for the whole service life ---- */
+        {
+            char* args[] = {"./accessory_window", "--owned-window", 0};
+            lease = spawn(args, 0, "window.log");
+        }
+        usleep(500000);
+        if (!alive(&lease)) {
+            fprintf(stderr, "native_service: USB ownership lease failed to start\n");
+            result = 2;
+            break;
+        }
+        /* ---- one Android Auto session per loop pass ---- */
+        while (!stopping && alive(&lease)) {
+            char session_end[160] = "";
+            char video_token[64];
+            int video_started = 0, capture_state = SUMMARY_CAPTURE_NOT_STARTED, capture_evidence_safe = 1;
+            long long session_began;
+            /* Optional HMI gate (file gate.mode in the runtime directory): the phone is only touched after the Android Auto
+             * page in the HMI was opened, which creates /fs/ram3/nbt-aa-request (see src/idrive/aa_entry_plugin.cpp). */
+            if (gate && access(HMI_REQUEST_FILE, F_OK)) {
+                find_phone(&bus, &device);
+                report("waiting_for_hmi", session);
+                sleep(1);
                 continue;
             }
-            ++resets;
-            report("connecting", session);
-            reset_phone(bus, device, type, resets);
-            retry.type = PHONE_NONE;
-            sleep(3);
-            continue;
-        }
-        if (retry.type != PHONE_NONE) {
-            printf("native_service: USB candidate changed after failed attempt; skipping reset\n");
-            retry.type = PHONE_NONE;
-        }
-
-        /* step 2: switch a normal-mode phone to accessory mode; it then reappears as 18d1:2d00/2d01 */
-        if (type == PHONE_NORMAL) {
-            Child sw;
-            const UsbRetry switch_target = usb_retry_target(type, bus, device);
-            char* args[] = {"./nbt_android_auto", "--switch-aa", bus_text, device_text, 0};
-            char id[16];
-            report("connecting", session);
-            snprintf(id, sizeof(id), "%04x:%04x", found_v, found_p);
-            setenv("NBT_PHONE_ID", id, 1);
-            snprintf(bus_text, sizeof(bus_text), "%d", bus);
-            snprintf(device_text, sizeof(device_text), "%d", device);
-            sw = spawn(args, 0, "switch.log");
-            while (!stopping && alive(&sw))
-                usleep(100000);
-            end(&sw);
+            type = find_phone(&bus, &device);
             if (stopping)
                 break;
-            /* Only ignore devices that actually refused GET_PROTOCOL (unsupported version, STALL, or short reply).
-             * Transient attach/connect/USB errors before a definitive answer should retry instead of blacklisting. */
-            {
-                const int action = switch_log_action("switch.log");
-                if (action == AOA_SWITCH_UNSUPPORTED) {
-                    ignore_dev(bus, device, found_v, found_p);
-                    report("unsupported_device", session);
-                    sleep(1);
-                    continue;
-                }
-                if (action == AOA_SWITCH_RETRY) {
-                    retry = switch_target;
-                    sleep(1);
-                    continue;
-                }
+            if (!type) {
+                retry.type = PHONE_NONE;
+                /* gone for more than 10 s: really unplugged (a USB reset of ours only makes it vanish for a moment) */
+                if (!absent_since)
+                    absent_since = ms();
+                if (ms() - absent_since > 10000)
+                    resets = 0;
+                report(g_phone_present ? "several_devices" : "waiting_for_phone", session);
+                sleep(1);
+                continue;
             }
-            {
-                const int reenumerated = wait_for_accessory(&bus, &device, session);
-                if (reenumerated < 0)
+            absent_since = 0;
+            /* The last attempt failed (user 2026-11-12: after "Restart Android Auto" the phone often did not come back until
+             * it was replugged): reset its USB port, the software version of pulling the cable, and try again. "Reconnect the
+             * phone" only after 3 resets in a row; a real unplug (> 10 s) or a good session starts the count again. */
+            if (usb_retry_matches(retry, usb_retry_target(type, bus, device))) {
+                if (resets >= 3) {
+                    report("replug_required", session);
+                    g_incident_session = session;
+                    incident("replug", "3 USB resets did not bring the phone back", 600000);
+                    sleep(2);
+                    continue;
+                }
+                ++resets;
+                report("connecting", session);
+                reset_phone(bus, device, type, resets);
+                retry.type = PHONE_NONE;
+                sleep(3);
+                continue;
+            }
+            if (retry.type != PHONE_NONE) {
+                printf("native_service: USB candidate changed after failed attempt; skipping reset\n");
+                retry.type = PHONE_NONE;
+            }
+
+            /* A new connection attempt is an opportunity to recover a pending route, unlike idle waiting. */
+            audio_route_cleanup();
+            if (stopping)
+                break;
+            /* step 2: switch a normal-mode phone to accessory mode; it then reappears as 18d1:2d00/2d01 */
+            if (type == PHONE_NORMAL) {
+                Child sw;
+                const UsbRetry switch_target = usb_retry_target(type, bus, device);
+                char* args[] = {"./nbt_android_auto", "--switch-aa", bus_text, device_text, 0};
+                char id[16];
+                report("connecting", session);
+                snprintf(id, sizeof(id), "%04x:%04x", found_v, found_p);
+                setenv("NBT_PHONE_ID", id, 1);
+                snprintf(bus_text, sizeof(bus_text), "%d", bus);
+                snprintf(device_text, sizeof(device_text), "%d", device);
+                sw = spawn(args, 0, "switch.log");
+                while (!stopping && alive(&sw))
+                    usleep(100000);
+                end(&sw);
+                if (stopping)
                     break;
-                if (!reenumerated) {
-                    retry = switch_target;
-                    continue;
+                /* Only ignore devices that actually refused GET_PROTOCOL (unsupported version, STALL, or short reply).
+                 * Transient attach/connect/USB errors before a definitive answer should retry instead of blacklisting. */
+                {
+                    const int action = switch_log_action("switch.log");
+                    if (action == AOA_SWITCH_UNSUPPORTED) {
+                        ignore_dev(bus, device, found_v, found_p);
+                        report("unsupported_device", session);
+                        sleep(1);
+                        continue;
+                    }
+                    if (action == AOA_SWITCH_RETRY) {
+                        retry = switch_target;
+                        sleep(1);
+                        continue;
+                    }
+                }
+                {
+                    const int reenumerated = wait_for_accessory(&bus, &device, session);
+                    if (reenumerated < 0)
+                        break;
+                    if (!reenumerated) {
+                        retry = switch_target;
+                        continue;
+                    }
                 }
             }
-        }
 
-        /* step 3: the video chain for this session */
-        report("connecting", session);
-        retry = usb_retry_target(PHONE_ACCESSORY, bus, device);
-        ++session;
-        session_began = ms();
-        snprintf(video_token, sizeof(video_token), "%ld-%u", (long)getpid(), session);
-        unlink(NBT_VIDEO_CONTROL);
-        unlink(NBT_VIDEO_STATUS);
-        setenv("NBT_AA_VIDEO_SESSION", video_token, 1);
-        g_incident_session = session;
-        report("starting_decoder", session);
-        /* no leftover client of the shared io-nme from an earlier, abruptly ended session (only our own NmeCmdLine copy
-         * exists: the stock player works through mme/io-media-cinemo, never NmeCmdLine) */
-        {
-            int r = system("slay -f -Q -s TERM NmeCmdLine >/dev/null 2>&1");
-            (void)r;
-            usleep(500000);
-            r = system("slay -f -Q -s KILL NmeCmdLine >/dev/null 2>&1");
-            (void)r;
-        }
-        if (found_aoa == AOA_PRODUCT_ACCESSORY_ADB)
-            setenv("NBT_AOA_PRODUCT", "2d01", 1);
-        else
-            unsetenv("NBT_AOA_PRODUCT");
-        video_started = start_video_chain(&http, &decoder, &hwv, NULL, center, ana, right, res720, session, 0);
-
-        /* step 4: the Android Auto session itself */
-        if (!stopping && video_started) {
-            char* args[] = {"./nbt_android_auto", "--capture-video", bus_text, device_text, 0};
-            int previous_knob_mode = audio_knob_mode;
-            set_audio_mode(); /* again per session: a failed audio route falls back to Bluetooth */
-            if (previous_knob_mode != audio_knob_mode && knob.pid) {
-                char* knob_args[] = {"./nbt_knob", 0};
-                end(&knob);
-                audio_route_cleanup_impl(1);
-                set_audio_mode();
-                setenv("LD_LIBRARY_PATH", SYSTEM_LIBRARY_PATH, 1);
-                knob = spawn(knob_args, 0, "knob.log");
-                setenv("LD_LIBRARY_PATH", CINEMO_LIBRARY_PATH, 1);
+            /* step 3: the video chain for this session */
+            report("connecting", session);
+            retry = usb_retry_target(PHONE_ACCESSORY, bus, device);
+            ++session;
+            session_began = ms();
+            snprintf(video_token, sizeof(video_token), "%ld-%u", (long)getpid(), session);
+            unlink(NBT_VIDEO_CONTROL);
+            unlink(NBT_VIDEO_STATUS);
+            unlink("nav.state");
+            setenv("NBT_AA_VIDEO_SESSION", video_token, 1);
+            g_incident_session = session;
+            report("starting_decoder", session);
+            set_audio_mode();
+            if (stopping)
+                break;
+            start_session_helpers(&knob, &cluster, access(PKG_DIR "cluster-off", F_OK) != 0);
+            if (!stopping) {
+                /* no leftover client of the shared io-nme from an earlier, abruptly ended session (only our own NmeCmdLine copy
+                 * exists: the stock player works through mme/io-media-cinemo, never NmeCmdLine) */
+                int r = system("slay -f -Q -s TERM NmeCmdLine >/dev/null 2>&1");
+                (void)r;
+                usleep(500000);
+                if (!stopping)
+                    r = system("slay -f -Q -s KILL NmeCmdLine >/dev/null 2>&1");
+                (void)r;
+                if (found_aoa == AOA_PRODUCT_ACCESSORY_ADB)
+                    setenv("NBT_AOA_PRODUCT", "2d01", 1);
+                else
+                    unsetenv("NBT_AOA_PRODUCT");
+                video_started = start_video_chain(&http, &decoder, &hwv, NULL, center, ana, right, res720, session, 0);
             }
-            snprintf(bus_text, sizeof(bus_text), "%d", bus);
-            snprintf(device_text, sizeof(device_text), "%d", device);
-            {
-                char capname[40];
-                snprintf(capname, sizeof(capname), "capture-%u.log", session);
-                if (!access(PERSIST_DIR "/incident-logging", F_OK) &&
-                    unlink(capname) && errno != ENOENT) {
-                    summary_error("cannot clear previous capture log");
-                    capture_evidence_safe = 0;
+
+            /* step 4: the Android Auto session itself */
+            if (!stopping && video_started) {
+                char* args[] = {"./nbt_android_auto", "--capture-video", bus_text, device_text, 0};
+                int previous_knob_mode = audio_knob_mode;
+                set_audio_mode(); /* again per session: a failed audio route falls back to Bluetooth */
+                if (previous_knob_mode != audio_knob_mode && knob.pid) {
+                    char* knob_args[] = {"./nbt_knob", 0};
+                    end(&knob);
+                    audio_route_cleanup_impl(1);
+                    set_audio_mode();
+                    setenv("LD_LIBRARY_PATH", SYSTEM_LIBRARY_PATH, 1);
+                    knob = spawn(knob_args, 0, "knob.log");
+                    setenv("LD_LIBRARY_PATH", CINEMO_LIBRARY_PATH, 1);
                 }
-                /* /opt/sys/lib last: liba2i_client.so (A2I audio output) and what it links */
-                setenv("LD_LIBRARY_PATH", CINEMO_LIBRARY_PATH ":/opt/sys/lib", 1);
-                unlink("/fs/ram3/nbt-aa-media"); /* the phone's media state, written anew by this session */
-                capture = spawn(args, 0, capname);
-                if (capture.started_pid > 0)
-                    capture_state = capture_evidence_safe ? SUMMARY_CAPTURE_CANDIDATE : SUMMARY_CAPTURE_UNAVAILABLE;
-                setenv("LD_LIBRARY_PATH", CINEMO_LIBRARY_PATH, 1);
-            }
-            report("running", session);
-            {
-                long long began = ms(), last_hwv = ms(), last_persist = ms();
-                unsigned hwv_restarts = 0;
-                unsigned video_generation = 0;
-                long long last_video_recovery = 0;
-                int recovery_failed = 0;
-                const Child* ended = NULL;
-                const char* phone = getenv("NBT_PHONE_ID");
-                char detail[112];
-                snprintf(detail, sizeof(detail), "phone=%s capture_pid=%ld http_pid=%ld decoder_pid=%ld",
-                         phone ? phone : "unknown", (long)capture.started_pid, (long)http.started_pid, (long)decoder.pid);
-                plog_line("session running (%s)", detail, session);
-                while (!stopping) {
-                    if (!alive(&capture))
-                        ended = &capture;
-                    else if (!alive(&http))
-                        ended = &http;
-                    else if (!alive(&decoder))
-                        ended = &decoder;
-                    if (alive(&capture)) {
-                        unsigned seen;
-                        char state[32];
-                        int writer_fault = video_recovery_read(NBT_VIDEO_STATUS, video_token, &seen, state,
-                                                               sizeof(state)) &&
-                                           seen == video_generation && !strcmp(state, "fault");
-                        if ((ended && ended != &capture) || writer_fault) {
-                            printf("AA_VIDEO_RECOVERY session=%s generation=%u cause=%s pid=%ld status=%d "
-                                   "uptime_ms=%lld\n", video_token, video_generation,
-                                   ended ? ended->name : "fifo_peer", ended ? (long)ended->started_pid : 0L,
-                                   ended ? ended->status : -1, ms());
-                            if ((last_video_recovery && ms() - last_video_recovery < 10000) ||
-                                !recover_video_chain(&http, &decoder, &hwv, &capture, center, ana, right,
-                                                     res720, session, ++video_generation, video_token)) {
-                                recovery_failed = 1;
-                                break;
+                snprintf(bus_text, sizeof(bus_text), "%d", bus);
+                snprintf(device_text, sizeof(device_text), "%d", device);
+                {
+                    char capname[40];
+                    snprintf(capname, sizeof(capname), "capture-%u.log", session);
+                    if (!access(PERSIST_DIR "/incident-logging", F_OK) &&
+                        unlink(capname) && errno != ENOENT) {
+                        summary_error("cannot clear previous capture log");
+                        capture_evidence_safe = 0;
+                    }
+                    /* /opt/sys/lib last: liba2i_client.so (A2I audio output) and what it links */
+                    setenv("LD_LIBRARY_PATH", CINEMO_LIBRARY_PATH ":/opt/sys/lib", 1);
+                    unlink("/fs/ram3/nbt-aa-media"); /* the phone's media state, written anew by this session */
+                    capture = spawn(args, 0, capname);
+                    if (capture.started_pid > 0)
+                        capture_state = capture_evidence_safe ? SUMMARY_CAPTURE_CANDIDATE : SUMMARY_CAPTURE_UNAVAILABLE;
+                    setenv("LD_LIBRARY_PATH", CINEMO_LIBRARY_PATH, 1);
+                }
+                report("running", session);
+                {
+                    long long began = ms(), last_hwv = ms(), last_persist = ms();
+                    unsigned hwv_restarts = 0;
+                    unsigned video_generation = 0;
+                    long long last_video_recovery = 0;
+                    int recovery_failed = 0;
+                    const Child* ended = NULL;
+                    const char* phone = getenv("NBT_PHONE_ID");
+                    char detail[112];
+                    snprintf(detail, sizeof(detail), "phone=%s capture_pid=%ld http_pid=%ld decoder_pid=%ld",
+                             phone ? phone : "unknown", (long)capture.started_pid, (long)http.started_pid, (long)decoder.pid);
+                    plog_line("session running (%s)", detail, session);
+                    while (!stopping) {
+                        if (!alive(&lease)) {
+                            ended = &lease;
+                            result = 2;
+                        } else if (!alive(&capture))
+                            ended = &capture;
+                        else if (!alive(&http))
+                            ended = &http;
+                        else if (!alive(&decoder))
+                            ended = &decoder;
+                        if (ended != &lease && alive(&capture)) {
+                            unsigned seen;
+                            char state[32];
+                            int writer_fault = video_recovery_read(NBT_VIDEO_STATUS, video_token, &seen, state,
+                                                                   sizeof(state)) &&
+                                               seen == video_generation && !strcmp(state, "fault");
+                            if ((ended && ended != &capture) || writer_fault) {
+                                printf("AA_VIDEO_RECOVERY session=%s generation=%u cause=%s pid=%ld status=%d "
+                                       "uptime_ms=%lld\n", video_token, video_generation,
+                                       ended ? ended->name : "fifo_peer", ended ? (long)ended->started_pid : 0L,
+                                       ended ? ended->status : -1, ms());
+                                if ((last_video_recovery && ms() - last_video_recovery < 10000) ||
+                                    !recover_video_chain(&http, &decoder, &hwv, &capture, center, ana, right,
+                                                         res720, session, ++video_generation, video_token)) {
+                                    recovery_failed = 1;
+                                    break;
+                                }
+                                last_video_recovery = ms();
+                                ended = NULL;
+                                continue;
                             }
-                            last_video_recovery = ms();
-                            ended = NULL;
-                            continue;
+                        }
+                        if (ended)
+                            break;
+                        usleep(200000);
+                        keep_reported(session);
+                        /* "connected, but no picture": nbt_hwvideo gives up (exit 5) when VideoApp never acknowledged the
+                         * video connection, or it died. The session and the phone are fine, so only the picture side is
+                         * started again (at most every 10 s, 6 times per session) instead of leaving a black page that
+                         * only a restart fixed. */
+                        /* only while the Android Auto page is on screen: every start takes VideoApp's sink (StopVideo, Set
+                         * source 0x16), which would interrupt the reverse camera or a DVD that made it give up */
+                        if (!alive(&hwv) && hwv_restarts < 6 && ms() - last_hwv >= 10000 &&
+                            access("/fs/ram3/nbt-aa-hidden", F_OK)) {
+                            char line[64];
+                            snprintf(line, sizeof(line), "%d",
+                                     hwv.status >= 0 && WIFEXITED(hwv.status) ? WEXITSTATUS(hwv.status) : -1);
+                            plog_line("nbt_hwvideo ended (exit %s): starting it again", line, session);
+                            incident("no-picture", line, 60000);
+                            hwv = start_hwvideo(center, right, session, ++hwv_restarts);
+                            last_hwv = ms();
+                        }
+                        if (!unlink("stall")) { /* session saw no video for 15 s while the page was on screen */
+                            plog_line("FREEZE no video for 15 s while Android Auto was on screen%s", 0, session);
+                            incident("freeze", "no video frame for 15 s while the Android Auto page was on screen", 300000);
+                        }
+                        if (ms() - last_persist >= 300000) {
+                            last_persist = ms();
+                            plog_line("session still running%s", 0, session);
                         }
                     }
-                    if (ended)
-                        break;
-                    usleep(200000);
-                    keep_reported(session);
-                    /* "connected, but no picture": nbt_hwvideo gives up (exit 5) when VideoApp never acknowledged the
-                     * video connection, or it died. The session and the phone are fine, so only the picture side is
-                     * started again (at most every 10 s, 6 times per session) instead of leaving a black page that
-                     * only a restart fixed. */
-                    /* only while the Android Auto page is on screen: every start takes VideoApp's sink (StopVideo, Set
-                     * source 0x16), which would interrupt the reverse camera or a DVD that made it give up */
-                    if (!alive(&hwv) && hwv_restarts < 6 && ms() - last_hwv >= 10000 &&
-                        access("/fs/ram3/nbt-aa-hidden", F_OK)) {
-                        char line[64];
-                        snprintf(line, sizeof(line), "%d",
-                                 hwv.status >= 0 && WIFEXITED(hwv.status) ? WEXITSTATUS(hwv.status) : -1);
-                        plog_line("nbt_hwvideo ended (exit %s): starting it again", line, session);
-                        incident("no-picture", line, 60000);
-                        hwv = start_hwvideo(center, right, session, ++hwv_restarts);
-                        last_hwv = ms();
+                    if (recovery_failed) {
+                        snprintf(detail, sizeof(detail), "video recovery failed generation=%u", video_generation);
+                    } else if (ended) {
+                        const char* outcome = "status unavailable";
+                        int code = -1;
+                        if (ended->status >= 0 && WIFEXITED(ended->status)) {
+                            outcome = "exit";
+                            code = WEXITSTATUS(ended->status);
+                        } else if (ended->status >= 0 && WIFSIGNALED(ended->status)) {
+                            outcome = "signal";
+                            code = WTERMSIG(ended->status);
+                        }
+                        snprintf(detail, sizeof(detail), "%s ended after %llds, pid=%ld %s=%d",
+                                 ended->name ? ended->name : "unknown child", (ms() - began) / 1000,
+                                 (long)ended->started_pid, outcome, code);
+                    } else {
+                        snprintf(detail, sizeof(detail), "service stopping after %llds, signal=%d", (ms() - began) / 1000,
+                                 (int)stopping);
                     }
-                    if (!unlink("stall")) { /* session saw no video for 15 s while the page was on screen */
-                        plog_line("FREEZE no video for 15 s while Android Auto was on screen%s", 0, session);
-                        incident("freeze", "no video frame for 15 s while the Android Auto page was on screen", 300000);
+                    snprintf(session_end, sizeof(session_end), "%s, picture restarts %u", detail, hwv_restarts);
+                    plog_line("session end: %s", session_end, session);
+                    plog_tail("/fs/ram3/nbt-aa-plugin.log", "HMI plugin log");
+                    /* a session that ran for a minute was a good one: its end is not a failed attempt (review 2026-11-09:
+                     * the counter was only reset by unplugging, so the third normal session end of a drive showed
+                     * "replug the phone") */
+                    if (ms() - began >= 60000) {
+                        retry.type = PHONE_NONE;
+                        resets = 0;
                     }
-                    if (ms() - last_persist >= 300000) {
-                        last_persist = ms();
-                        plog_line("session still running%s", 0, session);
-                    }
-                }
-                if (recovery_failed) {
-                    snprintf(detail, sizeof(detail), "video recovery failed generation=%u", video_generation);
-                } else if (ended) {
-                    const char* outcome = "status unavailable";
-                    int code = -1;
-                    if (ended->status >= 0 && WIFEXITED(ended->status)) {
-                        outcome = "exit";
-                        code = WEXITSTATUS(ended->status);
-                    } else if (ended->status >= 0 && WIFSIGNALED(ended->status)) {
-                        outcome = "signal";
-                        code = WTERMSIG(ended->status);
-                    }
-                    snprintf(detail, sizeof(detail), "%s ended after %llds, pid=%ld %s=%d",
-                             ended->name ? ended->name : "unknown child", (ms() - began) / 1000,
-                             (long)ended->started_pid, outcome, code);
-                } else {
-                    snprintf(detail, sizeof(detail), "service stopping after %llds, signal=%d", (ms() - began) / 1000,
-                             (int)stopping);
-                }
-                snprintf(session_end, sizeof(session_end), "%s, picture restarts %u", detail, hwv_restarts);
-                plog_line("session end: %s", session_end, session);
-                plog_tail("/fs/ram3/nbt-aa-plugin.log", "HMI plugin log");
-                /* a session that ran for a minute was a good one: its end is not a failed attempt (review 2026-11-09:
-                 * the counter was only reset by unplugging, so the third normal session end of a drive showed
-                 * "replug the phone") */
-                if (ms() - began >= 60000) {
-                    retry.type = PHONE_NONE;
-                    resets = 0;
                 }
             }
-        }
 
-        /* step 5: tear the chain down (video window first, so iDrive is visible again) */
-        report("draining", session);
-        end(&hwv);
-        if (center)
-            hmi_visible();
-        /* An OUT transfer plus its packet terminator can each take the bounded USB wait. The capture observes the
-         * signal, cancels outstanding URBs and joins first, so allow that path to finish rather than SIGKILLing the
-         * process while io-usb still owns a callback. */
-        end_after(&capture, 10000);
-        if (*session_end && !stopping)
-            incident("session-end", session_end, 30000);
-        if (!*session_end)
-            snprintf(session_end, sizeof(session_end), "%s after %llds",
-                     stopping ? "service stopping during startup" : "video chain startup failed",
-                     (ms() - session_began) / 1000);
-        session_summary(session, session_end, capture_state);
-        audio_route_cleanup();
-        end(&http);
-        {
-            long long limit = ms() + 3000;
-            while (alive(&decoder) && ms() < limit)
-                usleep(20000);
-        }
-        end(&decoder);
-        unlink("http.ready");
-        /* Clear only the FIFO bytes left by this completed session. */
-        {
-            int fd = open("annexb.fifo", O_RDONLY | O_NONBLOCK);
-            if (fd >= 0) {
-                drain(fd);
-                close(fd);
+            /* step 5: tear the chain down (video window first, so iDrive is visible again) */
+            report("draining", session);
+            end(&hwv);
+            if (center)
+                hmi_visible();
+            /* An OUT transfer plus its packet terminator can each take the bounded USB wait. The capture observes the
+             * signal, cancels outstanding URBs and joins first, so allow that path to finish rather than SIGKILLing the
+             * process while io-usb still owns a callback. */
+            end_after(&capture, 10000);
+            if (*session_end && !stopping)
+                incident("session-end", session_end, 30000);
+            if (!*session_end)
+                snprintf(session_end, sizeof(session_end), "%s after %llds",
+                         stopping ? "service stopping during startup" : "video chain startup failed",
+                         (ms() - session_began) / 1000);
+            session_summary(session, session_end, capture_state);
+            stop_session_helpers(&knob, &cluster);
+            audio_route_cleanup();
+            end(&http);
+            {
+                long long limit = ms() + 3000;
+                while (alive(&decoder) && ms() < limit)
+                    usleep(20000);
             }
+            end(&decoder);
+            unlink("http.ready");
+            /* Clear only the FIFO bytes left by this completed session. */
+            {
+                int fd = open("annexb.fifo", O_RDONLY | O_NONBLOCK);
+                if (fd >= 0) {
+                    drain(fd);
+                    close(fd);
+                }
+            }
+            if (!stopping)
+                sleep(2);
         }
-        if (!stopping)
-            sleep(2);
-    }
+        if (!stopping && !alive(&lease)) {
+            fprintf(stderr, "native_service: USB ownership lease ended unexpectedly\n");
+            result = 2;
+        }
+    } while (0);
 
-done:
     end(&hwv);
     if (center)
         hmi_visible();
@@ -1414,16 +1501,16 @@ done:
     audio_route_cleanup();
     end(&http);
     end(&decoder);
-    end(&knob);
+    stop_session_helpers(&knob, &cluster);
     audio_route_cleanup_impl(1);
     end(&lease);
     unlink("input.fifo");
     unlink("annexb.fifo");
     unlink("http.ready");
-    unlink("service.lock");
-    close(lock);
     plog_line("service stop%s", 0, session);
     report("stopped", session);
     unlink(HMI_STATE_FILE);
+    unlink("service.lock");
+    close(lock);
     return result;
 }

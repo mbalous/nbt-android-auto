@@ -46,34 +46,36 @@ static int serve(const char* const* paths, unsigned count, unsigned duration, in
     signal(SIGTERM, stop_window); signal(SIGINT, stop_window);
     /* Hard fallback uses default SIGALRM: process exit removes registrations. */
     signal(SIGALRM, SIG_DFL); if(duration)alarm(duration + 5);
-    dp = dispatch_create();
-    if (!dp) goto done;
-    iofunc_func_init(_RESMGR_CONNECT_NFUNCS, &connect, _RESMGR_IO_NFUNCS, &io);
-    connect.open = refuse_open;
-    connect.unlink = NULL; connect.rename = NULL; connect.mknod = NULL;
-    connect.readlink = NULL; connect.link = NULL; connect.mount = NULL;
-    iofunc_attr_init(&attr, S_IFREG | 0555, NULL, NULL);
-    memset(&ra, 0, sizeof(ra)); ra.nparts_max = 1; ra.msg_max_size = 2048;
-    for (i = 0; i < count; ++i) {
-        ids[i] = resmgr_attach(dp, &ra, paths[i], _FTYPE_ANY, 0, &connect, &io, &attr);
-        if (ids[i] == -1) goto done;
-    }
-    context = dispatch_context_alloc(dp);
-    if (!context) goto done;
-    dispatch_timeout(dp, &tick);
-    end = seconds_now() + duration;
-    if (ready_fd >= 0) {
-        if (write(ready_fd, "R", 1) != 1) goto done;
-        close(ready_fd); ready_fd = -1;
-    }
-    printf("ACCESSORY_WINDOW_READY seconds=%u paths=%u pid=%ld\n", duration, count, (long)getpid());
-    while (!stopping && (duration ? seconds_now() < end : getppid()==owner && owner>1)) {
-        dispatch_context_t* received = dispatch_block(context);
-        if (received) { context = received; dispatch_handler(context); }
-        else if (errno != ETIMEDOUT && errno != EINTR) goto done;
-    }
-    result = 0;
-done:
+    do {
+        dp = dispatch_create();
+        if (!dp) break;
+        iofunc_func_init(_RESMGR_CONNECT_NFUNCS, &connect, _RESMGR_IO_NFUNCS, &io);
+        connect.open = refuse_open;
+        connect.unlink = NULL; connect.rename = NULL; connect.mknod = NULL;
+        connect.readlink = NULL; connect.link = NULL; connect.mount = NULL;
+        iofunc_attr_init(&attr, S_IFREG | 0555, NULL, NULL);
+        memset(&ra, 0, sizeof(ra)); ra.nparts_max = 1; ra.msg_max_size = 2048;
+        for (i = 0; i < count; ++i) {
+            ids[i] = resmgr_attach(dp, &ra, paths[i], _FTYPE_ANY, 0, &connect, &io, &attr);
+            if (ids[i] == -1) break;
+        }
+        if (i != count) break;
+        context = dispatch_context_alloc(dp);
+        if (!context) break;
+        dispatch_timeout(dp, &tick);
+        end = seconds_now() + duration;
+        if (ready_fd >= 0) {
+            if (write(ready_fd, "R", 1) != 1) break;
+            close(ready_fd); ready_fd = -1;
+        }
+        printf("ACCESSORY_WINDOW_READY seconds=%u paths=%u pid=%ld\n", duration, count, (long)getpid());
+        result = 0;
+        while (!stopping && (duration ? seconds_now() < end : getppid()==owner && owner>1)) {
+            dispatch_context_t* received = dispatch_block(context);
+            if (received) { context = received; dispatch_handler(context); }
+            else if (errno != ETIMEDOUT && errno != EINTR) { result = 1; break; }
+        }
+    } while (0);
     if (result) fprintf(stderr, "ACCESSORY_WINDOW_FAILED errno=%d\n", errno);
     if (ready_fd >= 0) close(ready_fd);
     if (dp) for (i = 0; i < count; ++i) if (ids[i] != -1) resmgr_detach(dp, ids[i], _RESMGR_DETACH_ALL);

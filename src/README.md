@@ -6,11 +6,13 @@ and the QNX setup are in [docs/DEVELOPMENT.md](../docs/DEVELOPMENT.md).
 ## The processes on the NBT
 
 ```
-boot.sh (scripts/nbt-aa-boot.sh, started by the HMI plugin when it loads)
+boot.sh (scripts/nbt-aa-boot.sh, started when the Android Auto page is opened)
  ├─ native_service ............ supervisor: finds the phone, starts one session after the other
  │   ├─ accessory_window ...... keeps the stock USB stack away from the phone (whole service life)
- │   ├─ nbt_knob .............. iDrive controller (MOST, observe-only) ──▶ input.fifo
+ │   ├─ boot.sh --watch ....... diagnostic watcher (connection attempts and sessions only)
  │   └─ per session:
+ │       ├─ nbt_knob ...................... iDrive controller (MOST, observe-only) ▶ input.fifo
+ │       ├─ nbt_cluster ................... nav.state ▶ instrument cluster (MOST HUDTerminal)
  │       ├─ nbt_android_auto --switch-aa      phone ▶ Android Open Accessory mode
  │       ├─ fifo_http                       annexb.fifo ▶ http://127.0.0.1:18765
  │       ├─ decode_runner ▶ NmeCmdLine      stock Cinemo player draws into the stock video window
@@ -19,7 +21,6 @@ boot.sh (scripts/nbt-aa-boot.sh, started by the HMI plugin when it loads)
  │             USB ▶ TLS/protocol (NBT-AAD core) ▶ H.264 ▶ annexb.fifo
  │             input.fifo ▶ key events ▶ phone
  │             navigation status ▶ nav.state
- └─ nbt_cluster ............... nav.state ▶ instrument cluster (MOST HUDTerminal): arrow, distance, street, shields
 libNbtAndroidAuto.so (HMI plugin) ▶ menu entry, status page (reads /fs/ram3/nbt-aa-state), picture mode, restart button
 ```
 

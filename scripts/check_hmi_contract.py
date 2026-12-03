@@ -75,7 +75,7 @@ def check_no_stubs(paths, stub_paths):
 
 def check_missing_symbol_fails(build):
     source = build / "work"
-    missing_symbol = "_ZN3bmw9PluginApp5startEv"
+    missing_symbol = "_ZN3bmw9PluginApp4postEPNS_8RunnableEj"
     declaration = "void " + missing_symbol + "(void) {}\n"
     with tempfile.TemporaryDirectory(prefix="hmi-negative-", dir=ROOT / "build") as directory:
         work = Path(directory)
@@ -96,7 +96,7 @@ def check_missing_symbol_fails(build):
                    "-e", "PROGRAMS=libNbtAndroidAuto.so", "qnx-open-host", "sh", "build-open.sh"]
         result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=120)
         if (result.returncode == 0 or
-                not any(symbol in result.stdout for symbol in (missing_symbol, "bmw::PluginApp::start()")) or
+                not any(symbol in result.stdout for symbol in (missing_symbol, "bmw::PluginApp::post(")) or
                 "undefined reference" not in result.stdout or "BUILD_OPEN_DONE" in result.stdout):
             raise ValueError("Missing stub symbol did not fail the linker as expected:\n" + result.stdout[-3000:])
 

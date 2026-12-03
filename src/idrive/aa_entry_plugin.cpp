@@ -17,7 +17,7 @@
 //     belonged to the phone, so iDrive is put straight back on 13 (the presenter waits 300 ms before hiding: no blink).
 //   - MENU / MEDIA / NAV / COM / MAP / OPTION leave the page the iDrive way: the overlay hides, the session keeps running
 //     in the background. Multimedia -> Android Auto then brings the running session to the front at once.
-//   - "Start at boot: on/off" (inert page 35): switches the flag file start-at-boot.off in the package; nbt_knob reads it
+//   - "Show first session: on/off" (inert page 35): switches the flag file read by nbt_knob
 //     when the first session of a boot runs and then brings the picture to the front (show request) - or not.
 //   - "Restart system" (page 33 asks, its button leads to the inert page 34): reboots the head unit with nbt_reset
 //     (UDS 11 01 through the gateway), formerly the separate NbtReboot plugin ("Restart iDrive" under Multimedia).
@@ -40,7 +40,6 @@
 #include <spawn.h>
 #endif
 #include <signal.h>
-#include <pthread.h>
 #include <new>
 extern char** environ;
 namespace bmw {
@@ -69,7 +68,6 @@ public:
     void addHandler(unsigned,unsigned,const ActionDelegate&);
     // this car's libAppFramework.A.so (2026-11-17): start() = state 0/4 -> 1 + PluginAppHandler::start() (the queue of
     // post()ed runnables is served from then on); the HMI calls it only when the page is first opened.
-    bool start();
     void cdsAddPropertyChangedEventHandler(BasicString<char>&,unsigned,const CdsDelegate&);
 private:
     uint32_t opaque_[1024];
@@ -157,12 +155,19 @@ void restartService(const char* flag) {
     inh.pgroup=SPAWN_NEWPGROUP;
     sigfillset(&inh.sigdefault);
     sigemptyset(&inh.sigmask);
-    char cmd[512];
+    char cmd[1024];
     char modeCmd[96]="";
     if(flag)snprintf(modeCmd,sizeof(modeCmd),"rm -f anamorph center800 split800 classic; touch %s; ",flag);
     snprintf(cmd,sizeof(cmd),"cd %s || exit 1; %s"
-             "slay -f -Q -s TERM native_service; i=0; while test -e /fs/ram3/nbt-aa-native/service.lock -a $i -lt 20; "
-             "do sleep 1; i=$((i+1)); done; slay -f -Q -s KILL native_service; rm -f /fs/ram3/nbt-aa-native/service.lock; "
+             "slay -f -Q -s TERM native_service; i=0; l=/fs/ram3/nbt-aa-native/service.lock; "
+             "while test -e $l -a $i -lt 60; do p=`sed 1q $l 2>/dev/null`; "
+             "case \"$p\" in ''|*[!0-9]*|0|1) ;; *) kill -0 \"$p\" 2>/dev/null || break ;; esac; "
+             "sleep 1; i=$((i+1)); done; if test -e $l; then p=`sed 1q $l 2>/dev/null`; "
+             "case \"$p\" in ''|*[!0-9]*|0|1) live=yes ;; "
+             "*) if kill -0 \"$p\" 2>/dev/null; then live=yes; else live=no; fi ;; esac; "
+             "if test \"$live\" = yes; then "
+             "echo 'native_service did not stop; restart cancelled' >> /fs/ram3/nbt-aa-boot.log; exit 1; fi; "
+             "fi; "
              "sh %s",kPkg,modeCmd,kBoot);
     char* argv[]={(char*)"/bin/sh",(char*)"-c",cmd,0};
     // restart.sh of the package (2026-11-09) does the same after a diagnostic snapshot; the inline command is the fallback
@@ -173,9 +178,6 @@ void restartService(const char* flag) {
     close(nul);
 }
 void setMode(bool split) { restartService(split?"split800":"anamorph"); }
-// started once from create(): factory-time posts did not run on this HMI (2026-11-06), so a detached thread waits
-// no delay (user 2026-11-12): boot.sh is started as soon as the HMI has created the plugin
-void* autostartThread(void*) { launchService(); return 0; }
 long now_s() { struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t); return (long)t.tv_sec; }
 long long now_ms() { struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t); return (long long)t.tv_sec*1000+t.tv_nsec/1000000; }
 // small diagnostic log (car 2026-11-07: after a while MENU no longer left Android Auto); bounded to 64 KB
@@ -258,14 +260,10 @@ public:
 // Show request (2026-11-17, to replace favourite 8): a program creates /fs/ram3/nbt-aa-show; the poll below removes it
 // and, while Android Auto runs, sends the hold focus event (52/54, through hold(): rate limit and loop guard apply) to
 // bring the picture to the front from wherever iDrive is. Open: whether iDrive honours the focus event while another
-// application is in front: car 2026-11-17, yes - brought to the front at once. The poll starts 5 s after the plugin is
-// created (so it also serves "Start at boot", before the page was ever opened) and again from the focus handlers.
+// application is in front: car 2026-11-17, yes - brought to the front at once. The focus handlers start the poll.
 const char* const kShowRequest="/fs/ram3/nbt-aa-show";
-// Early start (2026-11-17): car log of 2026-11-17 - nothing post()ed ran before the page was first opened (the HMI calls
-// PluginApp::start() only then), so the show request did nothing at boot. create() now calls start() itself (a later
-// start() from the HMI finds state 1 and just returns true; init()/onInit still come from the HMI as before).
 // Car data: CDS properties driving.gear and sensors.PDCStatus (names from NBT-AAD's EVO app), subscribed 3 s after
-// create; every change goes to the plugin log and to /fs/ram3/nbt-aa-gear / nbt-aa-pdc. Car 2026-11-17: both exist on
+// the page is opened; every change goes to the plugin log and to /fs/ram3/nbt-aa-gear / nbt-aa-pdc. Car 2026-11-17: both exist on
 // this NBT; '{"PDCStatus":1}' = parking assistant on screen, 2 = off; gear read '{"gear":15}' in P.
 // Back after parking (user 2026-11-17: after the parking assistant iDrive returned to its last screen, not to Android
 // Auto): when PDCStatus becomes 1 while the picture is on screen (no nbt-aa-hidden yet: the PDC value comes ~150 ms
@@ -308,7 +306,9 @@ bool onPdc(void*,const bmw::BasicString<unsigned short>& v){
 class CdsSubscribe : public bmw::Runnable {
 public:
     bmw::PluginApp* app;
-    CdsSubscribe():app(0) {}
+    bool scheduled;
+    CdsSubscribe():app(0),scheduled(false) {}
+    void start() { if(app&&!scheduled){scheduled=true;app->post(this,3000);} }
     void run() {
         if(!app)return;
         bmw::BasicString<char> g("driving.gear"),p("sensors.PDCStatus"),d("controls.headlights");
@@ -423,10 +423,11 @@ public:
         bool focused=false;p.readBool(focused);
         if(focused&&!e->entryFocused)e->entrySinceMs=now_ms();
         e->entryFocused=focused;e->lastFocusMs=now_ms();
-        e->target.start();
         plog("entry focus",focused);
         if(focused)g_entrySeen=true;
         if(focused&&!e->stopping){
+            e->target.start();
+            g_cds.start();
             if(!e->exitPending)unlink(kLeave);  // the driver came back on purpose
             touch(kRequest);
             // User report 2026-11-19: "shows connected but does not open when clicking Android Auto". After popups /
@@ -509,12 +510,14 @@ public:
     static bool holdFocus(void* self,const bmw::Parcel& p) {
         HoldSlot* s=static_cast<HoldSlot*>(self); Entry* e=s->e;
         bool focused=false;p.readBool(focused);
+        const bool wasFocused=(e->focusMask&(1u<<s->idx))!=0;
         if(focused)e->focusMask|=1u<<s->idx; else e->focusMask&=~(1u<<s->idx);
         e->lastFocusMs=now_ms();
         plog(focused?"hold focus 1, level":"hold focus 0, level",(int)s->idx);
-        e->target.start();
-        if(focused&&!e->exitPending){unlink(kLeave);unlink(kHidden);touch(kRequest);e->ignoredHolds=0;e->startPolling(500);}
-        else e->check(150);            // decide after the HMI has finished its transition (see Checker)
+        if(focused){
+            e->target.start();
+            if(!e->exitPending){unlink(kLeave);unlink(kHidden);touch(kRequest);e->ignoredHolds=0;e->startPolling(500);}
+        }else if(wasFocused)e->check(150); // decide after the HMI has finished its transition
         return true;
     }
     static bool holdVisibility(void* self,const bmw::Parcel& p) {
@@ -740,7 +743,7 @@ bmw::IPluginApp* create(bmw::IDispatcher& d,const char* name,const bmw::Bundle& 
     if(created)return 0;
     bmw::PluginApp* app=new bmw::PluginApp(d,bmw::BasicString<char>(name),p,c);
     entry.app=app;entry.stopping=false;entry.polling=false;entry.checker.e=&entry;entry.checker.pending=false;entry.verifier.e=&entry;entry.verifier.pending=false;
-    entry.focusMask=entry.visibleMask=0;
+    entry.focusMask=entry.visibleMask=0;entry.entryFocused=false;g_entrySeen=false;
     bmw::ActionDelegate onEntry={&entry,&Entry::entryFocus};
     app->addHandler(kEntryState,kFocus,onEntry);
     entry.back.app=app;entry.shownMode=0;
@@ -774,22 +777,14 @@ bmw::IPluginApp* create(bmw::IDispatcher& d,const char* name,const bmw::Bundle& 
     touch(kHidden);   // nothing is shown before the page is opened
     unlink(kShowRequest);                       // a request left from before this HMI start
     unlink(kExitToIdrive);
-    plog("app start at create",app->start()?1:0);
-    entry.target.active=true;app->post(&entry.target,5000);   // show requests (Start at boot) before the page is opened
-    g_cds.app=app;app->post(&g_cds,3000);
-    {
-        pthread_attr_t at; pthread_t th;
-        pthread_attr_init(&at); pthread_attr_setdetachstate(&at,PTHREAD_CREATE_DETACHED);
-        pthread_create(&th,&at,autostartThread,0);
-        pthread_attr_destroy(&at);
-    }
+    g_cds.app=app;g_cds.scheduled=false;
     return reinterpret_cast<bmw::IPluginApp*>(app);
 }
 void destroy(bmw::IPluginApp* p) {
     if(!created)return;
     entry.stopping=true;
     touch(kHidden);
-    entry.checker.e=0;entry.verifier.e=0;entry.back.app=0;entry.target.app=0;g_sysApp=0;
+    entry.checker.e=0;entry.verifier.e=0;entry.back.app=0;entry.target.app=0;g_cds.app=0;g_sysApp=0;
     delete reinterpret_cast<bmw::PluginApp*>(p);   // native handler drops the queued runnable (entry is static)
     entry.app=0;
     created=false;
