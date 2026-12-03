@@ -10,7 +10,6 @@
       "_ZN3bmw9PluginApp12triggerEventEj",
       "_ZN3bmw9PluginApp33cdsAddPropertyChangedEventHandlerERNS_11BasicStringIcEEjRKNS_8DelegateIbRKNS1_ItEEvvvEE",
       "_ZN3bmw9PluginApp4postEPNS_8RunnableEj",
-      "_ZN3bmw9PluginApp5startEv",
       "_ZN3bmw9PluginAppC1ERNS_11IDispatcherENS_11BasicStringIcEERKNS_6BundleES7_",
       "_ZN3bmw9PluginAppD1Ev"
     ],
@@ -19,7 +18,6 @@
   },
   "libc_imports": [
     "__get_errno_ptr", "access", "atoi", "clock_gettime", "close", "environ", "open",
-    "pthread_attr_destroy", "pthread_attr_init", "pthread_attr_setdetachstate", "pthread_create",
     "read", "sigemptyset", "sigfillset", "snprintf", "spawn", "sscanf", "stat", "strstr",
     "time", "unlink", "write"
   ],

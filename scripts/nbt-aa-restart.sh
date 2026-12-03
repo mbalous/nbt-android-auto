@@ -30,7 +30,24 @@ for f in `ls -t $D/restart-*.txt`; do n=$((n+1)); if test $n -gt 5; then rm -f $
 if test -n "$1"; then rm -f anamorph center800 split800 classic; touch $1; fi
 slay -f -Q -s TERM native_service
 i=0
-while test -e $R/service.lock -a $i -lt 20; do sleep 1; i=$((i+1)); done
-slay -f -Q -s KILL native_service
-rm -f $R/service.lock
+while test -e "$R/service.lock" -a $i -lt 60; do
+  pid=`sed 1q "$R/service.lock" 2>/dev/null`
+  case "$pid" in
+    ''|*[!0-9]*|0|1) ;;
+    *) if ! kill -0 "$pid" 2>/dev/null; then break; fi ;;
+  esac
+  sleep 1; i=$((i+1))
+done
+if test -e "$R/service.lock"; then
+  pid=`sed 1q "$R/service.lock" 2>/dev/null`
+  case "$pid" in
+    ''|*[!0-9]*|0|1) live=yes ;;
+    *) if kill -0 "$pid" 2>/dev/null; then live=yes; else live=no; fi ;;
+  esac
+  if test "$live" = yes; then
+    echo 'native_service did not stop; restart cancelled' >&2
+    echo 'native_service did not stop; restart cancelled' >> /fs/ram3/nbt-aa-boot.log
+    exit 1
+  fi
+fi
 sh $P/boot.sh

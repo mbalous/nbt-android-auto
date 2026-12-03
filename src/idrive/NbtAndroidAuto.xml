@@ -17,7 +17,7 @@
            every id in this file must be unique, see model 70) -->
       <hmiAction id="80" target="33"/>
       <hmiAction id="81" target="34"/>
-      <!-- "Start at boot" on/off (Android Auto to the front at the first session, see nbt_knob.cpp) -> inert page 35, whose
+      <!-- "Show first session" on/off (Android Auto to the front at the first session, see nbt_knob.cpp) -> inert page 35, whose
            focus switches the flag file start-at-boot.off and sends focus event 53 back to 10 -->
       <hmiAction id="90" target="35"/>
     </actions>
@@ -584,7 +584,7 @@
           <label id="11" model="4" text="Telefon per USB verbinden"><properties><property id="2" value="false"/></properties></label>
           <button id="61" action="26" model="6" text="Split screen"/>
           <button id="62" action="27" model="7" text="Full width"/>
-          <button id="92" action="90" model="91" text="Start at boot: on"/>
+          <button id="92" action="90" model="91" text="Show first session: on"/>
           <button id="68" action="28" model="25" text="Android Auto neu starten"/>
           <button id="86" action="80" model="82" text="System neu starten"/>
         </components>
@@ -600,7 +600,7 @@
           <label id="67" model="23" text="Bildmodus gespeichert"/>
         </components>
       </hmiState>
-      <hmiState id="35" parentId="10" textModel="95" text="Start at boot">
+      <hmiState id="35" parentId="10" textModel="95" text="Show first session">
         <components>
           <label id="93" model="94" text="Setting saved"/>
         </components>

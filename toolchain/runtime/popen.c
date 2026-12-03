@@ -29,7 +29,12 @@ FILE *popen(const char *command, const char *mode) {
     map[0] = mode[0] == 'r' ? 0 : fds[0];
     map[1] = mode[0] == 'r' ? fds[1] : 1;
     map[2] = 2;
-    if (!(e->file = fdopen(fds[parent_end], mode))) goto fail;
+    if (!(e->file = fdopen(fds[parent_end], mode))) {
+        saved = errno;
+        close(fds[0]); close(fds[1]); free(e);
+        errno = saved;
+        return NULL;
+    }
     saved = errno;
     strcpy(shell, "/bin/sh");
     if (confstr(_CS_PATH, path, sizeof(path)) && pathfind_r(path, "sh", "x", shell, sizeof(shell)) == NULL)
@@ -43,11 +48,6 @@ FILE *popen(const char *command, const char *mode) {
     e->next = pipes; pipes = e;
     pthread_mutex_unlock(&pipes_lock);
     return e->file;
-fail:
-    saved = errno;
-    close(fds[0]); close(fds[1]); free(e);
-    errno = saved;
-    return NULL;
 }
 
 int pclose(FILE *file) {

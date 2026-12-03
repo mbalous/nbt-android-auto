@@ -11,7 +11,7 @@
 
 int main(int argc, char **argv) {
     dispatch_t *dp;
-    dispatch_context_t *context, *received;
+    dispatch_context_t *context = NULL, *received;
     resmgr_attr_t ra;
     resmgr_connect_funcs_t connect;
     resmgr_io_funcs_t io;
@@ -48,55 +48,56 @@ int main(int argc, char **argv) {
     ra.msg_max_size = 2048;
     iofunc_func_init(_RESMGR_CONNECT_NFUNCS, &connect, _RESMGR_IO_NFUNCS, &io);
     iofunc_attr_init(&attr, S_IFREG | 0555, NULL, NULL);
-    id = resmgr_attach(dp, &ra, NULL, _FTYPE_ANY, 0, &connect, &io, &attr);
-    if (id == -1) {
-        perror("resmgr_attach");
-        goto destroy;
-    }
-    context = dispatch_context_alloc(dp);
-    if (!context) {
-        perror("dispatch_context_alloc");
-        goto detach;
-    }
-    if (dispatch_timeout(dp, &tick) != 0) {
-        perror("dispatch_timeout");
-        goto free_context;
-    }
-    for (i = 0; i < 3; ++i) {
-        if (clock_gettime(CLOCK_MONOTONIC, &before) != 0) {
-            perror("clock_gettime");
-            goto free_context;
+    do {
+        id = resmgr_attach(dp, &ra, NULL, _FTYPE_ANY, 0, &connect, &io, &attr);
+        if (id == -1) {
+            perror("resmgr_attach");
+            break;
         }
-        received = dispatch_block(context);
-        if (!received) {
-            perror("dispatch_block");
-            goto free_context;
+        context = dispatch_context_alloc(dp);
+        if (!context) {
+            perror("dispatch_context_alloc");
+            break;
         }
-        context = received;
-        if (clock_gettime(CLOCK_MONOTONIC, &after) != 0) {
-            perror("clock_gettime");
-            goto free_context;
+        if (dispatch_timeout(dp, &tick) != 0) {
+            perror("dispatch_timeout");
+            break;
         }
-        if ((after.tv_sec - before.tv_sec) +
-            (after.tv_nsec - before.tv_nsec) / 1e9 < 0.05) {
-            fputs("dispatch_block returned before the timeout\n", stderr);
-            goto free_context;
+        for (i = 0; i < 3; ++i) {
+            if (clock_gettime(CLOCK_MONOTONIC, &before) != 0) {
+                perror("clock_gettime");
+                break;
+            }
+            received = dispatch_block(context);
+            if (!received) {
+                perror("dispatch_block");
+                break;
+            }
+            context = received;
+            if (clock_gettime(CLOCK_MONOTONIC, &after) != 0) {
+                perror("clock_gettime");
+                break;
+            }
+            if ((after.tv_sec - before.tv_sec) +
+                (after.tv_nsec - before.tv_nsec) / 1e9 < 0.05) {
+                fputs("dispatch_block returned before the timeout\n", stderr);
+                break;
+            }
+            errno = 0;
+            handler_result = dispatch_handler(context);
+            handler_errno = errno;
+            printf("timeout %d handler=%d errno=%d\n", i + 1, handler_result, handler_errno);
         }
-        errno = 0;
-        handler_result = dispatch_handler(context);
-        handler_errno = errno;
-        printf("timeout %d handler=%d errno=%d\n", i + 1, handler_result, handler_errno);
-    }
-    printf("local-only flag=%u attached timeouts=3\n", flags);
-    result = 0;
-free_context:
-    dispatch_context_free(context);
-detach:
-    if (resmgr_detach(dp, id, _RESMGR_DETACH_ALL) != 0) {
+        if (i == 3) {
+            printf("local-only flag=%u attached timeouts=3\n", flags);
+            result = 0;
+        }
+    } while (0);
+    if (context) dispatch_context_free(context);
+    if (id != -1 && resmgr_detach(dp, id, _RESMGR_DETACH_ALL) != 0) {
         perror("resmgr_detach");
         result = 1;
     }
-destroy:
     if (dispatch_destroy(dp) != 0) {
         perror("dispatch_destroy");
         result = 1;

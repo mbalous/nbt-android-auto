@@ -93,11 +93,12 @@ class HmiContractTests(unittest.TestCase):
             source = root / "source/work"
             (source / "src").mkdir(parents=True)
             (source / "toolchain/hmi-stubs").mkdir(parents=True)
-            (source / "toolchain/hmi-stubs/app.c").write_text("void _ZN3bmw9PluginApp5startEv(void) {}\n")
+            (source / "toolchain/hmi-stubs/app.c").write_text(
+                "void _ZN3bmw9PluginApp4postEPNS_8RunnableEj(void) {}\n")
             (source / "build-open.sh").write_text("#!/bin/sh\n")
             with mock.patch.object(check, "ROOT", root), mock.patch.object(check.subprocess, "run") as run:
                 run.return_value = subprocess.CompletedProcess([], 1,
-                    "undefined reference to `bmw::PluginApp::start()'")
+                    "undefined reference to `bmw::PluginApp::post(bmw::Runnable*, unsigned int)'")
                 check.check_missing_symbol_fails(root / "source")
                 run.return_value = subprocess.CompletedProcess([], 1, "compiler not found")
                 with self.assertRaisesRegex(ValueError, "did not fail the linker as expected"):

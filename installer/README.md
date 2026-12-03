@@ -3,6 +3,10 @@
 Installs Android Auto on an original BMW NBT (QNX), adding an **Android Auto** entry under **Multimedia**. The installer
 needs SSH access to the NBT: its IP address and root password. The password is not stored.
 
+**Sleep regression:** users have reported battery drain with the package installed and normal sleep after uninstalling.
+The current idle-activity changes have not been verified to restore sleep; an activated service still polls USB and
+holds the stock-USB lease. See the [vehicle test checklist](../CAR-TEST-aa-dev.md).
+
 ## Before installation: enable SSH access
 
 The stock NBT does not accept SSH logins, so SSH must first be unlocked.
