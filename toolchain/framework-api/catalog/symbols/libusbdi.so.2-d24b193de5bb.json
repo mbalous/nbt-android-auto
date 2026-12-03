@@ -1,0 +1,814 @@
+{
+  "elf": {
+    "class": "ELF32",
+    "data": "2's complement, little endian",
+    "machine": "Intel 80386",
+    "needed": [
+      "libc.so.3"
+    ],
+    "soname": "libusbdi.so.2"
+  },
+  "exports": [
+    {
+      "binding": "GLOBAL",
+      "name": "ResmgrCFuncs",
+      "size": 36,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "ResmgrIOFuncs",
+      "size": 108,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "ResmgrMFuncs",
+      "size": 36,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "ResmgrOCBFuncs",
+      "size": 24,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "UsbdiGlobals",
+      "size": 388,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "__bss_start",
+      "type": "NOTYPE",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_btext",
+      "type": "NOTYPE",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_edata",
+      "type": "NOTYPE",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_end",
+      "type": "NOTYPE",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_fini",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_heap_alloc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_init",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_salloc_init",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_scalloc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_sfree",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_smalloc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_srealloc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_sreallocfunc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "alloc_resource",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "brk",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "conflict",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "enqueue_event",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "free_resource",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "qnx_heap_alloc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "sbrk",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "udi_topology",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_abort_pipe",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_alloc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_alloc_cached",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_alloc_isochronous_frame_list",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_alloc_sg_list",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_alloc_urb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_args_lookup",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_args_module",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_attach",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_chain_io",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_close_pipe",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_configuration_descriptor",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_connect",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_descriptor",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_detach",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_device_descriptor",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_device_extra",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_device_lookup",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_disconnect",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_endpoint_descriptor",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_feature",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_free",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_free_cached",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_free_isochronous_frame_list",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_free_sg_list",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_free_urb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_get_event_data",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_get_event_priority",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_get_frame",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_hcd_ext_info",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_hcd_info",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_hub_descriptor",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_hub_event",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_interface_descriptor",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_io",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_languages_descriptor",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_mphys",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_mphys_cached",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_open_pipe",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_parse_descriptors",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_pipe_device",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_pipe_endpoint",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_raw_descriptor",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_reset_device",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_reset_pipe",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_select_config",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_select_interface",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_set_event_priority",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_set_urb_link",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_setup_bulk",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_setup_interrupt",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_setup_isochronous",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_setup_isochronous_stream",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_setup_sg_bulk",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_setup_vendor",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_status",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_string",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_topology",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_topology_ext",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_urb_link",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_urb_status",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbd_urb_transfer_handle",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_client_attach",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_client_config_change",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_client_create",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_client_delayed",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_client_destroy",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_client_detach",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_client_event",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_client_iface_change",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_client_inform",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_client_unblock",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_deliver_event",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_free_dma_memory",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_get_dma_memory",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_get_dma_name",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_init_client_globals",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_init_server_globals",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_io_mount",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_memchunk_calloc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_memchunk_destroy",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_memchunk_free",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_memchunk_init",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_memchunk_malloc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_memchunk_mphys",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_memory_info",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_open",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_sendcmd",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_set_dma_name",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_sync_io",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_synchronise",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_timeout",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_timeout_init",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_timeout_tick",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "usbdi_untimeout",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "name": "udi_abort_pipe",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "name": "udi_attach",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "name": "udi_detach",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "name": "udi_dma_memory_alloc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "name": "udi_dma_memory_free",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "name": "udi_enumerate",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "name": "udi_enumeration",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "name": "udi_frame",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "name": "udi_hcd_info",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "name": "udi_io",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "name": "udi_memory_info",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    }
+  ],
+  "profile": "original-nbt-direct-capture",
+  "provider": "libusbdi.so.2",
+  "schema_version": 2,
+  "sha256": "d24b193de5bb90ced833c013d270f3f549b8e0f0cf1790202bfc9392299c5ac1"
+}

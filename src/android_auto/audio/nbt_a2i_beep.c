@@ -15,26 +15,18 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-
-#pragma pack(push, 4)
-typedef struct {
-    uint32_t magic, direction, field_08, mode, buffer_size, channels, bytes_per_sample, sample_rate, field_20;
-    const char *endpoint_name;
-    uint32_t channel_type, field_2c, sample_bits, field_34, timeout_ms, reserved[4];
-} a2i_cfg;
-#pragma pack(pop)
-typedef int (*open_t)(void **, const a2i_cfg *);
-typedef int (*h_t)(void *);
-typedef int (*close_t)(void **);
-typedef int (*getbuf_t)(void *, void **, size_t *);
-typedef int (*write_t)(void *, const void *, size_t, uint32_t);
-typedef const char *(*err_t)(int);
+#include "../../../toolchain/framework-api/include/nbt/a2i_client.h"
 
 int main(int argc, char **argv)
 {
     void *lib, *h = 0;
-    open_t a_open; h_t a_start, a_notify; close_t a_close; getbuf_t a_getbuf; write_t a_write; err_t a_err;
-    a2i_cfg cfg;
+    NbtA2IClientOpenFn a_open;
+    NbtA2IClientHandleFn a_start, a_notify;
+    NbtA2IClientCloseFn a_close;
+    NbtA2IClientGetBufferFn a_getbuf;
+    NbtA2IClientWriteFn a_write;
+    NbtA2IClientErrorFn a_err;
+    NbtA2IClientConfig cfg;
     int beeps, rc, primed = 0, i;
     unsigned long long pos = 0, total;
     uint32_t cookie = 0x05555555u;
@@ -45,13 +37,13 @@ int main(int argc, char **argv)
     alarm(15);
     lib = dlopen("/opt/sys/lib/liba2i_client.so", RTLD_NOW);
     if (!lib) { printf("dlopen: %s\n", dlerror()); return 3; }
-    a_open = (open_t)dlsym(lib, "A2I_Client_Open");
-    a_start = (h_t)dlsym(lib, "A2I_Client_Start");
-    a_notify = (h_t)dlsym(lib, "A2I_Client_GetNotification");
-    a_close = (close_t)dlsym(lib, "A2I_Client_Close");
-    a_getbuf = (getbuf_t)dlsym(lib, "A2I_Client_GetBuffer");
-    a_write = (write_t)dlsym(lib, "A2I_Client_Out_Write");
-    a_err = (err_t)dlsym(lib, "A2I_Client_GetErrorDescription");
+    a_open = (NbtA2IClientOpenFn)dlsym(lib, "A2I_Client_Open");
+    a_start = (NbtA2IClientHandleFn)dlsym(lib, "A2I_Client_Start");
+    a_notify = (NbtA2IClientHandleFn)dlsym(lib, "A2I_Client_GetNotification");
+    a_close = (NbtA2IClientCloseFn)dlsym(lib, "A2I_Client_Close");
+    a_getbuf = (NbtA2IClientGetBufferFn)dlsym(lib, "A2I_Client_GetBuffer");
+    a_write = (NbtA2IClientWriteFn)dlsym(lib, "A2I_Client_Out_Write");
+    a_err = (NbtA2IClientErrorFn)dlsym(lib, "A2I_Client_GetErrorDescription");
     if (!a_open || !a_start || !a_notify || !a_close || !a_getbuf || !a_write) { printf("symbols missing\n"); return 3; }
     memset(&cfg, 0, sizeof(cfg));
     cfg.magic = 0x02000000; cfg.direction = 0; cfg.field_08 = 1; cfg.mode = 2; cfg.buffer_size = 0x400;

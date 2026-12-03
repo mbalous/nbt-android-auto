@@ -68,7 +68,9 @@ class ProtocolRunnerTests(unittest.TestCase):
             source = build / "source.tar"
             def write_source(qnx_script=b"qnx script", extra=None):
                 with tarfile.open(source, "w") as archive:
-                    for name, data in (("reference/src/test.cpp", b"source"), ("build-qnx.sh", qnx_script)):
+                    for name, data in (("reference/src/test.cpp", b"source"), ("build-qnx.sh", qnx_script),
+                                       ("toolchain/framework-api/include/bmw/hmi.hpp", b"header"),
+                                       ("toolchain/framework-api/declarations.json", b"{}")):
                         info = tarfile.TarInfo(name)
                         info.size = len(data)
                         archive.addfile(info, io.BytesIO(data))
@@ -84,6 +86,7 @@ class ProtocolRunnerTests(unittest.TestCase):
                     mock.patch.object(session, "run", return_value="qnx script"):
                 session.prepare(build, work, source)
                 self.assertEqual((work / "reference/src/test.cpp").read_bytes(), b"source")
+                self.assertEqual((work / "toolchain/framework-api/include/bmw/hmi.hpp").read_bytes(), b"header")
                 write_source(qnx_script=b"changed")
                 with self.assertRaisesRegex(ValueError, "QNX build script does not match"):
                     session.prepare(build, work, source)

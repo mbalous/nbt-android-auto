@@ -26,6 +26,7 @@
 // Checked in this car's libraries: PluginApp::triggerEvent(unsigned), updateModel(unsigned, TextID const&),
 // TextID(unsigned) = ID(id, 0x28) (libCoreFramework.A.so); focusEvent/parentId are known to this HmiMain3D.
 #include "nbt_image_abi.hpp"
+#include "../../toolchain/framework-api/include/bmw/hmi.hpp"
 #include <fcntl.h>
 #include <unistd.h>
 #include <stdio.h>
@@ -43,35 +44,7 @@
 #include <new>
 extern char** environ;
 namespace bmw {
-class IDispatcher; class Bundle; class IPluginApp;
-class Parcel { public: bool readBool(bool&) const; };
-template<class R,class A1,class A2,class A3,class A4> struct Delegate {
-    void* object;
-    R (*stub)(void*,A1);
-};
-typedef Delegate<bool,const Parcel&,void,void,void> ActionDelegate;
-typedef Delegate<bool,const BasicString<unsigned short>&,void,void,void> CdsDelegate;
-class TextID {
-public:
-    explicit TextID(unsigned id);   // _ZN3bmw6TextIDC1Ej -> ID(id, 0x28): {u32 id, u32 type}, trivially destructible
-private:
-    uint32_t storage_[4];           // 8 bytes used, extra room is harmless
-};
-class PluginApp {
-public:
-    PluginApp(IDispatcher&,BasicString<char>,const Bundle&,const Bundle&);
-    ~PluginApp();
-    void post(Runnable*,unsigned);
-    void triggerEvent(unsigned);
-    void updateModel(unsigned,const TextID&);
-    void updateModel(unsigned,int);   // _ZN3bmw9PluginApp11updateModelEji (in this car's libAppFramework.A.so)
-    void addHandler(unsigned,unsigned,const ActionDelegate&);
-    // this car's libAppFramework.A.so (2026-11-17): start() = state 0/4 -> 1 + PluginAppHandler::start() (the queue of
-    // post()ed runnables is served from then on); the HMI calls it only when the page is first opened.
-    void cdsAddPropertyChangedEventHandler(BasicString<char>&,unsigned,const CdsDelegate&);
-private:
-    uint32_t opaque_[1024];
-};
+class IPluginApp;
 }
 namespace {
 const char* const kRequest="/fs/ram3/nbt-aa-request";

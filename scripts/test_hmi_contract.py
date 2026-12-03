@@ -93,13 +93,21 @@ class HmiContractTests(unittest.TestCase):
             source = root / "source/work"
             (source / "src").mkdir(parents=True)
             (source / "toolchain/hmi-stubs").mkdir(parents=True)
+            (source / "toolchain/framework-api/include/bmw").mkdir(parents=True)
+            (source / "toolchain/framework-api/include/bmw/hmi.hpp").write_text("// header fixture\n")
             (source / "toolchain/hmi-stubs/app.c").write_text(
-                "void _ZN3bmw9PluginApp4postEPNS_8RunnableEj(void) {}\n")
+                check.stub_function("_ZN3bmw9PluginApp4postEPNS_8RunnableEj"))
             (source / "build-open.sh").write_text("#!/bin/sh\n")
             with mock.patch.object(check, "ROOT", root), mock.patch.object(check.subprocess, "run") as run:
-                run.return_value = subprocess.CompletedProcess([], 1,
-                    "undefined reference to `bmw::PluginApp::post(bmw::Runnable*, unsigned int)'")
+                def link(command, **kwargs):
+                    fixture = root / command[command.index("-w") + 1].removeprefix("/repo/")
+                    header = fixture / "toolchain/framework-api/include/bmw/hmi.hpp"
+                    self.assertEqual(header.read_text(), "// header fixture\n")
+                    return subprocess.CompletedProcess([], 1,
+                        "undefined reference to `bmw::PluginApp::post(bmw::Runnable*, unsigned int)'")
+                run.side_effect = link
                 check.check_missing_symbol_fails(root / "source")
+                run.side_effect = None
                 run.return_value = subprocess.CompletedProcess([], 1, "compiler not found")
                 with self.assertRaisesRegex(ValueError, "did not fail the linker as expected"):
                     check.check_missing_symbol_fails(root / "source")

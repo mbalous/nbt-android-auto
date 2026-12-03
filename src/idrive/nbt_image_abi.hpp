@@ -3,15 +3,8 @@
 #ifndef NBT_IMAGE_ABI_HPP
 #define NBT_IMAGE_ABI_HPP
 #include <stdint.h>
+#include "../../toolchain/framework-api/include/bmw/hmi.hpp"
 namespace bmw {
-template<class T> class BasicString {
-public:
-    BasicString(const T*);
-    BasicString(const BasicString&);
-    ~BasicString();
-private:
-    T* data_;
-};
 class BufferStream {
 public:
     ~BufferStream();
@@ -30,11 +23,6 @@ private:
     BasicString<char> filename_; // +0; _basicStringInitData, not a vtable!
     BufferStream stream_;       // +4, native BufferStream destructor owns allocation
     bool loaded_;               // +28
-};
-class Runnable {
-public:
-    virtual ~Runnable() {}
-    virtual void run() = 0;
 };
 }
 typedef char NbtImageSize[(sizeof(bmw::Image)==32)?1:-1];

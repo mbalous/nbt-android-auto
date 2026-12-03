@@ -10,6 +10,7 @@ import tempfile
 
 from abi_provenance import digest_file
 from compare_qnx_abi import inspect_elf
+from framework_api import CATALOG, PROFILE, profile_record, selected_symbols, stub_function
 
 ROOT = Path(__file__).resolve().parents[1]
 LINKER_SYMBOLS = {"__bss_start", "_btext", "_edata", "_end"}
@@ -33,9 +34,22 @@ def check_stub(name, elf, symbols):
     if elf["soname"] != name or elf["needed"] or elf["imports"]:
         raise ValueError(name + " has an unexpected SONAME, dependency or import")
     exports = [item for item in elf["exports"] if item["name"] not in LINKER_SYMBOLS]
-    check_set(name + " exports", (item["name"] for item in exports), symbols)
-    if any(item["binding"] != "GLOBAL" or item["type"] != "FUNC" for item in exports):
-        raise ValueError(name + " has a non-function or non-global stub export")
+    if isinstance(symbols, dict):
+        expected_types = {name: value if isinstance(value, str) else value["type"]
+                          for name, value in symbols.items()}
+        expected_sizes = {name: value.get("size") for name, value in symbols.items()
+                          if isinstance(value, dict)}
+    else:
+        expected_types = {symbol: "FUNC" for symbol in symbols}
+        expected_sizes = {}
+    check_set(name + " exports", (item["name"] for item in exports), expected_types)
+    if any(item["binding"] != "GLOBAL" or item["type"] != expected_types[item["name"]]
+           for item in exports):
+        raise ValueError(name + " has a stub export with unexpected type or binding")
+    for item in exports:
+        expected_size = expected_sizes.get(item["name"])
+        if expected_size and item.get("size") != expected_size:
+            raise ValueError(name + " has a stub object with unexpected size: " + item["name"])
 
 
 def check_plugin(elf, contract):
@@ -76,11 +90,12 @@ def check_no_stubs(paths, stub_paths):
 def check_missing_symbol_fails(build):
     source = build / "work"
     missing_symbol = "_ZN3bmw9PluginApp4postEPNS_8RunnableEj"
-    declaration = "void " + missing_symbol + "(void) {}\n"
+    declaration = stub_function(missing_symbol)
     with tempfile.TemporaryDirectory(prefix="hmi-negative-", dir=ROOT / "build") as directory:
         work = Path(directory)
         shutil.copytree(source / "src", work / "src")
         shutil.copytree(source / "toolchain/hmi-stubs", work / "toolchain/hmi-stubs")
+        shutil.copytree(source / "toolchain/framework-api/include", work / "toolchain/framework-api/include")
         shutil.copy(source / "build-open.sh", work / "build-open.sh")
         (work / "out").mkdir()
         (work / "hmi-stubs").mkdir()
@@ -111,8 +126,18 @@ def main():
         contract = json.loads((ROOT / "toolchain/hmi-stubs/contract.json").read_text(encoding="utf-8"))
         build = args.build_dir
         stubs = build / "work/hmi-stubs"
+        profile = profile_record(PROFILE)
         for name, symbols in contract["stubs"].items():
-            check_stub(name, inspect_elf(stubs / name), symbols)
+            if name in profile["providers"]:
+                expected = {
+                    symbol: {"type": "FUNC" if kind == "func" else "OBJECT", "size": size}
+                    for symbol, kind, size in selected_symbols(CATALOG, profile, name)
+                }
+                if not set(symbols) <= set(expected):
+                    raise ValueError(name + " contract contains a symbol absent from the API profile")
+            else:
+                expected = symbols
+            check_stub(name, inspect_elf(stubs / name), expected)
         check_plugin(inspect_elf(build / "programs/libNbtAndroidAuto.so"), contract)
         check_no_stubs((build / "programs", build / "plugin-resources"),
                        [stubs / name for name in contract["stubs"]])

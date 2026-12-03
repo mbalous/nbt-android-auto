@@ -20,6 +20,27 @@ programs with an open GCC 4.4.2 toolchain in Docker (no SDP, no VM), including `
 experimental build; its `--install` / `--install-only` options are an explicit, unsupported experimental override. Use
 the QNX 6.5.0 VM below for supported vehicle deployment binaries.
 
+### Developing against captured NBT framework APIs
+
+The committed [framework API catalog](../toolchain/framework-api/README.md) supports discovery and link-time development
+without a head unit or private framework binaries:
+
+```sh
+python3 scripts/framework_api.py query 'PluginApp::start()' \
+  --provider libAppFramework.A.so
+python3 scripts/framework_api.py stubs --output build/api-stubs \
+  --provider libsys_dsi_colibry.so.3
+python3 scripts/framework_api.py check
+```
+
+Use `toolchain/framework-api/include/` for reviewed declarations. The catalog contains many symbol-only APIs; an
+export name alone is not a signature or lifecycle contract. Generated provider libraries are build-time stubs with
+no BMW behavior; generated function bodies trap rather than simulate success. Never include these libraries in a
+vehicle package. Follow the catalog's focused-fake workflow and evidence requirements. New static HMI imports outside
+the independent existing-usage baseline require `--allow-experimental-framework-api` for packaging and installation;
+updating the exact import contract does not approve them. Non-HMI and `dlsym` changes still need review and separate
+target/runtime validation.
+
 1. Download **QNX 6.5.0** from QNX.
 2. Install it in a VM. This video shows everything you need, step by step:
    [QNX 6.5.0 setup on YouTube](https://www.youtube.com/watch?v=3yjVaIwzPsc&t=182s).

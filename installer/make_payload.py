@@ -11,12 +11,15 @@ import argparse
 import hashlib
 import json
 import shutil
+import sys
 import time
 from pathlib import Path
 
 from nbt_aa_installer import InstallError, validate_provenance
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / 'scripts'))
+from framework_api import review_plugin  # noqa: E402
 OUT = REPO / 'installer' / 'payload'
 RT = '/var/opt/hmi/data/rw/NbtAndroidAutoRT'
 PLUGIN = '/var/opt/hmi/data/rw/Plugins/NbtAndroidAuto'
@@ -84,6 +87,8 @@ def main():
     parser.add_argument('--built', type=Path,
                         help='output folder of scripts/build_all.py (default: newest build/qnx-build-*)')
     parser.add_argument('--pem-dir', type=Path, default=OUT / 'rt', help='folder with cert.pem, key.pem, ca.pem')
+    parser.add_argument('--allow-experimental-framework-api', action='store_true',
+                        help='package new or unreviewed HMI framework imports for explicit experimental installation')
     args = parser.parse_args()
     version = args.version
     built = args.built.resolve() if args.built else latest_build().resolve()
@@ -92,6 +97,10 @@ def main():
         provenance = json.loads((built / 'build-provenance.json').read_text(encoding='utf-8'))
         data_by_name = {name: source.read_bytes() for source, name, _, _ in files}
         validate_provenance(provenance, data_by_name['plugin/libNbtAndroidAuto.so'])
+        if provenance['api_review'] != review_plugin(built / 'programs/libNbtAndroidAuto.so'):
+            raise InstallError('HMI API review does not match current inputs and plugin')
+        if any(provenance['api_review']['unreviewed'].values()) and not args.allow_experimental_framework_api:
+            raise InstallError('Unreviewed HMI APIs require --allow-experimental-framework-api')
     except (OSError, ValueError, InstallError) as exc:
         raise SystemExit('Cannot package build: %s' % exc) from exc
     if OUT.exists():
