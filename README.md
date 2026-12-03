@@ -2,57 +2,7 @@
 
 [![CI](https://github.com/mbalous/nbt-android-auto/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mbalous/nbt-android-auto/actions/workflows/ci.yml)
 
-Wired Android Auto for the original BMW NBT head unit, using its existing display, audio system and iDrive controller.
-No separate Android Auto interface is needed. NBT Evo and CIC are not supported.
-
-> **Experimental:** This merged build has had limited parked testing. Projection, knob input and wired audio worked
-> after a cable swap, but full vehicle testing is still pending. Host CI does not verify QNX compatibility or vehicle
-> safety. Read the [disclaimer](#disclaimer) before installing.
-
-> **Sleep regression under investigation:** a user reported that the installed package prevented deep sleep and that
-> uninstalling restored it. These changes reduce idle activity but do not establish that sleep or battery drain is fixed.
-> After activation, the service still polls USB and holds the stock-USB lease until it stops.
-
-> **Warning:** NEVER run `/sbin/shutdown` on the BMW NBT head unit. It causes a boot lock that can only be cleared by
-> disconnecting the vehicle battery. To reset the head unit, use the vehicle's ZGW (central gateway) as described in
-> the [NBT reset guide](src/idrive/reboot/README.md).
-
-[Video of an earlier prototype](https://www.instagram.com/reel/DfkW1wYsB__/) ·
-[Vehicle test notes](CAR-TEST-aa-dev.md) · [Changelog](CHANGELOG.md)
-
-## What works
-
-- **Video:** 800×480 through the stock video path, with full-width and 16:9 picture modes.
-- **Controls:** turn, tilt and press the iDrive controller to navigate; BACK goes back. NAV brings Android Auto
-  forward and, when already open, switches to its audio or toggles playback.
-- **Audio:** USB audio uses the `f6` source by default. Calls and the microphone still use Bluetooth.
-- **Navigation:** a compatible 6WB cluster can show Google Maps guidance, including arrows, distance and street names.
-  BMW navigation takes priority. Lane display has not yet been confirmed with a real phone.
-- **iDrive menu:** **Multimedia → Android Auto** shows status, opens the session and offers a service restart.
-  Opening the Android Auto page starts the service. An optional setting brings its first connected session forward.
-  Restored HMI focus and explicit service restarts can also start it; power-down handling is not yet verified.
-
-The controller has noticeable video-buffer delay. Its bridge cannot stop iDrive from receiving the same events, so
-right tilts can also affect the factory split screen. For an uninterrupted picture, turn off the factory split screen
-in iDrive's OPTION menu and select **Full width** on the Android Auto page.
-
-When the Android Auto page is hidden, the phone is asked to pause video; reopening the page restores video focus and
-requests a fresh picture. This behavior has not yet been validated on a car.
-
-The optional browser audio route and source switching still need vehicle testing. USB audio failures can cause the
-next session to fall back to Bluetooth. Software volume on `f6` may be attenuated again by the car; see
-[configuration](#configuration-and-diagnostics). The experimental wired microphone and coding viewer are not included.
-
-Android Auto is wired-only in this fork. An upstream user [reported](https://github.com/JayJay3071/nbt-android-auto/issues/3)
-that an external USB wireless Android Auto adapter worked on an F11 with occasional disconnects. That setup has not
-been verified in this fork.
-
-[Valinet reported](https://github.com/valinet/nbt-android-auto/blob/0b6e1aee0acc2d8c58b5fdbaaf237adabadd4f51/docs/WIRELESS.md)
-testing an E-Boda AA30 adapter in an F30. The adapter starts its own Android Auto session when no phone is connected
-and reconnects over USB when the phone connects or its wireless link drops. This was limited testing, and that fork
-accepted unverified certificates; compatibility with this fork's certificate verification has not been established.
-If the wireless link drops, check the phone's battery optimization and Wi-Fi settings and the adapter's firmware.
-Do not disable certificate verification.
+Android Auto for the original BMW NBT head unit, using its existing display, audio system and iDrive controller. NBT Evo and CIC are not supported.
 
 ## Requirements
 
