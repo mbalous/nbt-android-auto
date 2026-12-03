@@ -34,6 +34,7 @@ from pathlib import Path
 
 from aa_session_overlay import harden_session
 from abi_provenance import capture_inputs, write_inputs
+from framework_api import generate_hmi_stubs, review_plugin, stub_function
 from mbedtls_legacy_time import patch_x509
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -145,7 +146,8 @@ def hmi_stub_sources(contract):
     stubs = contract.get("stubs") if isinstance(contract, dict) else None
     if not isinstance(stubs, dict) or set(stubs) != set(filenames):
         raise ValueError("HMI contract must specify exactly the three stub libraries")
-    sources, seen = {}, set()
+    sources, available = generate_hmi_stubs()
+    seen = set()
     for library, filename in filenames.items():
         symbols = stubs[library]
         if not isinstance(symbols, list) or not symbols or any(
@@ -155,7 +157,10 @@ def hmi_stub_sources(contract):
         if len(set(symbols)) != len(symbols) or seen.intersection(symbols):
             raise ValueError("Duplicate HMI stub symbol in " + library)
         seen.update(symbols)
-        sources[filename] = "".join("void %s(void) {}\n" % symbol for symbol in symbols).encode("ascii")
+        if filename not in sources:
+            sources[filename] = "".join(stub_function(symbol) for symbol in symbols).encode("ascii")
+        elif not set(symbols) <= available[library]:
+            raise ValueError("Plugin contract symbol is absent from framework API profile: " + library)
     return sources
 
 
@@ -170,6 +175,15 @@ def add_repo_sources(archive):
     for filename, source in hmi_stub_sources(json.loads(contract)).items():
         archive.add("toolchain/hmi-stubs/" + filename, source)
     archive.add("toolchain/hmi-stubs/contract.json", contract)
+    declarations = ROOT / "toolchain/framework-api/declarations.json"
+    archive.add("toolchain/framework-api/declarations.json", text(declarations))
+    profile = ROOT / "toolchain/framework-api/profiles/original-nbt.json"
+    archive.add("toolchain/framework-api/profiles/original-nbt.json", text(profile))
+    include = ROOT / "toolchain/framework-api/include"
+    for path in sorted(include.rglob("*")):
+        if not path.is_file() or path.suffix not in (".h", ".hpp"):
+            continue
+        archive.add(path.relative_to(ROOT).as_posix(), text(path))
     archive.add("build-qnx.sh", text(ROOT / "scripts/build-qnx.sh"), 0o700)
 
 
@@ -220,8 +234,8 @@ def hmi_libs_assignment(path):
 def write_provenance(out, toolchain, mode, build_id):
     plugin = out / "programs" / "libNbtAndroidAuto.so"
     digest = hashlib.sha256(plugin.read_bytes()).hexdigest() if plugin.is_file() else None
-    metadata = {"schema": 1, "toolchain": toolchain, "hmi_link": mode, "build_id": build_id,
-                "plugin_sha256": digest}
+    metadata = {"schema": 2, "toolchain": toolchain, "hmi_link": mode, "build_id": build_id,
+                "plugin_sha256": digest, "api_review": review_plugin(plugin) if plugin.is_file() else None}
     (out / "build-provenance.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
 
 

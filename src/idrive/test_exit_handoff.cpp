@@ -35,21 +35,6 @@ static pid_t spawn(const char*, int, const int*, const struct inheritance*, char
         spawn_command = argv[2];
     return 123;
 }
-namespace bmw {
-template<class T> class BasicString {
-public:
-    explicit BasicString(const T* p) : data_(p) {}
-    BasicString(const BasicString& other) : data_(other.data_) {}
-private:
-    const T* data_;
-};
-class Runnable {
-public:
-    virtual ~Runnable() {}
-    virtual void run() = 0;
-};
-}
-
 static std::string test_dir;
 static std::string test_path(const char* path)
 {
@@ -77,6 +62,7 @@ static int test_stat(const char* path, struct stat* st) { return stat(test_path(
 #define unlink test_unlink
 #define access test_access
 #define stat(path, st) test_stat(path, st)
+#include "../../toolchain/framework-api/include/bmw/hmi.hpp"
 #include "aa_entry_plugin.cpp"
 #undef open
 #undef unlink
@@ -87,6 +73,9 @@ static std::vector<unsigned> events;
 static unsigned posts;
 static bool parcel_focus;
 namespace bmw {
+template<class T> BasicString<T>::BasicString(const T*) {}
+template<class T> BasicString<T>::BasicString(const BasicString&) {}
+template<class T> BasicString<T>::~BasicString() {}
 class IDispatcher {};
 class Bundle {};
 PluginApp::PluginApp(IDispatcher&, BasicString<char>, const Bundle&, const Bundle&) {}
@@ -183,7 +172,8 @@ int main(int argc, char** argv)
     write_file(kBoot, "");
     posts = spawn_count = 0;
     bmw::IPluginApp* plugin = create(dispatcher, "test", bundle, bundle);
-    require(plugin && posts == 0 && spawn_count == 0, "plugin creation does not start background work");
+    require(plugin && posts == 0 && spawn_count == 0,
+            "plugin creation does not start background work");
     bmw::Parcel focus;
     parcel_focus = false;
     Entry::entryFocus(&entry, focus);

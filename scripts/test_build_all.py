@@ -86,10 +86,12 @@ class QnxBuildTests(unittest.TestCase):
             out = Path(directory)
             (out / "programs").mkdir()
             (out / "programs" / "libNbtAndroidAuto.so").write_bytes(b"plugin")
-            build_all.write_provenance(out, "qnx-sdp", "stubs", "test-build")
+            with mock.patch.object(build_all, "review_plugin", return_value={"fixture": True}):
+                build_all.write_provenance(out, "qnx-sdp", "stubs", "test-build")
             record = json.loads((out / "build-provenance.json").read_text())
             self.assertEqual(record["hmi_link"], "stubs")
             self.assertEqual(record["plugin_sha256"], hashlib.sha256(b"plugin").hexdigest())
+            self.assertEqual(record["api_review"], {"fixture": True})
 
     def test_build_archive_generates_stub_sources_from_contract(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -101,24 +103,31 @@ class QnxBuildTests(unittest.TestCase):
                 contract = json.load(tar.extractfile("toolchain/hmi-stubs/contract.json"))
                 for name, source in build_all.hmi_stub_sources(contract).items():
                     self.assertEqual(tar.extractfile("toolchain/hmi-stubs/" + name).read(), source)
+                self.assertTrue(tar.extractfile(
+                    "toolchain/framework-api/include/bmw/hmi.hpp").read())
+                self.assertTrue(tar.extractfile(
+                    "toolchain/framework-api/include/nbt/a2i_client.h").read())
                 self.assertNotIn("src/idrive/hmi-stubs/app.c", tar.getnames())
 
-    def test_hmi_generator_tracks_contract_changes_and_rejects_bad_symbols(self):
+    def test_hmi_generator_uses_catalog_and_rejects_unknown_contract_symbols(self):
         path = build_all.ROOT / "toolchain/hmi-stubs/contract.json"
         contract = json.loads(path.read_text())
         original = build_all.hmi_stub_sources(contract)
+        self.assertIn(b"void _ZN3bmw9PluginApp5startEv(void) { __builtin_trap(); }\n", original["app.c"])
+        self.assertNotIn(b"void _ZN3bmw9PluginApp5startEv(void) { __builtin_trap(); }\n",
+                         build_all.hmi_stub_sources(contract)["cpp.c"])
         symbols = contract["stubs"]["libAppFramework.A.so"]
         symbols.append("_ZN3bmw7newStubEv")
-        generated = build_all.hmi_stub_sources(contract)
-        self.assertIn(b"void _ZN3bmw7newStubEv(void) {}\n", generated["app.c"])
-        self.assertNotEqual(original["app.c"], generated["app.c"])
+        with self.assertRaisesRegex(ValueError, "absent from framework API profile"):
+            build_all.hmi_stub_sources(contract)
+        symbols.pop()
         for invalid in ("not-a-c-identifier", symbols[0]):
             with self.subTest(invalid=invalid):
                 symbols[-1] = invalid
                 with self.assertRaises(ValueError):
                     build_all.hmi_stub_sources(contract)
         symbols[-1] = contract["stubs"]["libCoreFramework.A.so"][0]
-        with self.assertRaisesRegex(ValueError, "Duplicate"):
+        with self.assertRaisesRegex(ValueError, "absent from framework API profile"):
             build_all.hmi_stub_sources(contract)
         del contract["stubs"]["libAppFramework.A.so"]
         with self.assertRaisesRegex(ValueError, "three stub libraries"):

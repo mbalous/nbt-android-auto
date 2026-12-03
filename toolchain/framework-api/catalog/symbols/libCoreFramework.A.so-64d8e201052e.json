@@ -1,0 +1,3346 @@
+{
+  "elf": {
+    "class": "ELF32",
+    "data": "2's complement, little endian",
+    "machine": "Intel 80386",
+    "needed": [
+      "libcpp-ne.so.4",
+      "libc.so.3",
+      "libm.so.2",
+      "libsocket.so.3"
+    ],
+    "soname": "libCoreFramework.A.so"
+  },
+  "exports": [
+    {
+      "binding": "GLOBAL",
+      "demangled": "optFree(void*)",
+      "name": "_Z7optFreePv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "optAlloc(int)",
+      "name": "_Z8optAlloci",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Dispatcher::pushLooper(bmw::Looper&)",
+      "name": "_ZN3bmw10Dispatcher10pushLooperERNS_6LooperE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Dispatcher::reschedule()",
+      "name": "_ZN3bmw10Dispatcher10rescheduleEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Dispatcher::removeLooper(bmw::Looper&)",
+      "name": "_ZN3bmw10Dispatcher12removeLooperERNS_6LooperE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Dispatcher::insertHandler(bmw::AbstractHandler&)",
+      "name": "_ZN3bmw10Dispatcher13insertHandlerERNS_15AbstractHandlerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Dispatcher::removeHandler(bmw::AbstractHandler&)",
+      "name": "_ZN3bmw10Dispatcher13removeHandlerERNS_15AbstractHandlerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Dispatcher::containsLooper(bmw::Looper&)",
+      "name": "_ZN3bmw10Dispatcher14containsLooperERNS_6LooperE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Dispatcher::getNextTimeout()",
+      "name": "_ZN3bmw10Dispatcher14getNextTimeoutEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Dispatcher::containsHandler(bmw::AbstractHandler&)",
+      "name": "_ZN3bmw10Dispatcher15containsHandlerERNS_15AbstractHandlerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Dispatcher::scheduleHandler(bmw::AbstractHandler&)",
+      "name": "_ZN3bmw10Dispatcher15scheduleHandlerERNS_15AbstractHandlerE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Dispatcher::unsafePopLooper()",
+      "name": "_ZN3bmw10Dispatcher15unsafePopLooperEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Dispatcher::calcNextExecTime()",
+      "name": "_ZN3bmw10Dispatcher16calcNextExecTimeEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Dispatcher::dispatch(bmw::Looper&)",
+      "name": "_ZN3bmw10Dispatcher8dispatchERNS_6LooperE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Dispatcher::shutdown()",
+      "name": "_ZN3bmw10Dispatcher8shutdownEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Dispatcher::popLooper(bmw::Looper&)",
+      "name": "_ZN3bmw10Dispatcher9popLooperERNS_6LooperE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Dispatcher::Dispatcher(unsigned int, unsigned int)",
+      "name": "_ZN3bmw10DispatcherC1Ejj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Dispatcher::Dispatcher(unsigned int, unsigned int)",
+      "name": "_ZN3bmw10DispatcherC2Ejj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Dispatcher::~Dispatcher()",
+      "name": "_ZN3bmw10DispatcherD0Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Dispatcher::~Dispatcher()",
+      "name": "_ZN3bmw10DispatcherD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Dispatcher::~Dispatcher()",
+      "name": "_ZN3bmw10DispatcherD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::FileStream::open(char const*, int, int)",
+      "name": "_ZN3bmw10FileStream4openEPKcii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::FileStream::tell(unsigned int&)",
+      "name": "_ZN3bmw10FileStream4tellERj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::FileStream::close()",
+      "name": "_ZN3bmw10FileStream5closeEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::FileStream::read2(void*, unsigned int, unsigned int*)",
+      "name": "_ZN3bmw10FileStream5read2EPvjPj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::FileStream::write2(void const*, unsigned int, unsigned int*)",
+      "name": "_ZN3bmw10FileStream6write2EPKvjPj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::FileStream::FileStream()",
+      "name": "_ZN3bmw10FileStreamC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::FileStream::FileStream()",
+      "name": "_ZN3bmw10FileStreamC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::FileStream::~FileStream()",
+      "name": "_ZN3bmw10FileStreamD0Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::FileStream::~FileStream()",
+      "name": "_ZN3bmw10FileStreamD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::FileStream::~FileStream()",
+      "name": "_ZN3bmw10FileStreamD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::bmw_malloc(unsigned int)",
+      "name": "_ZN3bmw10bmw_mallocEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::fromString(char const*)",
+      "name": "_ZN3bmw10fromStringEPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::fromString(bmw::BasicString<char> const&)",
+      "name": "_ZN3bmw10fromStringERKNS_11BasicStringIcEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::MemoryBlock::free()",
+      "name": "_ZN3bmw11MemoryBlock4freeEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::MemoryBlock::alloc(bmw::MemoryBlock*&, unsigned int, unsigned int)",
+      "name": "_ZN3bmw11MemoryBlock5allocERPS0_jj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::BufferStream::copyFromBuffer(void const*, unsigned int)",
+      "name": "_ZN3bmw12BufferStream14copyFromBufferEPKvj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::BufferStream::getBufferSetSize(unsigned int)",
+      "name": "_ZN3bmw12BufferStream16getBufferSetSizeEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::BufferStream::tell(unsigned int&)",
+      "name": "_ZN3bmw12BufferStream4tellERj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::BufferStream::reset()",
+      "name": "_ZN3bmw12BufferStream5resetEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::BufferStream::resize(unsigned int)",
+      "name": "_ZN3bmw12BufferStream6resizeEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::BufferStream::write2(void const*, unsigned int, unsigned int*)",
+      "name": "_ZN3bmw12BufferStream6write2EPKvjPj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::BufferStream::BufferStream(void const*, unsigned int)",
+      "name": "_ZN3bmw12BufferStreamC1EPKvj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::BufferStream::BufferStream(bmw::BufferStream const&)",
+      "name": "_ZN3bmw12BufferStreamC1ERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::BufferStream::BufferStream()",
+      "name": "_ZN3bmw12BufferStreamC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::BufferStream::BufferStream(void const*, unsigned int)",
+      "name": "_ZN3bmw12BufferStreamC2EPKvj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::BufferStream::BufferStream(bmw::BufferStream const&)",
+      "name": "_ZN3bmw12BufferStreamC2ERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::BufferStream::BufferStream()",
+      "name": "_ZN3bmw12BufferStreamC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::BufferStream::~BufferStream()",
+      "name": "_ZN3bmw12BufferStreamD0Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::BufferStream::~BufferStream()",
+      "name": "_ZN3bmw12BufferStreamD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::BufferStream::~BufferStream()",
+      "name": "_ZN3bmw12BufferStreamD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::BufferStream::operator=(bmw::BufferStream const&)",
+      "name": "_ZN3bmw12BufferStreamaSERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::ServerSocket::bind(unsigned short)",
+      "name": "_ZN3bmw12ServerSocket4bindEt",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::ServerSocket::bind(unsigned short, unsigned int)",
+      "name": "_ZN3bmw12ServerSocket4bindEtj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::ServerSocket::close()",
+      "name": "_ZN3bmw12ServerSocket5closeEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::ServerSocket::accept()",
+      "name": "_ZN3bmw12ServerSocket6acceptEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::ServerSocket::ServerSocket(unsigned short)",
+      "name": "_ZN3bmw12ServerSocketC1Et",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::ServerSocket::ServerSocket(unsigned short, unsigned int)",
+      "name": "_ZN3bmw12ServerSocketC1Etj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::ServerSocket::ServerSocket()",
+      "name": "_ZN3bmw12ServerSocketC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::ServerSocket::ServerSocket(unsigned short)",
+      "name": "_ZN3bmw12ServerSocketC2Et",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::ServerSocket::ServerSocket(unsigned short, unsigned int)",
+      "name": "_ZN3bmw12ServerSocketC2Etj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::ServerSocket::ServerSocket()",
+      "name": "_ZN3bmw12ServerSocketC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::ServerSocket::~ServerSocket()",
+      "name": "_ZN3bmw12ServerSocketD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::ServerSocket::~ServerSocket()",
+      "name": "_ZN3bmw12ServerSocketD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DataTableBase::clear()",
+      "name": "_ZN3bmw13DataTableBase5clearEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DataTableBase::DataTableBase(bmw::Map<unsigned int, bmw::Variant>*, unsigned int)",
+      "name": "_ZN3bmw13DataTableBaseC1EPNS_3MapIjNS_7VariantEEEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DataTableBase::DataTableBase(bmw::Map<unsigned int, bmw::Variant>*, unsigned int)",
+      "name": "_ZN3bmw13DataTableBaseC2EPNS_3MapIjNS_7VariantEEEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PreinstTextID::PreinstTextID(unsigned int)",
+      "name": "_ZN3bmw13PreinstTextIDC1Ej",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PreinstTextID::PreinstTextID()",
+      "name": "_ZN3bmw13PreinstTextIDC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PreinstTextID::PreinstTextID(unsigned int)",
+      "name": "_ZN3bmw13PreinstTextIDC2Ej",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PreinstTextID::PreinstTextID()",
+      "name": "_ZN3bmw13PreinstTextIDC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::StringEncoder::readString(bmw::Parcel const&, bmw::BasicString<char>&)",
+      "name": "_ZN3bmw13StringEncoder10readStringERKNS_6ParcelERNS_11BasicStringIcEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::StringEncoder::readWString(bmw::Parcel const&, bmw::BasicString<unsigned short>&)",
+      "name": "_ZN3bmw13StringEncoder11readWStringERKNS_6ParcelERNS_11BasicStringItEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::StringEncoder::writeString(bmw::Parcel&, bmw::BasicString<char> const&)",
+      "name": "_ZN3bmw13StringEncoder11writeStringERNS_6ParcelERKNS_11BasicStringIcEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::StringEncoder::writeWString(bmw::Parcel&, bmw::BasicString<unsigned short> const&)",
+      "name": "_ZN3bmw13StringEncoder12writeWStringERNS_6ParcelERKNS_11BasicStringItEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::StringEncoder::writeCharBuffer(bmw::Parcel&, char const*)",
+      "name": "_ZN3bmw13StringEncoder15writeCharBufferERNS_6ParcelEPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::StringEncoder::writeWCharBuffer(bmw::Parcel&, unsigned short const*)",
+      "name": "_ZN3bmw13StringEncoder16writeWCharBufferERNS_6ParcelEPKt",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::StringEncoder::readEncodedString(bmw::Parcel const&, bmw::BasicString<char>&, unsigned int)",
+      "name": "_ZN3bmw13StringEncoder17readEncodedStringERKNS_6ParcelERNS_11BasicStringIcEEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::StringEncoder::readEncodedWString(bmw::Parcel const&, bmw::BasicString<unsigned short>&, unsigned int)",
+      "name": "_ZN3bmw13StringEncoder18readEncodedWStringERKNS_6ParcelERNS_11BasicStringItEEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::StringEncoder::writeEncodedString(bmw::Parcel&, bmw::BasicString<char> const&, unsigned int, bmw::StringEncoder::ESvcCharacterEncoding)",
+      "name": "_ZN3bmw13StringEncoder18writeEncodedStringERNS_6ParcelERKNS_11BasicStringIcEEjNS0_21ESvcCharacterEncodingE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::StringEncoder::writeEncodedWString(bmw::Parcel&, bmw::BasicString<unsigned short> const&, unsigned int, bmw::StringEncoder::ESvcCharacterEncoding)",
+      "name": "_ZN3bmw13StringEncoder19writeEncodedWStringERNS_6ParcelERKNS_11BasicStringItEEjNS0_21ESvcCharacterEncodingE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::StringEncoder::readStringNullTerminated(bmw::Parcel const&, bmw::BasicString<char>&)",
+      "name": "_ZN3bmw13StringEncoder24readStringNullTerminatedERKNS_6ParcelERNS_11BasicStringIcEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::StringEncoder::readStringNullTerminated(bmw::Parcel const&, bmw::BasicString<unsigned short>&)",
+      "name": "_ZN3bmw13StringEncoder24readStringNullTerminatedERKNS_6ParcelERNS_11BasicStringItEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::formatWString(bmw::BasicString<unsigned short>&, char const*, char*)",
+      "name": "_ZN3bmw13formatWStringERNS_11BasicStringItEEPKcPc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::formatWString(bmw::BasicString<unsigned short>&, char const*, ...)",
+      "name": "_ZN3bmw13formatWStringERNS_11BasicStringItEEPKcz",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DynamicLibrary::free()",
+      "name": "_ZN3bmw14DynamicLibrary4freeEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DynamicLibrary::load(bmw::BasicString<char> const&)",
+      "name": "_ZN3bmw14DynamicLibrary4loadERKNS_11BasicStringIcEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DynamicLibrary::DynamicLibrary(bmw::BasicString<char> const&)",
+      "name": "_ZN3bmw14DynamicLibraryC1ERKNS_11BasicStringIcEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DynamicLibrary::DynamicLibrary()",
+      "name": "_ZN3bmw14DynamicLibraryC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DynamicLibrary::DynamicLibrary(bmw::BasicString<char> const&)",
+      "name": "_ZN3bmw14DynamicLibraryC2ERKNS_11BasicStringIcEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DynamicLibrary::DynamicLibrary()",
+      "name": "_ZN3bmw14DynamicLibraryC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PreinstImageID::PreinstImageID(unsigned int)",
+      "name": "_ZN3bmw14PreinstImageIDC1Ej",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PreinstImageID::PreinstImageID()",
+      "name": "_ZN3bmw14PreinstImageIDC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PreinstImageID::PreinstImageID(unsigned int)",
+      "name": "_ZN3bmw14PreinstImageIDC2Ej",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::PreinstImageID::PreinstImageID()",
+      "name": "_ZN3bmw14PreinstImageIDC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::StringEncoding::ISO8859_15",
+      "name": "_ZN3bmw14StringEncoding10ISO8859_15E",
+      "size": 1032,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::StringEncoding::cmpCodeEntry(void const*, void const*)",
+      "name": "_ZN3bmw14StringEncoding12cmpCodeEntryEPKvS2_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::StringEncoding::EBUCyrillicGreek",
+      "name": "_ZN3bmw14StringEncoding16EBUCyrillicGreekE",
+      "size": 1032,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::StringEncoding::convert8BitToUnicode(bmw::BasicString<char> const&, bmw::BasicString<unsigned short>&)",
+      "name": "_ZN3bmw14StringEncoding20convert8BitToUnicodeERKNS_11BasicStringIcEERNS1_ItEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::StringEncoding::convertUnicodeTo8Bit(bmw::BasicString<unsigned short> const&, bmw::BasicString<char>&, char)",
+      "name": "_ZN3bmw14StringEncoding20convertUnicodeTo8BitERKNS_11BasicStringItEERNS1_IcEEc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::StringEncoding::EBUArabicHebrewCyrillicGreek",
+      "name": "_ZN3bmw14StringEncoding28EBUArabicHebrewCyrillicGreekE",
+      "size": 1032,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::StringEncoding::init()",
+      "name": "_ZN3bmw14StringEncoding4initEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::StringEncoding::EBULatin",
+      "name": "_ZN3bmw14StringEncoding8EBULatinE",
+      "size": 1032,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::StringEncoding::ISO8859_2",
+      "name": "_ZN3bmw14StringEncoding9ISO8859_2E",
+      "size": 1032,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::StringEncoding::StringEncoding(unsigned short const*)",
+      "name": "_ZN3bmw14StringEncodingC1EPKt",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::StringEncoding::StringEncoding(unsigned short const*)",
+      "name": "_ZN3bmw14StringEncodingC2EPKt",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::bmw_hmi_strchr(unsigned short const*, unsigned short)",
+      "name": "_ZN3bmw14bmw_hmi_strchrEPKtt",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::bmw_hmi_strcmp(unsigned short const*, unsigned short const*)",
+      "name": "_ZN3bmw14bmw_hmi_strcmpEPKtS1_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::bmw_hmi_strlen(unsigned short const*)",
+      "name": "_ZN3bmw14bmw_hmi_strlenEPKt",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::bmw_hmi_strlwr(char*)",
+      "name": "_ZN3bmw14bmw_hmi_strlwrEPc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::bmw_hmi_strlwr(unsigned short*)",
+      "name": "_ZN3bmw14bmw_hmi_strlwrEPt",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::bmw_hmi_strrev(char*)",
+      "name": "_ZN3bmw14bmw_hmi_strrevEPc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::bmw_hmi_strrev(unsigned short*)",
+      "name": "_ZN3bmw14bmw_hmi_strrevEPt",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::bmw_hmi_strspn(unsigned short const*, unsigned short const*)",
+      "name": "_ZN3bmw14bmw_hmi_strspnEPKtS1_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::bmw_hmi_strstr(unsigned short const*, unsigned short const*)",
+      "name": "_ZN3bmw14bmw_hmi_strstrEPKtS1_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::bmw_hmi_strupr(char*)",
+      "name": "_ZN3bmw14bmw_hmi_struprEPc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::bmw_hmi_strupr(unsigned short*)",
+      "name": "_ZN3bmw14bmw_hmi_struprEPt",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::AbstractHandler::reschedule()",
+      "name": "_ZN3bmw15AbstractHandler10rescheduleEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::AbstractHandler::unschedule()",
+      "name": "_ZN3bmw15AbstractHandler10unscheduleEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::AbstractHandler::schedule()",
+      "name": "_ZN3bmw15AbstractHandler8scheduleEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::AbstractHandler::AbstractHandler(bmw::IDispatcher&)",
+      "name": "_ZN3bmw15AbstractHandlerC1ERNS_11IDispatcherE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::AbstractHandler::AbstractHandler(bmw::IDispatcher&)",
+      "name": "_ZN3bmw15AbstractHandlerC2ERNS_11IDispatcherE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::AbstractHandler::~AbstractHandler()",
+      "name": "_ZN3bmw15AbstractHandlerD0Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::AbstractHandler::~AbstractHandler()",
+      "name": "_ZN3bmw15AbstractHandlerD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::AbstractHandler::~AbstractHandler()",
+      "name": "_ZN3bmw15AbstractHandlerD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::bmw_hmi_strcspn(unsigned short const*, unsigned short const*)",
+      "name": "_ZN3bmw15bmw_hmi_strcspnEPKtS1_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::bmw_hmi_strncpy(unsigned short*, unsigned short const*, unsigned int)",
+      "name": "_ZN3bmw15bmw_hmi_strncpyEPtPKtj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::bmw_hmi_strpbrk(unsigned short const*, unsigned short const*)",
+      "name": "_ZN3bmw15bmw_hmi_strpbrkEPKtS1_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::bmw_hmi_strrchr(unsigned short const*, unsigned short)",
+      "name": "_ZN3bmw15bmw_hmi_strrchrEPKtt",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::SocketSupervisor::readableSockets()",
+      "name": "_ZN3bmw16SocketSupervisor15readableSocketsEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::SocketSupervisor::erroneousSockets()",
+      "name": "_ZN3bmw16SocketSupervisor16erroneousSocketsEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::SocketSupervisor::writeableSockets()",
+      "name": "_ZN3bmw16SocketSupervisor16writeableSocketsEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::SocketSupervisor::acceptingServerSockets()",
+      "name": "_ZN3bmw16SocketSupervisor22acceptingServerSocketsEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::SocketSupervisor::erroneousServerSockets()",
+      "name": "_ZN3bmw16SocketSupervisor22erroneousServerSocketsEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::SocketSupervisor::writeableServerSockets()",
+      "name": "_ZN3bmw16SocketSupervisor22writeableServerSocketsEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::SocketSupervisor::add(bmw::SocketSupervisor::SocketGroup, bmw::ServerSocket&)",
+      "name": "_ZN3bmw16SocketSupervisor3addENS0_11SocketGroupERNS_12ServerSocketE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::SocketSupervisor::add(bmw::SocketSupervisor::SocketGroup, bmw::Socket&)",
+      "name": "_ZN3bmw16SocketSupervisor3addENS0_11SocketGroupERNS_6SocketE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::SocketSupervisor::add(bmw::ServerSocket&)",
+      "name": "_ZN3bmw16SocketSupervisor3addERNS_12ServerSocketE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::SocketSupervisor::add(bmw::Socket&)",
+      "name": "_ZN3bmw16SocketSupervisor3addERNS_6SocketE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::SocketSupervisor::init()",
+      "name": "_ZN3bmw16SocketSupervisor4initEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::SocketSupervisor::clear(bmw::SocketSupervisor::SocketGroup)",
+      "name": "_ZN3bmw16SocketSupervisor5clearENS0_11SocketGroupE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::SocketSupervisor::clear()",
+      "name": "_ZN3bmw16SocketSupervisor5clearEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::SocketSupervisor::remove(bmw::SocketSupervisor::SocketGroup, bmw::ServerSocket&)",
+      "name": "_ZN3bmw16SocketSupervisor6removeENS0_11SocketGroupERNS_12ServerSocketE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::SocketSupervisor::remove(bmw::SocketSupervisor::SocketGroup, bmw::Socket&)",
+      "name": "_ZN3bmw16SocketSupervisor6removeENS0_11SocketGroupERNS_6SocketE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::SocketSupervisor::remove(bmw::ServerSocket&)",
+      "name": "_ZN3bmw16SocketSupervisor6removeERNS_12ServerSocketE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::SocketSupervisor::remove(bmw::Socket&)",
+      "name": "_ZN3bmw16SocketSupervisor6removeERNS_6SocketE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::SocketSupervisor::supervise()",
+      "name": "_ZN3bmw16SocketSupervisor9superviseEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::SocketSupervisor::SocketSupervisor()",
+      "name": "_ZN3bmw16SocketSupervisorC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::SocketSupervisor::SocketSupervisor()",
+      "name": "_ZN3bmw16SocketSupervisorC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::SocketSupervisor::~SocketSupervisor()",
+      "name": "_ZN3bmw16SocketSupervisorD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::SocketSupervisor::~SocketSupervisor()",
+      "name": "_ZN3bmw16SocketSupervisorD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::bmw_hmi_snprintf(char*, unsigned int, char const*, ...)",
+      "name": "_ZN3bmw16bmw_hmi_snprintfEPcjPKcz",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::bmw_hmi_vsnprintf(char*, unsigned int, char const*, char*)",
+      "name": "_ZN3bmw17bmw_hmi_vsnprintfEPcjPKcS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::gVectorExtBlockSize",
+      "name": "_ZN3bmw19gVectorExtBlockSizeE",
+      "size": 4,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::_basicStringInitData",
+      "name": "_ZN3bmw20_basicStringInitDataE",
+      "size": 16,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::convertStringToWString(bmw::BasicString<char> const&)",
+      "name": "_ZN3bmw22convertStringToWStringERKNS_11BasicStringIcEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::convertWStringToString(bmw::BasicString<unsigned short> const&)",
+      "name": "_ZN3bmw22convertWStringToStringERKNS_11BasicStringItEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::convertUTF8StringToWString(char const*)",
+      "name": "_ZN3bmw26convertUTF8StringToWStringEPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::convertUTF8StringToWString(bmw::BasicString<char> const&)",
+      "name": "_ZN3bmw26convertUTF8StringToWStringERKNS_11BasicStringIcEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::convertWStringToUTF8String(bmw::BasicString<unsigned short> const&)",
+      "name": "_ZN3bmw26convertWStringToUTF8StringERKNS_11BasicStringItEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::ID::setID(unsigned int)",
+      "name": "_ZN3bmw2ID5setIDEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::ID::ID(unsigned int)",
+      "name": "_ZN3bmw2IDC1Ej",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::ID::ID(unsigned int, unsigned int)",
+      "name": "_ZN3bmw2IDC1Ejj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::ID::ID()",
+      "name": "_ZN3bmw2IDC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::ID::ID(unsigned int)",
+      "name": "_ZN3bmw2IDC2Ej",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::ID::ID(unsigned int, unsigned int)",
+      "name": "_ZN3bmw2IDC2Ejj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::ID::ID()",
+      "name": "_ZN3bmw2IDC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Sys::now()",
+      "name": "_ZN3bmw3Sys3nowEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Date::setDate(char const*, char const*, char const*)",
+      "name": "_ZN3bmw4Date7setDateEPKcS2_S2_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Date::setDate(bmw::BasicString<char> const&, bmw::BasicString<char> const&, bmw::BasicString<char> const&)",
+      "name": "_ZN3bmw4Date7setDateERKNS_11BasicStringIcEES4_S4_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Date::setDate(unsigned char, unsigned char, unsigned short)",
+      "name": "_ZN3bmw4Date7setDateEhht",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Date::setDate(unsigned int)",
+      "name": "_ZN3bmw4Date7setDateEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Date::swapYear(unsigned short)",
+      "name": "_ZN3bmw4Date8swapYearEt",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Date::Date(char const*, char const*, char const*)",
+      "name": "_ZN3bmw4DateC1EPKcS2_S2_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Date::Date(bmw::BasicString<char> const&, bmw::BasicString<char> const&, bmw::BasicString<char> const&)",
+      "name": "_ZN3bmw4DateC1ERKNS_11BasicStringIcEES4_S4_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Date::Date(bmw::Date const&)",
+      "name": "_ZN3bmw4DateC1ERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Date::Date(unsigned char, unsigned char, unsigned short)",
+      "name": "_ZN3bmw4DateC1Ehht",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Date::Date(unsigned int)",
+      "name": "_ZN3bmw4DateC1Ej",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Date::Date()",
+      "name": "_ZN3bmw4DateC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Date::Date(char const*, char const*, char const*)",
+      "name": "_ZN3bmw4DateC2EPKcS2_S2_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Date::Date(bmw::BasicString<char> const&, bmw::BasicString<char> const&, bmw::BasicString<char> const&)",
+      "name": "_ZN3bmw4DateC2ERKNS_11BasicStringIcEES4_S4_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Date::Date(bmw::Date const&)",
+      "name": "_ZN3bmw4DateC2ERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Date::Date(unsigned char, unsigned char, unsigned short)",
+      "name": "_ZN3bmw4DateC2Ehht",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Date::Date(unsigned int)",
+      "name": "_ZN3bmw4DateC2Ej",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Date::Date()",
+      "name": "_ZN3bmw4DateC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Date::operator=(bmw::Date const&)",
+      "name": "_ZN3bmw4DateaSERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::File::open(char const*, int, int)",
+      "name": "_ZN3bmw4File4openEPKcii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::File::tell(unsigned int&)",
+      "name": "_ZN3bmw4File4tellERj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::File::close()",
+      "name": "_ZN3bmw4File5closeEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::File::read2(void*, unsigned int, unsigned int*)",
+      "name": "_ZN3bmw4File5read2EPvjPj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::File::write2(void const*, unsigned int, unsigned int*)",
+      "name": "_ZN3bmw4File6write2EPKvjPj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::File::readFile(int, void*, unsigned int)",
+      "name": "_ZN3bmw4File8readFileEiPvj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::File::closeFile(int)",
+      "name": "_ZN3bmw4File9closeFileEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::File::writeFile(int, void const*, unsigned int)",
+      "name": "_ZN3bmw4File9writeFileEiPKvj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::File::File(char const*, int, int)",
+      "name": "_ZN3bmw4FileC1EPKcii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::File::File()",
+      "name": "_ZN3bmw4FileC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::File::File(char const*, int, int)",
+      "name": "_ZN3bmw4FileC2EPKcii",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::File::File()",
+      "name": "_ZN3bmw4FileC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::File::~File()",
+      "name": "_ZN3bmw4FileD0Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::File::~File()",
+      "name": "_ZN3bmw4FileD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::File::~File()",
+      "name": "_ZN3bmw4FileD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Lock::lock(unsigned int)",
+      "name": "_ZN3bmw4Lock4lockEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Lock::lock()",
+      "name": "_ZN3bmw4Lock4lockEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Lock::unlock()",
+      "name": "_ZN3bmw4Lock6unlockEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Lock::Lock()",
+      "name": "_ZN3bmw4LockC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Lock::Lock()",
+      "name": "_ZN3bmw4LockC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Lock::~Lock()",
+      "name": "_ZN3bmw4LockD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Lock::~Lock()",
+      "name": "_ZN3bmw4LockD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Time::setTime(char const*, char const*, char const*)",
+      "name": "_ZN3bmw4Time7setTimeEPKcS2_S2_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Time::setTime(bmw::BasicString<char> const&, bmw::BasicString<char> const&, bmw::BasicString<char> const&)",
+      "name": "_ZN3bmw4Time7setTimeERKNS_11BasicStringIcEES4_S4_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Time::setTime(unsigned char, unsigned char, unsigned char)",
+      "name": "_ZN3bmw4Time7setTimeEhhh",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Time::Time(char const*, char const*, char const*)",
+      "name": "_ZN3bmw4TimeC1EPKcS2_S2_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Time::Time(bmw::BasicString<char> const&, bmw::BasicString<char> const&, bmw::BasicString<char> const&)",
+      "name": "_ZN3bmw4TimeC1ERKNS_11BasicStringIcEES4_S4_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Time::Time(bmw::Time const&)",
+      "name": "_ZN3bmw4TimeC1ERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Time::Time(unsigned char, unsigned char, unsigned char)",
+      "name": "_ZN3bmw4TimeC1Ehhh",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Time::Time()",
+      "name": "_ZN3bmw4TimeC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Time::Time(char const*, char const*, char const*)",
+      "name": "_ZN3bmw4TimeC2EPKcS2_S2_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Time::Time(bmw::BasicString<char> const&, bmw::BasicString<char> const&, bmw::BasicString<char> const&)",
+      "name": "_ZN3bmw4TimeC2ERKNS_11BasicStringIcEES4_S4_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Time::Time(bmw::Time const&)",
+      "name": "_ZN3bmw4TimeC2ERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Time::Time(unsigned char, unsigned char, unsigned char)",
+      "name": "_ZN3bmw4TimeC2Ehhh",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Time::Time()",
+      "name": "_ZN3bmw4TimeC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Time::operator=(bmw::Time const&)",
+      "name": "_ZN3bmw4TimeaSERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Image::load()",
+      "name": "_ZN3bmw5Image4loadEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Image::getImage()",
+      "name": "_ZN3bmw5Image8getImageEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Image::setImage(bmw::BasicString<char>&)",
+      "name": "_ZN3bmw5Image8setImageERNS_11BasicStringIcEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Image::Image(bmw::BasicString<char>)",
+      "name": "_ZN3bmw5ImageC1ENS_11BasicStringIcEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Image::Image(unsigned char const*, unsigned int)",
+      "name": "_ZN3bmw5ImageC1EPKhj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Image::Image(bmw::Image const&)",
+      "name": "_ZN3bmw5ImageC1ERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Image::Image(bmw::BufferStream&)",
+      "name": "_ZN3bmw5ImageC1ERNS_12BufferStreamE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Image::Image()",
+      "name": "_ZN3bmw5ImageC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Image::Image(bmw::BasicString<char>)",
+      "name": "_ZN3bmw5ImageC2ENS_11BasicStringIcEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Image::Image(unsigned char const*, unsigned int)",
+      "name": "_ZN3bmw5ImageC2EPKhj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Image::Image(bmw::Image const&)",
+      "name": "_ZN3bmw5ImageC2ERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Image::Image(bmw::BufferStream&)",
+      "name": "_ZN3bmw5ImageC2ERNS_12BufferStreamE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Image::Image()",
+      "name": "_ZN3bmw5ImageC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Image::operator=(bmw::Image const&)",
+      "name": "_ZN3bmw5ImageaSERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Image::operator==(bmw::Image const&)",
+      "name": "_ZN3bmw5ImageeqERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Bundle::clear()",
+      "name": "_ZN3bmw6Bundle5clearEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Bundle::operator[](bmw::BasicString<char> const&)",
+      "name": "_ZN3bmw6BundleixERKNS_11BasicStringIcEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Looper::getNextLooper()",
+      "name": "_ZN3bmw6Looper13getNextLooperEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Looper::setNextLooper(bmw::Looper*)",
+      "name": "_ZN3bmw6Looper13setNextLooperEPS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Looper::run()",
+      "name": "_ZN3bmw6Looper3runEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Looper::signal()",
+      "name": "_ZN3bmw6Looper6signalEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Looper::Looper(bmw::Dispatcher&)",
+      "name": "_ZN3bmw6LooperC1ERNS_10DispatcherE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Looper::Looper(bmw::Dispatcher&)",
+      "name": "_ZN3bmw6LooperC2ERNS_10DispatcherE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Looper::~Looper()",
+      "name": "_ZN3bmw6LooperD0Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Looper::~Looper()",
+      "name": "_ZN3bmw6LooperD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Looper::~Looper()",
+      "name": "_ZN3bmw6LooperD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::setDataPos(unsigned int)",
+      "name": "_ZN3bmw6Parcel10setDataPosEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::writeInt16(short)",
+      "name": "_ZN3bmw6Parcel10writeInt16Es",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::writeInt32(int)",
+      "name": "_ZN3bmw6Parcel10writeInt32Ei",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::writeUInt8(unsigned char)",
+      "name": "_ZN3bmw6Parcel10writeUInt8Eh",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::writeWChar(unsigned short)",
+      "name": "_ZN3bmw6Parcel10writeWCharEt",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::writeString(bmw::BasicString<char> const&)",
+      "name": "_ZN3bmw6Parcel11writeStringERKNS_11BasicStringIcEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::writeUInt16(unsigned short)",
+      "name": "_ZN3bmw6Parcel11writeUInt16Et",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::writeUInt32(unsigned int)",
+      "name": "_ZN3bmw6Parcel11writeUInt32Ej",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::writeWString(bmw::BasicString<unsigned short> const&)",
+      "name": "_ZN3bmw6Parcel12writeWStringERKNS_11BasicStringItEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::writeDateTime(bmw::DateTime const&)",
+      "name": "_ZN3bmw6Parcel13writeDateTimeERKNS_8DateTimeE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::writeBool(bool)",
+      "name": "_ZN3bmw6Parcel9writeBoolEb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::writeChar(char)",
+      "name": "_ZN3bmw6Parcel9writeCharEc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::writeData(unsigned char const*, unsigned int)",
+      "name": "_ZN3bmw6Parcel9writeDataEPKhj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::writeDate(bmw::Date const&)",
+      "name": "_ZN3bmw6Parcel9writeDateERKNS_4DateE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::writeInt8(char)",
+      "name": "_ZN3bmw6Parcel9writeInt8Ec",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::writeTime(bmw::Time const&)",
+      "name": "_ZN3bmw6Parcel9writeTimeERKNS_4TimeE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::Parcel(unsigned char const*, unsigned int)",
+      "name": "_ZN3bmw6ParcelC1EPKhj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::Parcel(bmw::BasicString<char> const&)",
+      "name": "_ZN3bmw6ParcelC1ERKNS_11BasicStringIcEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::Parcel(bmw::BasicString<unsigned short> const&)",
+      "name": "_ZN3bmw6ParcelC1ERKNS_11BasicStringItEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::Parcel(bool)",
+      "name": "_ZN3bmw6ParcelC1Eb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::Parcel(char)",
+      "name": "_ZN3bmw6ParcelC1Ec",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::Parcel(unsigned char)",
+      "name": "_ZN3bmw6ParcelC1Eh",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::Parcel(int)",
+      "name": "_ZN3bmw6ParcelC1Ei",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::Parcel(unsigned int)",
+      "name": "_ZN3bmw6ParcelC1Ej",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::Parcel(short)",
+      "name": "_ZN3bmw6ParcelC1Es",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::Parcel(unsigned short)",
+      "name": "_ZN3bmw6ParcelC1Et",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::Parcel()",
+      "name": "_ZN3bmw6ParcelC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::Parcel(unsigned char const*, unsigned int)",
+      "name": "_ZN3bmw6ParcelC2EPKhj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::Parcel(bmw::BasicString<char> const&)",
+      "name": "_ZN3bmw6ParcelC2ERKNS_11BasicStringIcEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::Parcel(bmw::BasicString<unsigned short> const&)",
+      "name": "_ZN3bmw6ParcelC2ERKNS_11BasicStringItEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::Parcel(bool)",
+      "name": "_ZN3bmw6ParcelC2Eb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::Parcel(char)",
+      "name": "_ZN3bmw6ParcelC2Ec",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::Parcel(unsigned char)",
+      "name": "_ZN3bmw6ParcelC2Eh",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::Parcel(int)",
+      "name": "_ZN3bmw6ParcelC2Ei",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::Parcel(unsigned int)",
+      "name": "_ZN3bmw6ParcelC2Ej",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::Parcel(short)",
+      "name": "_ZN3bmw6ParcelC2Es",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::Parcel(unsigned short)",
+      "name": "_ZN3bmw6ParcelC2Et",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::Parcel()",
+      "name": "_ZN3bmw6ParcelC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::operator[](unsigned int)",
+      "name": "_ZN3bmw6ParcelixEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Socket::send(unsigned char const*, unsigned int)",
+      "name": "_ZN3bmw6Socket4sendEPKhj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Socket::close()",
+      "name": "_ZN3bmw6Socket5closeEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Socket::connect(char const*, unsigned short)",
+      "name": "_ZN3bmw6Socket7connectEPKct",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Socket::connect(bmw::BasicString<char> const&, unsigned short)",
+      "name": "_ZN3bmw6Socket7connectERKNS_11BasicStringIcEEt",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Socket::receive(unsigned char*, unsigned int)",
+      "name": "_ZN3bmw6Socket7receiveEPhj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Socket::Socket()",
+      "name": "_ZN3bmw6SocketC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Socket::Socket()",
+      "name": "_ZN3bmw6SocketC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Socket::~Socket()",
+      "name": "_ZN3bmw6SocketD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Socket::~Socket()",
+      "name": "_ZN3bmw6SocketD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::TextID::TextID(unsigned int)",
+      "name": "_ZN3bmw6TextIDC1Ej",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::TextID::TextID(unsigned int, unsigned int)",
+      "name": "_ZN3bmw6TextIDC1Ejj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::TextID::TextID()",
+      "name": "_ZN3bmw6TextIDC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::TextID::TextID(unsigned int)",
+      "name": "_ZN3bmw6TextIDC2Ej",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::TextID::TextID(unsigned int, unsigned int)",
+      "name": "_ZN3bmw6TextIDC2Ejj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::TextID::TextID()",
+      "name": "_ZN3bmw6TextIDC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Thread::run()",
+      "name": "_ZN3bmw6Thread3runEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Thread::exec(void*)",
+      "name": "_ZN3bmw6Thread4execEPv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Thread::sleep(unsigned int)",
+      "name": "_ZN3bmw6Thread5sleepEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Thread::start(bmw::Runnable*)",
+      "name": "_ZN3bmw6Thread5startEPNS_8RunnableE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Thread::start(void*)",
+      "name": "_ZN3bmw6Thread5startEPv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Thread::interrupt()",
+      "name": "_ZN3bmw6Thread9interruptEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Thread::Thread()",
+      "name": "_ZN3bmw6ThreadC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Thread::Thread()",
+      "name": "_ZN3bmw6ThreadC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Thread::~Thread()",
+      "name": "_ZN3bmw6ThreadD0Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Thread::~Thread()",
+      "name": "_ZN3bmw6ThreadD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Thread::~Thread()",
+      "name": "_ZN3bmw6ThreadD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::ImageID::ImageID(unsigned int)",
+      "name": "_ZN3bmw7ImageIDC1Ej",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::ImageID::ImageID(unsigned int, unsigned int)",
+      "name": "_ZN3bmw7ImageIDC1Ejj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::ImageID::ImageID()",
+      "name": "_ZN3bmw7ImageIDC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::ImageID::ImageID(unsigned int)",
+      "name": "_ZN3bmw7ImageIDC2Ej",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::ImageID::ImageID(unsigned int, unsigned int)",
+      "name": "_ZN3bmw7ImageIDC2Ejj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::ImageID::ImageID()",
+      "name": "_ZN3bmw7ImageIDC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::toInt32(bmw::BasicString<unsigned short> const&)",
+      "name": "_ZN3bmw7toInt32ERKNS_11BasicStringItEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::toWChar(char)",
+      "name": "_ZN3bmw7toWCharEc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::toWChar(wchar_t)",
+      "name": "_ZN3bmw7toWCharEw",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DateTime::setDateTime(char const*, char const*, char const*, char const*, char const*, char const*)",
+      "name": "_ZN3bmw8DateTime11setDateTimeEPKcS2_S2_S2_S2_S2_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DateTime::setDateTime(bmw::BasicString<char> const&, bmw::BasicString<char> const&, bmw::BasicString<char> const&, bmw::BasicString<char> const&, bmw::BasicString<char> const&, bmw::BasicString<char> const&)",
+      "name": "_ZN3bmw8DateTime11setDateTimeERKNS_11BasicStringIcEES4_S4_S4_S4_S4_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DateTime::setDateTime(unsigned char, unsigned char, unsigned short, unsigned char, unsigned char, unsigned char)",
+      "name": "_ZN3bmw8DateTime11setDateTimeEhhthhh",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DateTime::DateTime(char const*, char const*, char const*, char const*, char const*, char const*)",
+      "name": "_ZN3bmw8DateTimeC1EPKcS2_S2_S2_S2_S2_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DateTime::DateTime(bmw::BasicString<char> const&, bmw::BasicString<char> const&, bmw::BasicString<char> const&, bmw::BasicString<char> const&, bmw::BasicString<char> const&, bmw::BasicString<char> const&)",
+      "name": "_ZN3bmw8DateTimeC1ERKNS_11BasicStringIcEES4_S4_S4_S4_S4_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DateTime::DateTime(bmw::DateTime const&)",
+      "name": "_ZN3bmw8DateTimeC1ERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DateTime::DateTime(unsigned char, unsigned char, unsigned short, unsigned char, unsigned char, unsigned char)",
+      "name": "_ZN3bmw8DateTimeC1Ehhthhh",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DateTime::DateTime()",
+      "name": "_ZN3bmw8DateTimeC1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DateTime::DateTime(char const*, char const*, char const*, char const*, char const*, char const*)",
+      "name": "_ZN3bmw8DateTimeC2EPKcS2_S2_S2_S2_S2_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DateTime::DateTime(bmw::BasicString<char> const&, bmw::BasicString<char> const&, bmw::BasicString<char> const&, bmw::BasicString<char> const&, bmw::BasicString<char> const&, bmw::BasicString<char> const&)",
+      "name": "_ZN3bmw8DateTimeC2ERKNS_11BasicStringIcEES4_S4_S4_S4_S4_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DateTime::DateTime(bmw::DateTime const&)",
+      "name": "_ZN3bmw8DateTimeC2ERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DateTime::DateTime(unsigned char, unsigned char, unsigned short, unsigned char, unsigned char, unsigned char)",
+      "name": "_ZN3bmw8DateTimeC2Ehhthhh",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DateTime::DateTime()",
+      "name": "_ZN3bmw8DateTimeC2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DateTime::operator=(bmw::DateTime const&)",
+      "name": "_ZN3bmw8DateTimeaSERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::bmw_free(void*)",
+      "name": "_ZN3bmw8bmw_freeEPv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::toString(bmw::BasicString<unsigned short> const&)",
+      "name": "_ZN3bmw8toStringERKNS_11BasicStringItEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::toString(int)",
+      "name": "_ZN3bmw8toStringEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Semaphore::wait(unsigned int)",
+      "name": "_ZN3bmw9Semaphore4waitEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Semaphore::wait()",
+      "name": "_ZN3bmw9Semaphore4waitEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Semaphore::signal()",
+      "name": "_ZN3bmw9Semaphore6signalEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Semaphore::Semaphore(unsigned int)",
+      "name": "_ZN3bmw9SemaphoreC1Ej",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Semaphore::Semaphore(unsigned int)",
+      "name": "_ZN3bmw9SemaphoreC2Ej",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Semaphore::~Semaphore()",
+      "name": "_ZN3bmw9SemaphoreD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Semaphore::~Semaphore()",
+      "name": "_ZN3bmw9SemaphoreD2Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::toWString(char const*)",
+      "name": "_ZN3bmw9toWStringEPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::toWString(wchar_t const*)",
+      "name": "_ZN3bmw9toWStringEPKw",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::toWString(bmw::BasicString<char> const&)",
+      "name": "_ZN3bmw9toWStringERKNS_11BasicStringIcEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::BufferStream::read2(void*, unsigned int, unsigned int*) const",
+      "name": "_ZNK3bmw12BufferStream5read2EPvjPj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::BufferStream::seek2(int, bmw::BufferStream::ESeek) const",
+      "name": "_ZNK3bmw12BufferStream5seek2EiNS0_5ESeekE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::BufferStream::operator==(bmw::BufferStream const&) const",
+      "name": "_ZNK3bmw12BufferStreameqERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::ServerSocket::isBound() const",
+      "name": "_ZNK3bmw12ServerSocket7isBoundEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::ServerSocket::isClosed() const",
+      "name": "_ZNK3bmw12ServerSocket8isClosedEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DataTableBase::at(unsigned int, unsigned int) const",
+      "name": "_ZNK3bmw13DataTableBase2atEjj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DataTableBase::rows() const",
+      "name": "_ZNK3bmw13DataTableBase4rowsEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DataTableBase::columns() const",
+      "name": "_ZNK3bmw13DataTableBase7columnsEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DynamicLibrary::findSymbol(bmw::BasicString<char> const&) const",
+      "name": "_ZNK3bmw14DynamicLibrary10findSymbolERKNS_11BasicStringIcEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DynamicLibrary::isLoaded() const",
+      "name": "_ZNK3bmw14DynamicLibrary8isLoadedEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::StringEncoding::hmi_bsearch(void const*, void const*, unsigned int, unsigned int, int (*)(void const*, void const*)) const",
+      "name": "_ZNK3bmw14StringEncoding11hmi_bsearchEPKvS2_jjPFiS2_S2_E",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::StringEncoding::findCodeEntry(unsigned short) const",
+      "name": "_ZNK3bmw14StringEncoding13findCodeEntryEt",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::ID::getID() const",
+      "name": "_ZNK3bmw2ID5getIDEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Date::getDate(bmw::BasicString<char>&, bmw::BasicString<char>&, bmw::BasicString<char>&) const",
+      "name": "_ZNK3bmw4Date7getDateERNS_11BasicStringIcEES3_S3_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Date::getDate(unsigned char&, unsigned char&, unsigned short&) const",
+      "name": "_ZNK3bmw4Date7getDateERhS1_Rt",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Date::getDate() const",
+      "name": "_ZNK3bmw4Date7getDateEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Date::operator==(bmw::Date const&) const",
+      "name": "_ZNK3bmw4DateeqERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::File::getSize() const",
+      "name": "_ZNK3bmw4File7getSizeEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::File::isValid() const",
+      "name": "_ZNK3bmw4File7isValidEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Time::getTime(bmw::BasicString<char>&, bmw::BasicString<char>&, bmw::BasicString<char>&) const",
+      "name": "_ZNK3bmw4Time7getTimeERNS_11BasicStringIcEES3_S3_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Time::getTime(unsigned char&, unsigned char&, unsigned char&) const",
+      "name": "_ZNK3bmw4Time7getTimeERhS1_S1_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Time::operator==(bmw::Time const&) const",
+      "name": "_ZNK3bmw4TimeeqERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Image::getImageStream() const",
+      "name": "_ZNK3bmw5Image14getImageStreamEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Bundle::operator[](bmw::BasicString<char> const&) const",
+      "name": "_ZNK3bmw6BundleixERKNS_11BasicStringIcEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::getRawData() const",
+      "name": "_ZNK3bmw6Parcel10getRawDataEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::readString(bmw::BasicString<char>&) const",
+      "name": "_ZNK3bmw6Parcel10readStringERNS_11BasicStringIcEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::readUInt16(unsigned short&) const",
+      "name": "_ZNK3bmw6Parcel10readUInt16ERt",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::readUInt32(unsigned int&) const",
+      "name": "_ZNK3bmw6Parcel10readUInt32ERj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::readWString(bmw::BasicString<unsigned short>&) const",
+      "name": "_ZNK3bmw6Parcel11readWStringERNS_11BasicStringItEE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::readDateTime(bmw::DateTime&) const",
+      "name": "_ZNK3bmw6Parcel12readDateTimeERNS_8DateTimeE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::size() const",
+      "name": "_ZNK3bmw6Parcel4sizeEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::dataSkip(unsigned int) const",
+      "name": "_ZNK3bmw6Parcel8dataSkipEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::readBool(bool&) const",
+      "name": "_ZNK3bmw6Parcel8readBoolERb",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::readChar(char&) const",
+      "name": "_ZNK3bmw6Parcel8readCharERc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::readData(unsigned char*, unsigned int) const",
+      "name": "_ZNK3bmw6Parcel8readDataEPhj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::readDate(bmw::Date&) const",
+      "name": "_ZNK3bmw6Parcel8readDateERNS_4DateE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::readInt8(char&) const",
+      "name": "_ZNK3bmw6Parcel8readInt8ERc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::readTime(bmw::Time&) const",
+      "name": "_ZNK3bmw6Parcel8readTimeERNS_4TimeE",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::dataAvail() const",
+      "name": "_ZNK3bmw6Parcel9dataAvailEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::readInt16(short&) const",
+      "name": "_ZNK3bmw6Parcel9readInt16ERs",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::readInt32(int&) const",
+      "name": "_ZNK3bmw6Parcel9readInt32ERi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::readUInt8(unsigned char&) const",
+      "name": "_ZNK3bmw6Parcel9readUInt8ERh",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::readWChar(unsigned short&) const",
+      "name": "_ZNK3bmw6Parcel9readWCharERt",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Parcel::operator[](unsigned int) const",
+      "name": "_ZNK3bmw6ParcelixEj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Thread::interrupted() const",
+      "name": "_ZNK3bmw6Thread11interruptedEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Thread::join() const",
+      "name": "_ZNK3bmw6Thread4joinEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::Thread::getArgs() const",
+      "name": "_ZNK3bmw6Thread7getArgsEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DateTime::getDateTime(bmw::BasicString<char>&, bmw::BasicString<char>&, bmw::BasicString<char>&, bmw::BasicString<char>&, bmw::BasicString<char>&, bmw::BasicString<char>&) const",
+      "name": "_ZNK3bmw8DateTime11getDateTimeERNS_11BasicStringIcEES3_S3_S3_S3_S3_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DateTime::getDateTime(unsigned char&, unsigned char&, unsigned short&, unsigned char&, unsigned char&, unsigned char&) const",
+      "name": "_ZNK3bmw8DateTime11getDateTimeERhS1_RtS1_S1_S1_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "demangled": "bmw::DateTime::operator==(bmw::DateTime const&) const",
+      "name": "_ZNK3bmw8DateTimeeqERKS0_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "__bss_start",
+      "type": "NOTYPE",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "__moddi3",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_btext",
+      "type": "NOTYPE",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_edata",
+      "type": "NOTYPE",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_end",
+      "type": "NOTYPE",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_fini",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "_init",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "GLOBAL",
+      "name": "g_iNoOfAllocatedBlocks",
+      "size": 4,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::BasicString<char>::assignCopy(int, char const*)",
+      "name": "_ZN3bmw11BasicStringIcE10assignCopyEiPKc",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::BasicString<char>::allocBuffer(int)",
+      "name": "_ZN3bmw11BasicStringIcE11allocBufferEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::BasicString<char>::releaseBuffer(int)",
+      "name": "_ZN3bmw11BasicStringIcE13releaseBufferEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::BasicString<char>::release()",
+      "name": "_ZN3bmw11BasicStringIcE7releaseEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::BasicString<char>::getBuffer(int)",
+      "name": "_ZN3bmw11BasicStringIcE9getBufferEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::BasicString<char>::makeEmpty()",
+      "name": "_ZN3bmw11BasicStringIcE9makeEmptyEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::BasicString<char>::BasicString(bmw::BasicString<char> const&)",
+      "name": "_ZN3bmw11BasicStringIcEC1ERKS1_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::BasicString<char>::~BasicString()",
+      "name": "_ZN3bmw11BasicStringIcED1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::BasicString<char>::operator=(bmw::BasicString<char> const&)",
+      "name": "_ZN3bmw11BasicStringIcEaSERKS1_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::BasicString<unsigned short>::assignCopy(int, unsigned short const*)",
+      "name": "_ZN3bmw11BasicStringItE10assignCopyEiPKt",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::BasicString<unsigned short>::allocBuffer(int)",
+      "name": "_ZN3bmw11BasicStringItE11allocBufferEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::BasicString<unsigned short>::releaseBuffer(int)",
+      "name": "_ZN3bmw11BasicStringItE13releaseBufferEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::BasicString<unsigned short>::release()",
+      "name": "_ZN3bmw11BasicStringItE7releaseEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::BasicString<unsigned short>::getBuffer(int)",
+      "name": "_ZN3bmw11BasicStringItE9getBufferEi",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::BasicString<unsigned short>::BasicString(unsigned short const*)",
+      "name": "_ZN3bmw11BasicStringItEC1EPKt",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::BasicString<unsigned short>::~BasicString()",
+      "name": "_ZN3bmw11BasicStringItED1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::IDispatcher::~IDispatcher()",
+      "name": "_ZN3bmw11IDispatcherD0Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::IDispatcher::~IDispatcher()",
+      "name": "_ZN3bmw11IDispatcherD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Map<bmw::BasicString<char>, bmw::Variant>::newAssoc()",
+      "name": "_ZN3bmw3MapINS_11BasicStringIcEENS_7VariantEE8newAssocEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Map<bmw::BasicString<char>, bmw::Variant>::operator[](bmw::BasicString<char> const&)",
+      "name": "_ZN3bmw3MapINS_11BasicStringIcEENS_7VariantEEixERKS2_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Map<unsigned int, bmw::Variant>::newAssoc()",
+      "name": "_ZN3bmw3MapIjNS_7VariantEE8newAssocEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Map<unsigned int, bmw::Variant>::operator[](unsigned int const&)",
+      "name": "_ZN3bmw3MapIjNS_7VariantEEixERKj",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Vector<bmw::ServerSocket*>::clear()",
+      "name": "_ZN3bmw6VectorIPNS_12ServerSocketEE5clearEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Vector<bmw::ServerSocket*>::remove(bmw::ServerSocket* const&)",
+      "name": "_ZN3bmw6VectorIPNS_12ServerSocketEE6removeERKS2_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Vector<bmw::ServerSocket*>::push_back(bmw::ServerSocket* const&)",
+      "name": "_ZN3bmw6VectorIPNS_12ServerSocketEE9push_backERKS2_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Vector<bmw::ServerSocket*>::~Vector()",
+      "name": "_ZN3bmw6VectorIPNS_12ServerSocketEED1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Vector<bmw::Looper*>::push_back(bmw::Looper* const&)",
+      "name": "_ZN3bmw6VectorIPNS_6LooperEE9push_backERKS2_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Vector<bmw::Socket*>::clear()",
+      "name": "_ZN3bmw6VectorIPNS_6SocketEE5clearEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Vector<bmw::Socket*>::remove(bmw::Socket* const&)",
+      "name": "_ZN3bmw6VectorIPNS_6SocketEE6removeERKS2_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Vector<bmw::Socket*>::push_back(bmw::Socket* const&)",
+      "name": "_ZN3bmw6VectorIPNS_6SocketEE9push_backERKS2_",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Vector<bmw::Socket*>::~Vector()",
+      "name": "_ZN3bmw6VectorIPNS_6SocketEED1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Vector<unsigned char>::push_back(unsigned char const&)",
+      "name": "_ZN3bmw6VectorIhE9push_backERKh",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Runnable::~Runnable()",
+      "name": "_ZN3bmw8RunnableD0Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::Runnable::~Runnable()",
+      "name": "_ZN3bmw8RunnableD1Ev",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "bmw::BufferStream::getBuffer() const",
+      "name": "_ZNK3bmw12BufferStream9getBufferEv",
+      "type": "FUNC",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo for bmw::Dispatcher",
+      "name": "_ZTIN3bmw10DispatcherE",
+      "size": 12,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo for bmw::FileStream",
+      "name": "_ZTIN3bmw10FileStreamE",
+      "size": 32,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo for bmw::IDispatcher",
+      "name": "_ZTIN3bmw11IDispatcherE",
+      "size": 8,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo for bmw::BufferStream",
+      "name": "_ZTIN3bmw12BufferStreamE",
+      "size": 8,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo for bmw::AbstractHandler",
+      "name": "_ZTIN3bmw15AbstractHandlerE",
+      "size": 8,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo for bmw::File",
+      "name": "_ZTIN3bmw4FileE",
+      "size": 8,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo for bmw::Looper",
+      "name": "_ZTIN3bmw6LooperE",
+      "size": 12,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo for bmw::Parcel",
+      "name": "_ZTIN3bmw6ParcelE",
+      "size": 8,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo for bmw::Thread",
+      "name": "_ZTIN3bmw6ThreadE",
+      "size": 12,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo for bmw::Runnable",
+      "name": "_ZTIN3bmw8RunnableE",
+      "size": 8,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo name for bmw::Dispatcher",
+      "name": "_ZTSN3bmw10DispatcherE",
+      "size": 19,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo name for bmw::FileStream",
+      "name": "_ZTSN3bmw10FileStreamE",
+      "size": 19,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo name for bmw::IDispatcher",
+      "name": "_ZTSN3bmw11IDispatcherE",
+      "size": 20,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo name for bmw::BufferStream",
+      "name": "_ZTSN3bmw12BufferStreamE",
+      "size": 21,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo name for bmw::AbstractHandler",
+      "name": "_ZTSN3bmw15AbstractHandlerE",
+      "size": 24,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo name for bmw::File",
+      "name": "_ZTSN3bmw4FileE",
+      "size": 12,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo name for bmw::Looper",
+      "name": "_ZTSN3bmw6LooperE",
+      "size": 14,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo name for bmw::Parcel",
+      "name": "_ZTSN3bmw6ParcelE",
+      "size": 14,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo name for bmw::Thread",
+      "name": "_ZTSN3bmw6ThreadE",
+      "size": 14,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "typeinfo name for bmw::Runnable",
+      "name": "_ZTSN3bmw8RunnableE",
+      "size": 16,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "vtable for bmw::Dispatcher",
+      "name": "_ZTVN3bmw10DispatcherE",
+      "size": 20,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "vtable for bmw::FileStream",
+      "name": "_ZTVN3bmw10FileStreamE",
+      "size": 36,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "vtable for bmw::IDispatcher",
+      "name": "_ZTVN3bmw11IDispatcherE",
+      "size": 20,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "vtable for bmw::BufferStream",
+      "name": "_ZTVN3bmw12BufferStreamE",
+      "size": 44,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "vtable for bmw::AbstractHandler",
+      "name": "_ZTVN3bmw15AbstractHandlerE",
+      "size": 24,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "vtable for bmw::File",
+      "name": "_ZTVN3bmw4FileE",
+      "size": 24,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "vtable for bmw::Looper",
+      "name": "_ZTVN3bmw6LooperE",
+      "size": 20,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "vtable for bmw::Thread",
+      "name": "_ZTVN3bmw6ThreadE",
+      "size": 20,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    },
+    {
+      "binding": "WEAK",
+      "demangled": "vtable for bmw::Runnable",
+      "name": "_ZTVN3bmw8RunnableE",
+      "size": 20,
+      "type": "OBJECT",
+      "visibility": "DEFAULT"
+    }
+  ],
+  "profile": "original-nbt-direct-capture",
+  "provider": "libCoreFramework.A.so",
+  "schema_version": 2,
+  "sha256": "64d8e201052efb0975406d5e29df14d53ce382f98c943112c9c9ca5b2387ff91"
+}

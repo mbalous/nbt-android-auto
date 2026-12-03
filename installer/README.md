@@ -112,6 +112,12 @@ the head unit is no longer available. Logs may contain vehicle and phone details
   This path is not yet vehicle-qualified. The installer records its link mode and requires
   `--allow-qnx-hmi-stubs` for CLI installation or explicit GUI confirmation. This opt-in is not proof of safety
   or a tamper-resistant approval. The real BMW libraries must still be present on the head unit.
+- New static HMI framework imports outside the independent existing-usage baseline require
+  `--allow-experimental-framework-api` separately on `make_payload.py` and the CLI installer, or explicit GUI
+  confirmation at installation. The existing SDP stub opt-in is still required independently. Required provenance
+  binds review results to plugin bytes; missing or old metadata is rejected. This gate does not cover changed
+  behavior through existing APIs, dynamic `dlsym` usage, or non-HMI executables. See the
+  [binary-free API workflow](../toolchain/framework-api/README.md).
 - The installer is distributed and run directly with Python 3 on Linux and WSL (no packaged OS binaries).
 - For testing in a QNX VM, the hidden `--key <ssh-key>` and `--root <test-directory>` options install under a test
   directory instead of the system paths.

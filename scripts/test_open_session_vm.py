@@ -38,7 +38,8 @@ def prepare(build, work, source):
         for item in archive:
             name = PurePosixPath(item.name)
             allowed = (item.name == "build-qnx.sh" or item.name.startswith(
-                ("src/", "reference/", "mbedtls-", "toolchain/hmi-stubs/", "expected/")))
+                ("src/", "reference/", "mbedtls-", "toolchain/hmi-stubs/",
+                 "toolchain/framework-api/", "expected/")))
             if (not item.isfile() or not allowed or name.is_absolute() or ".." in name.parts or
                     name.as_posix() != item.name or item.name in seen):
                 raise ValueError("Invalid source archive path")
