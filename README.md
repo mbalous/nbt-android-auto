@@ -9,6 +9,10 @@ No separate Android Auto interface is needed. NBT Evo and CIC are not supported.
 > after a cable swap, but full vehicle testing is still pending. Host CI does not verify QNX compatibility or vehicle
 > safety. Read the [disclaimer](#disclaimer) before installing.
 
+> **Sleep regression under investigation:** a user reported that the installed package prevented deep sleep and that
+> uninstalling restored it. These changes reduce idle activity but do not establish that sleep or battery drain is fixed.
+> After activation, the service still polls USB and holds the stock-USB lease until it stops.
+
 > **Warning:** NEVER run `/sbin/shutdown` on the BMW NBT head unit. It causes a boot lock that can only be cleared by
 > disconnecting the vehicle battery. To reset the head unit, use the vehicle's ZGW (central gateway) as described in
 > the [NBT reset guide](src/idrive/reboot/README.md).
@@ -25,7 +29,8 @@ No separate Android Auto interface is needed. NBT Evo and CIC are not supported.
 - **Navigation:** a compatible 6WB cluster can show Google Maps guidance, including arrows, distance and street names.
   BMW navigation takes priority. Lane display has not yet been confirmed with a real phone.
 - **iDrive menu:** **Multimedia → Android Auto** shows status, opens the session and offers a service restart.
-  An optional setting brings Android Auto forward at boot.
+  Opening the Android Auto page starts the service. An optional setting brings its first connected session forward.
+  Restored HMI focus and explicit service restarts can also start it; power-down handling is not yet verified.
 
 The controller has noticeable video-buffer delay. Its bridge cannot stop iDrive from receiving the same events, so
 right tilts can also affect the factory split screen. For an uninterrupted picture, turn off the factory split screen
@@ -95,9 +100,9 @@ flowchart LR
     Phone["Android phone"] <-->|USB / Android Auto| AA["nbt_android_auto<br/>protocol and session"]
     HMI["iDrive plugin<br/>menu and status"] -->|starts| Boot["boot.sh"]
     Boot --> Supervisor["native_service<br/>session supervisor"]
-    Boot --> Cluster["nbt_cluster"]
     Supervisor --> AA
     Supervisor --> Knob["nbt_knob"]
+    Supervisor --> Cluster["nbt_cluster"]
     Supervisor --> VideoSwitch["nbt_hwvideo"]
     AA -->|H.264 / annexb.fifo| HTTP["fifo_http"]
     HTTP -->|HTTP| Decoder["decode_runner / Cinemo"]

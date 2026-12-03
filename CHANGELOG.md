@@ -8,6 +8,10 @@ The pre-merge browser audio route and A2I output were tested on a BMW F07 (2014,
 with Valinet's fork passed a limited parked check after a USB cable swap. It is not fully vehicle-validated or part of
 a released installer payload.
 
+- Removed eager Android Auto startup on plugin creation, scoped knob, cluster and diagnostic watcher processes to
+  connection attempts or sessions, stopped idle audio-route retries, and rejected MOST sends after a known communication
+  loss. The reported deep-sleep regression remains unverified: the activated service still polls USB and holds its
+  stock-USB lease.
 - Removed obsolete PNG, WAL and USB-file video experiments and their supervisor modes, plus legacy manual
   deployment scripts. Use the current installer and stock-video path instead. The retained Annex-B parser
   comparison is now `scripts/compare_annexb_idle.py`.

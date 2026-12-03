@@ -40,6 +40,15 @@ def main():
             ("src/android_auto/tests/test_video_acks.cpp", [], ["-pthread"]),
             ("src/android_auto/tests/test_fifo_http.cpp", [], ["-pthread"]),
             ("src/android_auto/tests/test_video_supervisor.c", [], ["-pthread"]),
+            ("src/android_auto/tests/test_session_helpers.c", [], []),
+            ("src/android_auto/tests/test_idle_audio_cleanup.c", [],
+             ['-DRUNTIME_DIR="' + str(work / "runtime") + '"',
+              '-DHMI_STATE_FILE="' + str(work / "state") + '"',
+              '-DHMI_REQUEST_FILE="' + str(work / "request") + '"']),
+            ("src/android_auto/tests/test_idle_audio_cleanup.c", ["--fail-lease"],
+             ['-DRUNTIME_DIR="' + str(work / "runtime-fail") + '"',
+              '-DHMI_STATE_FILE="' + str(work / "state-fail") + '"',
+              '-DHMI_REQUEST_FILE="' + str(work / "request-fail") + '"']),
             ("src/idrive/test_exit_handoff.cpp", [str(work)],
              ["-pthread", "-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections"]),
             ("src/android_auto/knob/tests/test_prompt_route.cpp", [str(work)],
@@ -48,6 +57,8 @@ def main():
             ("src/android_auto/knob/tests/test_ptt_input.cpp", [],
              ["-pthread", "-ffunction-sections", "-Wl,--gc-sections",
               "-I", str(ROOT / "src/android_auto/knob/ref")]),
+            ("src/android_auto/knob/tests/test_most_send_state.cpp", [],
+             ["-pthread", "-I", str(ROOT / "src/android_auto/knob/ref")]),
         ]
         for source, arguments, extra_flags in tests:
             executable = work / Path(source).stem

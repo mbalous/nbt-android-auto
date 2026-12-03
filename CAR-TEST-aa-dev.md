@@ -7,6 +7,15 @@ Several fixes are ported from [valinet/nbt-android-auto](https://github.com/vali
 F30 with the original NBT, mostly in split screen; we run full screen): steering roller, parking-assistant return,
 focus-event pool, decoder audio fix, USB robustness, Bluetooth-audio fix, night mode.
 
+## Sleep regression
+
+The reported sleep regression is not resolved or vehicle-validated. For separately authorized testing, compare
+quiescent current and sleep behavior with the user's uninstall baseline, with the phone, ENET and active diagnostics
+disconnected. Test installed but never opened, opened without a phone, disconnected after a session, active/background
+audio and navigation, reconnect, and wake followed by manual reopening. A boot logo alone does not establish sleep.
+Stop if abnormal drain persists. The service currently retains the USB ownership lease and polls USB after activation;
+the HMI's restored-focus behavior and the NBT power-down signal are not established.
+
 ## Initial parked test
 
 The QNX SDP-built payload installed and verified on an original NBT; after one head-unit reset, the user reported

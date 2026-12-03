@@ -1,12 +1,18 @@
 #!/bin/sh
 # Android Auto on the original NBT: start the service from the persistent installer package.
-# Started by the "Android Auto" HMI plugin (libNbtAndroidAuto.so) when the HMI loads it, and again when the page
-# is opened while the service is not running. Also usable by hand: sh /var/opt/hmi/data/rw/NbtAndroidAutoRT/boot.sh
+# Started by the "Android Auto" HMI plugin (libNbtAndroidAuto.so) when its page is opened while the service is not
+# running. Also usable by hand: sh /var/opt/hmi/data/rw/NbtAndroidAutoRT/boot.sh
 # Hardware video path (VideoApp, car-proven 2026-11-07), iDrive controller (nbt_knob), RAM only at runtime.
 # Disable the automatic start: touch /var/opt/hmi/data/rw/NbtAndroidAutoRT/disabled
 P=/var/opt/hmi/data/rw/NbtAndroidAutoRT
 R=/fs/ram3/nbt-aa-native
 LOG=/fs/ram3/nbt-aa-boot.log
+if test "$1" = --watch; then
+  SERVICE_PID=$2
+  case "$SERVICE_PID" in ''|*[!0-9]*|0|1) echo 'invalid service PID' >&2; exit 2;; esac
+  L=$P/logs
+  H=$P/history
+else
 exec >> $LOG 2>&1
 echo "=== boot.sh `date`"
 if test -e $P/disabled; then echo 'disabled'; exit 0; fi
@@ -35,6 +41,14 @@ chmod 700 $R
 for f in native_service nbt_android_auto nbt_knob nbt_hwvideo decode_runner accessory_window fifo_http; do
   cp $P/$f $R/$f && chmod 700 $R/$f
 done
+if test -f "$P/nbt_cluster"; then
+  cp "$P/nbt_cluster" "$R/nbt_cluster" && chmod 700 "$R/nbt_cluster" || {
+    echo 'cannot prepare cluster helper; stop any old package instance before retrying'
+    exit 1
+  }
+else
+  rm -f "$R/nbt_cluster" || { echo 'cannot remove stale cluster helper'; exit 1; }
+fi
 # io-nme's global options as they are at boot, saved by decode_runner on its first start (2026-11-12, see
 # nbt_decode_runner.cpp): a new boot takes a new copy
 rm -f $R/nme-options.saved $R/nme-options.saved.tmp
@@ -78,20 +92,6 @@ if test $MODE != classic; then
 fi
 echo "picture mode $MODE, dpi $DPI"
 cd $R
-NBT_VID_DPI=$DPI NBT_VID_INSETS=0,180,0,0 LD_LIBRARY_PATH=/opt/mm/lib:/opt/mm/lib/cinemo:/lib:/usr/lib ./native_service </dev/null >/dev/null 2>&1 &
-SERVICE_PID=$!
-echo "native_service started pid=$SERVICE_PID"
-
-# Android Auto turn-by-turn in the instrument cluster (arrow, distance, street, road shield, lanes; nbt_cluster draws only
-# while the phone guides and yields to the iDrive navigation). Disable: touch $P/cluster-off
-if test -f $P/nbt_cluster -a ! -e $P/cluster-off; then
-  # stop a running copy first: a running binary cannot be overwritten (car 2026-11-10: "cp: Resource busy")
-  slay nbt_cluster 2>/dev/null
-  sleep 1
-  cp $P/nbt_cluster $R/nbt_cluster && chmod 700 $R/nbt_cluster
-  (cd $R; LD_LIBRARY_PATH=/opt/sys/lib:/lib:/usr/lib ./nbt_cluster </dev/null > /fs/ram3/nbt-cluster.log 2>&1 &)
-  echo 'cluster guidance started'
-fi
 
 # Diagnostic logs on PERSISTENT storage (car 2026-11-07: after an Android Auto drop-out SSH only worked again after a
 # restart, and the RAM logs were gone). Written only when the public state changes (connecting, running, draining, ...),
@@ -132,6 +132,9 @@ fi
 mkdir -p $L
 # optional passive MOST trace of the cluster graphics terminal (FBlock 0x82) right after the start, when the NBT creates
 # its drawing instances (touch $P/trace-most; writes $L/most-boot-82.txt, 4 minutes, observe only)
+NBT_VID_DPI=$DPI NBT_VID_INSETS=0,180,0,0 LD_LIBRARY_PATH=/opt/mm/lib:/opt/mm/lib/cinemo:/lib:/usr/lib ./native_service </dev/null >/dev/null 2>&1 &
+SERVICE_PID=$!
+echo "native_service started pid=$SERVICE_PID"
 if test -e $P/trace-most -a -x $R/nbt_knob; then
   (cd $R; LD_LIBRARY_PATH=/opt/sys/lib:/lib:/usr/lib ./nbt_knob --trace --filter 82 --seconds 240 --fifo /fs/ram3/nbt-trace-dummy.fifo > $L/most-boot-82.txt 2>&1 &)
   echo 'most boot trace started'
@@ -140,6 +143,8 @@ fi
 if test -e $P/trace-cluster -a -f $P/cluster-trace.sh; then
   sh $P/cluster-trace.sh 3600 </dev/null >/dev/null 2>&1 &
   echo "cluster trace started pid=$!"
+fi
+exit 0
 fi
 
 capture_usb_events() {
@@ -188,11 +193,17 @@ record_service_run() {
   ) || echo 'cannot save or prune service run history'
 }
 
-(
-  last=''
-  last_session=''
-  RUN_STARTED=$(date '+%Y%m%d-%H%M%S')
-  RUN_FILE=$H/run-$RUN_STARTED-$SERVICE_PID.txt
+last=''
+last_session=''
+RUN_STARTED=$(date '+%Y%m%d-%H%M%S')
+RUN_FILE=$H/run-$RUN_STARTED-$SERVICE_PID.txt
+finish_watch() {
+  trap - TERM INT
+  if test -n "$last_session"; then capture_usb_events end "$last_session"; fi
+  if test -e "$P/extended-log-history"; then record_service_run 'watch ended'; fi
+  echo "`date '+%Y-%m-%d %H:%M:%S'` watch ended" >> $L/states.txt
+}
+trap 'finish_watch; exit 0' TERM INT
   while kill -0 "$SERVICE_PID" 2>/dev/null; do
     status=$(cat "$R/status.txt" 2>/dev/null)
     owner=$(printf '%s\n' "$status" | sed -n 's/^pid=//p')
@@ -226,7 +237,4 @@ record_service_run() {
     fi
     sleep 5
   done
-  if test -n "$last_session"; then capture_usb_events end "$last_session"; fi
-  if test -e "$P/extended-log-history"; then record_service_run 'service ended'; fi
-  echo "`date '+%Y-%m-%d %H:%M:%S'` service ended" >> $L/states.txt
-) </dev/null >/dev/null 2>&1 &
+finish_watch

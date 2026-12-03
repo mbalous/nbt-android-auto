@@ -207,7 +207,8 @@ class IncidentTests(unittest.TestCase):
             pkg.mkdir()
             ram.mkdir()
             source = (ROOT / "scripts/nbt-aa-boot.sh").read_text()
-            section = source[source.index("L=$P/logs\n"):source.index("# optional passive MOST trace")]
+            section = source[source.index("L=$P/logs\n", source.index("# Diagnostic logs")):
+                             source.index("# optional passive MOST trace")]
             section = section.replace("/fs/ram3/", str(ram) + "/")
             script = root / "rotation.sh"
             script.write_text("P=" + shlex.quote(str(pkg)) + "\n" + section)
@@ -271,9 +272,91 @@ class IncidentTests(unittest.TestCase):
             self.assertFalse(unfinished.exists())
             self.assertTrue(record.exists())
 
+    def test_restart_waits_for_service_teardown_without_removing_lock(self):
+        source = (ROOT / "scripts/nbt-aa-restart.sh").read_text()
+        section = source[source.index("slay -f -Q -s TERM native_service"):]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            pkg, runtime = root / "pkg", root / "runtime"
+            pkg.mkdir()
+            runtime.mkdir()
+            (pkg / "boot.sh").write_text('echo started > "$P/started"\n')
+            section = section.replace("/fs/ram3/nbt-aa-boot.log", str(root / "boot.log"))
+            script = root / "restart.sh"
+            script.write_text(
+                "P=" + shlex.quote(str(pkg)) + "\nR=" + shlex.quote(str(runtime)) + "\nexport P\n"
+                "slay() { printf '%s\\n' \"$*\" >> \"$P/signals\"; }\n"
+                "sleep() { if test \"$RELEASE\" = yes; then rm -f \"$R/service.lock\"; fi; }\n" + section)
+            lock = runtime / "service.lock"
+            lock.write_text(f"{os.getpid()}\n")
+            result = subprocess.run(["sh", str(script)], env=dict(os.environ, RELEASE="no"),
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertTrue(lock.exists())
+            self.assertFalse((pkg / "started").exists())
+            self.assertIn("restart cancelled", result.stderr.decode())
+            self.assertEqual((pkg / "signals").read_text().splitlines(), ["-f -Q -s TERM native_service"])
+            result = subprocess.run(["sh", str(script)], env=dict(os.environ, RELEASE="yes"),
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            self.assertEqual(result.returncode, 0)
+            self.assertFalse(lock.exists())
+            self.assertTrue((pkg / "started").exists())
+            (pkg / "started").unlink()
+            lock.write_text("99999999\n")
+            result = subprocess.run(["sh", str(script)], env=dict(os.environ, RELEASE="no"),
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            self.assertEqual(result.returncode, 0)
+            self.assertTrue(lock.exists(), "stale marker must be left for guarded recovery")
+            self.assertTrue((pkg / "started").exists())
+            (pkg / "started").unlink()
+            lock.write_text("invalid\n")
+            result = subprocess.run(["sh", str(script)], env=dict(os.environ, RELEASE="no"),
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertTrue(lock.exists())
+            self.assertFalse((pkg / "started").exists())
+
+    def test_session_watcher_records_end_on_termination(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            pkg, ram, bindir = root / "pkg", root / "ram", root / "bin"
+            for path in (pkg / "logs", ram / "nbt-aa-native", bindir):
+                path.mkdir(parents=True)
+            slog = bindir / "sloginfo"
+            slog.write_text("#!/bin/sh\necho 'EHCI fixture'\n")
+            slog.chmod(0o700)
+            source = (ROOT / "scripts/nbt-aa-boot.sh").read_text()
+            source = source.replace("P=/var/opt/hmi/data/rw/NbtAndroidAutoRT", "P=" + shlex.quote(str(pkg)))
+            source = source.replace("R=/fs/ram3/nbt-aa-native", "R=" + shlex.quote(str(ram / "nbt-aa-native")))
+            source = source.replace("/fs/ram3/", str(ram) + "/")
+            script = root / "boot.sh"
+            script.write_text(source)
+            (ram / "nbt-aa-native/status.txt").write_text(
+                f"pid={os.getpid()}\nstate=running\nsession=7\nphone=1\n")
+            env = dict(os.environ, PATH=str(bindir) + os.pathsep + os.environ["PATH"])
+            process = subprocess.Popen(["sh", str(script), "--watch", str(os.getpid())], env=env,
+                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+            try:
+                events = pkg / "logs/usb-events.txt"
+                deadline = time.monotonic() + 5
+                while time.monotonic() < deadline and (
+                        not events.exists() or "phase=start" not in events.read_text()):
+                    self.assertIsNone(process.poll(), "watcher exited before seeing the session")
+                    time.sleep(0.02)
+                self.assertIn("phase=start", events.read_text())
+                os.killpg(process.pid, signal.SIGTERM)
+                output, error = process.communicate(timeout=10)
+                self.assertEqual(process.returncode, 0, (output, error))
+                self.assertIn("phase=end", events.read_text())
+                self.assertIn("watch ended", (pkg / "logs/states.txt").read_text())
+            finally:
+                if process.poll() is None:
+                    os.killpg(process.pid, signal.SIGKILL)
+                    process.communicate(timeout=5)
+
     def test_service_history_and_usb_excerpt_are_bounded(self):
         source = (ROOT / "scripts/nbt-aa-boot.sh").read_text()
-        functions = source[source.index("capture_usb_events()"):source.index("\n(\n  last=''")]
+        functions = source[source.index("capture_usb_events()"):source.index("\nlast=''\n")]
         with tempfile.TemporaryDirectory() as directory:
             fixture = Path(directory)
             script = fixture / "diagnostics.sh"

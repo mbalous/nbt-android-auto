@@ -90,7 +90,7 @@ unsigned Client::deviceId() const {
 
 bool Client::send(const Msg& msg) {
     pthread_mutex_lock(&lock_);
-    const bool up = attached_ && answered_ && clientId_ != kClientRefused;
+    const bool up = deriveStateLocked() == kUp;
     const uint32_t client = clientId_;
     const unsigned dev = deviceId_;
     pthread_mutex_unlock(&lock_);
