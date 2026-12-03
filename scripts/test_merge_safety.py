@@ -258,7 +258,7 @@ class IncidentTests(unittest.TestCase):
             unfinished = summaries / "20261125-154200-session-summary-Ab1234.txt.tmp"
             record = summaries / "20261125-154200-session-summary-Ab1234.txt"
             source = (ROOT / "scripts/nbt-aa-boot.sh").read_text()
-            section = source[source.index("# A power loss can leave"):source.index("mkdir -p $R")]
+            section = source[source.index("# A power loss can leave"):source.index('mkdir -p "$R"')]
             section = section.replace("/fs/ram3/", str(ram) + "/")
             script = root / "cleanup.sh"
             script.write_text("P=" + shlex.quote(str(pkg)) + "\n" + section)
@@ -271,6 +271,23 @@ class IncidentTests(unittest.TestCase):
             subprocess.run(["sh", str(script)], check=True)
             self.assertFalse(unfinished.exists())
             self.assertTrue(record.exists())
+
+    def test_boot_fails_on_missing_required_binary_instead_of_running_stale_copy(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            pkg, ram, runtime = root / "pkg", root / "ram", root / "ram" / "runtime"
+            pkg.mkdir()
+            runtime.mkdir(parents=True)
+            (runtime / "native_service").write_text("stale")
+            source = (ROOT / "scripts/nbt-aa-boot.sh").read_text()
+            source = source.replace("P=/var/opt/hmi/data/rw/NbtAndroidAutoRT", "P=" + shlex.quote(str(pkg)))
+            source = source.replace("R=/fs/ram3/nbt-aa-native", "R=" + shlex.quote(str(runtime)))
+            source = source.replace("/fs/ram3/", str(ram) + "/")
+            script = root / "boot.sh"
+            script.write_text(source)
+            result = subprocess.run(["sh", str(script)], timeout=5)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("cannot prepare native_service", (ram / "nbt-aa-boot.log").read_text())
 
     def test_restart_waits_for_service_teardown_without_removing_lock(self):
         source = (ROOT / "scripts/nbt-aa-restart.sh").read_text()
@@ -445,7 +462,8 @@ class FlashTests(unittest.TestCase):
             result = subprocess.run(["bash", str(script), "--install-only"], env=env,
                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             self.assertNotEqual(result.returncode, 0)
-            self.assertTrue(marker.exists())
+            self.assertFalse(marker.exists())
+            self.assertIn(b"Vehicle installation is disabled", result.stderr)
 
 
 if __name__ == "__main__":

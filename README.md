@@ -17,6 +17,9 @@ No separate Android Auto interface is needed. NBT Evo and CIC are not supported.
 > disconnecting the vehicle battery. To reset the head unit, use the vehicle's ZGW (central gateway) as described in
 > the [NBT reset guide](src/idrive/reboot/README.md).
 
+> **Installation disabled:** The installer currently refuses vehicle installations. Safe plugin activation and
+> recovery from interrupted updates have not been established. Existing installations are not disabled by this change.
+
 [Video of an earlier prototype](https://www.instagram.com/reel/DfkW1wYsB__/) ·
 [Vehicle test notes](CAR-TEST-aa-dev.md) · [Changelog](CHANGELOG.md)
 
@@ -70,6 +73,9 @@ Alternatively, follow the [serial-port SSH guide](docs/SSH-ACCESS-SERIAL.md). Un
 configuration and is at your own risk.
 
 ## Install
+
+The commands below describe the intended workflow, but installation on a vehicle is currently blocked. Building a
+payload or passing experimental build flags does not bypass the block.
 
 If upgrading from a version before the executable rename, uninstall the old package and restart iDrive first. The
 installer does not migrate old files.

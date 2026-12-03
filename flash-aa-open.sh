@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# flash-aa-open.sh - experimental open-toolchain build (and optional unsupported car install).
+# flash-aa-open.sh - experimental open-toolchain build. Vehicle installation is disabled.
 #
 # Supported vehicle deployments should use the QNX 6.5.0 VM/SDP build (`scripts/build_all.py`).
 # This script uses the experimental Docker-based open QNX toolchain.
@@ -8,8 +8,8 @@
 # Usage:
 #   ./flash-aa-open.sh                # build only; never connects to the car
 #   ./flash-aa-open.sh --build-only   # build the payload, stop before the car (do this at home)
-#   ./flash-aa-open.sh --install      # build, then install on the car (experimental/unsupported)
-#   ./flash-aa-open.sh --install-only # install the payload built earlier (experimental/unsupported)
+#   ./flash-aa-open.sh --install      # rejected while vehicle installation is disabled
+#   ./flash-aa-open.sh --install-only # rejected while vehicle installation is disabled
 #
 # Steps: toolchain (once, ~15 min) -> build programs -> installer/payload -> car link -> SSH check
 #        -> installer --cli install (asks for the NBT root password) -> next steps.
@@ -43,6 +43,10 @@ case "${1:-}" in
   *) die "Unknown option: $1 (use --build-only, --install, --install-only or nothing)" ;;
 esac
 [ "$#" -le 1 ] || die "Only one option may be specified."
+
+if [ "$DO_INSTALL" = 1 ]; then
+  die "Vehicle installation is disabled until safe plugin activation and recovery are established."
+fi
 
 # ---------------------------------------------------------------- 0. sanity
 command -v "$VENV_PY" >/dev/null 2>&1 || die "Python not found ($VENV_PY). Create .venv or install python3."
@@ -89,7 +93,7 @@ if [ "$DO_BUILD" = 1 ]; then
   say "Payload ready: installer/payload ($version)"
 fi
 
-[ "$DO_INSTALL" = 1 ] || { echo; echo "Build only - stopping before the car. For an experimental install run: ./flash-aa-open.sh --install-only"; exit 0; }
+[ "$DO_INSTALL" = 1 ] || { echo; echo "Build only - vehicle installation is disabled."; exit 0; }
 
 warn "Open builds now include accessory_window; its resource-manager behavior is not yet validated on the VM or car."
 

@@ -15,45 +15,19 @@ import sys
 import time
 from pathlib import Path
 
-from nbt_aa_installer import InstallError, validate_provenance
+from nbt_aa_installer import InstallError, PAYLOAD_FILES, validate_provenance
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / 'scripts'))
 from framework_api import review_plugin  # noqa: E402
 OUT = REPO / 'installer' / 'payload'
-RT = '/var/opt/hmi/data/rw/NbtAndroidAutoRT'
-PLUGIN = '/var/opt/hmi/data/rw/Plugins/NbtAndroidAuto'
-# (payload name, target path on the car, mode)
-FILES = [
-    ('rt/native_service', RT + '/native_service', '700'),
-    ('rt/nbt_android_auto', RT + '/nbt_android_auto', '700'),
-    ('rt/nbt_knob', RT + '/nbt_knob', '700'),
-    ('rt/nbt_hwvideo', RT + '/nbt_hwvideo', '700'),
-    ('rt/decode_runner', RT + '/decode_runner', '700'),
-    ('rt/nbt_cluster', RT + '/nbt_cluster', '700'),
-    ('rt/audioconn', RT + '/audioconn', '700'),
-    ('rt/accessory_window', RT + '/accessory_window', '700'),
-    ('rt/fifo_http', RT + '/fifo_http', '700'),
-    ('rt/cert.pem', RT + '/cert.pem', '600'),
-    ('rt/key.pem', RT + '/key.pem', '600'),
-    ('rt/ca.pem', RT + '/ca.pem', '600'),
-    ('rt/boot.sh', RT + '/boot.sh', '700'),
-    ('rt/restart.sh', RT + '/restart.sh', '700'),
-    ('rt/incident.sh', RT + '/incident.sh', '700'),
-    ('rt/mfl-default.map', RT + '/mfl-default.map', '644'),
-    ('plugin/libNbtAndroidAuto.so', PLUGIN + '/libNbtAndroidAuto.so', '755'),
-    ('plugin/NbtAndroidAuto.xml', PLUGIN + '/NbtAndroidAuto.xml', '644'),
-    ('plugin/NbtAndroidAuto_ALL_Texts.zip', PLUGIN + '/NbtAndroidAuto_ALL_Texts.zip', '644'),
-    ('plugin/NbtAndroidAuto_ALL_Images.zip', PLUGIN + '/NbtAndroidAuto_ALL_Images.zip', '644'),
-    ('plugin/NbtAndroidAuto.manifest', PLUGIN + '/NbtAndroidAuto.manifest', '644'),
-]
 
 
 def built_files(built, pem_dir):
     """Resolve payload sources from a scripts/build_all.py output folder."""
     programs, resources = built / 'programs', built / 'plugin-resources'
     result = []
-    for name, target, mode in FILES:
+    for name, target, mode in PAYLOAD_FILES:
         leaf = Path(name).name
         if leaf.endswith('.pem'):
             source = pem_dir / leaf
@@ -66,9 +40,6 @@ def built_files(built, pem_dir):
         else:
             source = programs / leaf
         result.append((source, name, target, mode))
-    # "Restart system" on the Android Auto page (src/idrive/reboot); the car-specific "gateway" file next to it is left as
-    # it is on the car
-    result.append((programs / 'nbt_reset', 'rt/nbt_reset', RT + '/nbt_reset', '700'))
     return result
 
 
