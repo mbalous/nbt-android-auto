@@ -158,8 +158,12 @@ def runtime_entries(members, reports):
         source_text = source.read_text(errors="surrogateescape")
         for old, new in (("__libgcc_cmp_return__", "__SI__"), ("__libgcc_shift_count__", "__SI__"),
                          ("&__not_bool_type : false", "&__not_bool_type : 0"),
-                         ("__cxa_call_terminate", "__nbt_analysis_cxa_call_terminate")):
+                         ("__cxa_call_terminate", "__nbt_analysis_cxa_call_terminate"),
+                         ("__nbt_analysis_cxa_call_terminate (void*)",
+                          "__nbt_analysis_cxa_call_terminate (_Unwind_Exception*)")):
             source_text = source_text.replace(old, new)
+        if cpp:
+            source_text = "namespace std { class type_info; }\nstruct _Unwind_Exception;\n" + source_text
         destination.write_text(source_text, errors="surrogateescape")
         source = destination
         entries.append({"directory": str(source.parent), "file": str(source),
@@ -177,9 +181,10 @@ def clang_compatible_headers(build):
     replacements = {
         "bits/move.h": [
             ("forward(typename std::identity<_Tp>::type&& __t)\n    { return __t; }",
-             "forward(typename std::identity<_Tp>::type& __t)\n    { return static_cast<_Tp&&>(__t); }"
+             "forward(typename std::remove_reference<_Tp>::type& __t)\n    { return static_cast<_Tp&&>(__t); }"
              "\n\n  template<typename _Tp>\n    inline _Tp&&"
-             "\n    forward(typename std::identity<_Tp>::type&& __t)\n    { return static_cast<_Tp&&>(__t); }"),
+             "\n    forward(typename std::remove_reference<_Tp>::type&& __t)"
+             "\n    { return static_cast<_Tp&&>(__t); }"),
             ("move(_Tp&& __t)\n    { return __t; }",
              "move(_Tp&& __t)\n    { return static_cast<typename std::remove_reference<_Tp>::type&&>(__t); }"),
         ],
@@ -247,7 +252,8 @@ def prepare(build, reports):
     gaps.extend(runtime_gaps)
     entries = sorted(database.values(), key=lambda entry: (entry["file"], entry["arguments"]))
     (reports / "compile_commands.json").write_text(json.dumps(entries, indent=2) + "\n")
-    cppcheck = [{**entry, "arguments": ["-I" if flag == "-isystem" else flag for flag in entry["arguments"]]}
+    cppcheck = [{**entry, "arguments": [entry["arguments"][0], "-D__CHAR_BIT__=8",
+                                       *("-I" if flag == "-isystem" else flag for flag in entry["arguments"][1:])]}
                 for entry in entries]
     (reports / "cppcheck").mkdir(exist_ok=True)
     (reports / "cppcheck/compile_commands.json").write_text(json.dumps(cppcheck, indent=2) + "\n")
