@@ -29,7 +29,9 @@ job red without changing the required build or merge checks. See the job's `nbt-
 the tool logs and `coverage.json`.
 
 To reproduce with the open toolchain set up, the pinned NBT-AAD checkout, and `clang-tidy-18`, `cppcheck` and
-`shellcheck` available:
+`shellcheck` available, create the toolchain with `NBT_RUNTIME_CAPTURE=1 toolchain/setup.sh` in a fresh build
+directory. The analysis job caches this instrumented build separately so the linked runtime's preprocessed
+C/C++ inputs are available on cache hits, too.
 
 ```sh
 python3 scripts/build_open.py --record-compiles --output-dir build/open-analysis
@@ -40,9 +42,10 @@ python3 scripts/nbt_static_analysis.py shellcheck
 python3 scripts/nbt_static_analysis.py coverage
 ```
 
-The coverage report distinguishes the open target build from configurations requiring proprietary SDP
-headers and identifies linked runtime members without captured compile settings. The check is not evidence
-that those inputs were analyzed, and is not a substitute for on-device validation.
+The coverage report identifies linked runtime members without captured compile settings. It also labels
+the SDP-specific application branches analyzed with open declarations rather than the proprietary headers;
+that analysis does not validate the SDP ABI or proprietary binaries and is not a substitute for on-device
+validation.
 
 ### Developing against captured NBT framework APIs
 

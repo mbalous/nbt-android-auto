@@ -19,11 +19,31 @@ def main():
             flags = ["-Wl,-Map," + link_map]
     subprocess.check_call([compiler] + argv + flags)
     sources = [arg for arg in argv if not arg.startswith("-") and
-               arg.endswith((".c", ".cpp", ".cc", ".cxx", ".C"))]
+               arg.endswith((".c", ".cpp", ".cc", ".cxx", ".C", ".S", ".s"))]
     if sources:
+        preprocessed = None
+        if os.environ.get("NBT_RUNTIME_CAPTURE") and "-c" in argv and "-o" in argv:
+            output_index = argv.index("-o") + 1
+            if not any(os.path.basename(source).startswith("conftest") for source in sources):
+                if len(sources) != 1:
+                    raise ValueError("Runtime compile must have exactly one source: " + repr(argv))
+                if not sources[0].endswith((".s", ".S")):
+                    preprocessed = record + (".c" if sources[0].endswith(".c") else ".cpp")
+                    preprocess = argv[:]
+                    preprocess[output_index] = preprocessed
+                    preprocess[preprocess.index("-c")] = "-E"
+                    # Strip dependency output options so preprocessing cannot replace build-generated files.
+                    clean = []
+                    args = iter(preprocess)
+                    for arg in args:
+                        if arg in ("-MF", "-MT", "-MQ"):
+                            next(args)
+                        elif arg not in ("-MD", "-MMD", "-MP"):
+                            clean.append(arg)
+                    subprocess.check_call([compiler] + clean)
         with open(record + ".json", "w") as stream:
             json.dump({"directory": os.getcwd(), "compiler": compiler, "arguments": argv,
-                       "sources": sources, "link_map": link_map}, stream)
+                       "sources": sources, "link_map": link_map, "preprocessed": preprocessed}, stream)
 
 
 if __name__ == "__main__":

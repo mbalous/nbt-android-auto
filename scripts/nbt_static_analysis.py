@@ -78,6 +78,20 @@ def entries_for(record):
                              "-c", str(path)]}
 
 
+def sdp_branch_for(entry, build):
+    """Analyze the SDP-only source paths using declaration-only open headers."""
+    relative = Path(entry["file"]).relative_to(build / "work")
+    if relative.as_posix() not in ("src/idrive/aa_entry_plugin.cpp", "src/android_auto/nbt_decode_runner.cpp"):
+        return None
+    arguments = entry["arguments"][:]
+    arguments.remove("-DNBT_OPEN_TOOLCHAIN")
+    includes = ["-isystem", str(ROOT / "toolchain/analysis-headers")]
+    if relative.name == "aa_entry_plugin.cpp":
+        arguments.remove("-D_QNX_SOURCE")
+        includes += ["-I", str(Path(entry["file"]).parent)]
+    return {**entry, "arguments": [*arguments[:-2], *includes, *arguments[-2:]]}
+
+
 def payload_programs(build):
     return {path.name for path, *_ in built_files(build, build)
             if path.parent == build / "programs"}
@@ -85,6 +99,51 @@ def payload_programs(build):
 
 def archive_members(link_map):
     return set(re.findall(r"(\S+\.a)\(([^()\s]+)\)", link_map))
+
+
+def runtime_entries(members):
+    """Resolve archive members to the QNX compiler's preprocessed runtime inputs."""
+    records = {}
+    for path in (TOOLCHAIN / "runtime-compile-records").glob("*.json"):
+        record = json.loads(path.read_text())
+        argv = record["arguments"]
+        if "-c" not in argv or "-o" not in argv:
+            continue
+        output = Path(argv[argv.index("-o") + 1])
+        directory = Path(record["directory"])
+        archive = "libstdc++.a" if directory.is_relative_to("/work/src/b-libstdcxx") else "libgcc.a"
+        records.setdefault((archive, output.name), []).append(record)
+
+    entries, assembly, gaps = [], [], []
+    for archive, member in sorted(members):
+        name = f"{Path(archive).name}({member})"
+        if name == "libqnxopen.a(popen.o)":
+            source = "toolchain/runtime/popen.c"
+            entries.extend(entries_for({"directory": "/repo", "arguments": ["-O2", "-Wall", "-c", source],
+                                        "sources": [source]}))
+            continue
+        matches = records.get((Path(archive).name, member), [])
+        if len(matches) != 1:
+            gaps.append(f"Expected one runtime compile for {name}; found {len(matches)}")
+            continue
+        record, = matches
+        if all(source.endswith((".S", ".s")) for source in record["sources"]):
+            assembly.append(name)
+            continue
+        preprocessed = record["preprocessed"]
+        if not preprocessed or not (source := host_path(preprocessed)).is_file():
+            gaps.append(f"Missing preprocessed QNX runtime source for {name}")
+            continue
+        cpp = source.suffix == ".cpp"
+        std = next((arg for arg in record["arguments"] if arg.startswith("-std=")),
+                   "-std=gnu++98" if cpp else "-std=gnu89")
+        flags = [arg for arg in record["arguments"] if arg in
+                 ("-fexceptions", "-fno-exceptions", "-frtti", "-fno-rtti", "-fgnu89-inline")]
+        entries.append({"directory": str(source.parent), "file": str(source),
+                        "arguments": ["clang++" if cpp else "clang", "--target=i486-pc-nto-qnx6.5.0",
+                                      std, *flags, "-x", "c++-cpp-output" if cpp else "cpp-output",
+                                      "-c", str(source)]})
+    return entries, assembly, gaps
 
 
 def prepare(build, reports):
@@ -96,6 +155,7 @@ def prepare(build, reports):
     toolchain_members = set()
     project_members = set()
     compiled_objects = set()
+    sdp_branches = []
     database = {}
     for record in records:
         argv = record["arguments"]
@@ -116,27 +176,25 @@ def prepare(build, reports):
         for entry in entries_for(record):
             key = (entry["directory"], tuple(entry["arguments"]))
             database[key] = entry
+            branch = sdp_branch_for(entry, build)
+            if branch:
+                database[(branch["directory"], tuple(branch["arguments"]))] = branch
+                sdp_branches.append(Path(branch["file"]).name)
 
     gaps = [f"No recorded link for payload program {name}" for name in sorted(expected - linked.keys())]
     gaps.extend(f"No recorded compile for {Path(archive).name}({member})"
                 for archive, member in sorted(project_members) if member not in compiled_objects)
-    # libqnxopen.a contains one project source. Its compile flags are defined in build-sysroot.sh.
-    if any(archive.endswith("/libqnxopen.a") and member == "popen.o" for archive, member in toolchain_members):
-        source = "toolchain/runtime/popen.c"
-        entry, = entries_for({"directory": "/repo", "arguments": ["-O2", "-Wall", "-c", source],
-                              "sources": [source]})
+    runtime, assembly, runtime_gaps = runtime_entries(toolchain_members)
+    for entry in runtime:
         database[(entry["directory"], tuple(entry["arguments"]))] = entry
-    gaps.extend(f"Open runtime archive not captured: {Path(archive).name}({member})"
-                for archive, member in sorted(toolchain_members)
-                if not (archive.endswith("/libqnxopen.a") and member == "popen.o"))
-    gaps.extend([
-        "SDP decoder configuration requires proprietary devctl.h",
-        "SDP HMI plugin configuration requires proprietary spawn.h and target C++ headers",
-    ])
+    gaps.extend(runtime_gaps)
     entries = sorted(database.values(), key=lambda entry: (entry["file"], entry["arguments"]))
     (reports / "compile_commands.json").write_text(json.dumps(entries, indent=2) + "\n")
     (reports / "coverage.json").write_text(json.dumps({
         "payload_programs": linked, "compile_configurations": len(entries),
+        "non_c_cpp_runtime_members": assembly,
+        "sdp_branches_using_open_declarations": sorted(sdp_branches),
+        "unavailable_inputs": ["Proprietary SDP headers/runtime and preinstalled BMW libraries"],
         "uncovered": gaps,
     }, indent=2, sort_keys=True) + "\n")
     print(f"Recorded {len(entries)} compile configurations; {len(gaps)} coverage gaps")
