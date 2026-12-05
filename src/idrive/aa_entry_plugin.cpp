@@ -712,8 +712,21 @@ bool sysGoFocus(void*,const bmw::Parcel& p) {
 
 Entry entry;
 bool created=false;
+const char* const kFactoryPending="/var/opt/hmi/data/rw/NbtAndroidAutoRT/plugin-init.pending";
+bool armFactoryGuard() {
+    int fd=open(kFactoryPending,O_WRONLY|O_CREAT|O_EXCL,0600);
+    if(fd<0){
+        int error=errno;
+        plog(error==EEXIST?"plugin initialization quarantined":"cannot arm plugin initialization guard",error);
+        return false;
+    }
+    int error=fsync(fd)<0?errno:0;
+    if(close(fd)<0&&!error)error=errno;
+    if(error)plog("cannot sync plugin initialization guard",error);
+    return error==0;
+}
 bmw::IPluginApp* create(bmw::IDispatcher& d,const char* name,const bmw::Bundle& p,const bmw::Bundle& c) {
-    if(created)return 0;
+    if(created||!armFactoryGuard())return 0;
     bmw::PluginApp* app=new bmw::PluginApp(d,bmw::BasicString<char>(name),p,c);
     entry.app=app;entry.stopping=false;entry.polling=false;entry.checker.e=&entry;entry.checker.pending=false;entry.verifier.e=&entry;entry.verifier.pending=false;
     entry.focusMask=entry.visibleMask=0;entry.entryFocused=false;g_entrySeen=false;
@@ -751,6 +764,7 @@ bmw::IPluginApp* create(bmw::IDispatcher& d,const char* name,const bmw::Bundle& 
     unlink(kShowRequest);                       // a request left from before this HMI start
     unlink(kExitToIdrive);
     g_cds.app=app;g_cds.scheduled=false;
+    if(unlink(kFactoryPending)<0)plog("cannot clear plugin initialization guard",errno);
     return reinterpret_cast<bmw::IPluginApp*>(app);
 }
 void destroy(bmw::IPluginApp* p) {

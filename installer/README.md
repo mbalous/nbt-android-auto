@@ -106,6 +106,10 @@ the head unit is no longer available. Logs may contain vehicle and phone details
 
 ### Recovery boundaries
 
+If plugin initialization did not finish, Android Auto may be unavailable on the next boot. After checking the
+installed package and verifying SSH access, remove `/var/opt/hmi/data/rw/NbtAndroidAutoRT/plugin-init.pending`
+to allow the plugin to initialize the next time iDrive starts. A service restart or upgrade does not clear this marker.
+
 The plugin manifest specifies automatic HMI loading. The runtime `disabled` file stops `boot.sh`; it does not prevent
 the HMI from loading or calling the plugin. A service fault may leave SSH available for diagnostics or uninstall, but
 neither is guaranteed. A plugin loader or factory crash can recur before our runtime starts, and a full head-unit
