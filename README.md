@@ -4,6 +4,9 @@
 
 Android Auto for the original BMW NBT head unit, using its existing display, audio system and iDrive controller. NBT Evo and CIC are not supported.
 
+> **Draft:** Updates are installed in place. Recovery from interrupted updates and safe plugin activation have not
+> been established.
+
 ## Requirements
 
 - Original BMW NBT, not NBT Evo or CIC.
