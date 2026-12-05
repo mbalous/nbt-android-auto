@@ -18,6 +18,8 @@ TARGET_DEFINES = ["-D__QNX__=1", "-D__QNXNTO__=1", "-D__unix__=1", "-D__unix=1",
 
 def host_path(path):
     for container, host in (("/repo", ROOT), ("/opt/qnx-open", TOOLCHAIN)):
+        if path == container:
+            return host
         if path.startswith(container + "/"):
             return host / path[len(container) + 1:]
     raise ValueError(f"No host mapping for target path: {path}")
@@ -69,7 +71,7 @@ def entries_for(record):
             raise ValueError(f"Target compiler source no longer exists: {path}")
         cpp = path.suffix != ".c"
         default = [] if any(flag.startswith("-std=") for flag in flags) else [
-            "-std=gnu++98" if cpp else "-std=gnu99"
+            "-std=gnu++98" if cpp else "-std=gnu89"
         ]
         yield {"directory": str(directory), "file": str(path),
                "arguments": ["clang++" if cpp else "clang", *target_flags(cpp), *default, *flags,
@@ -81,6 +83,10 @@ def payload_programs(build):
             if path.parent == build / "programs"}
 
 
+def archive_members(link_map):
+    return set(re.findall(r"(\S+\.a)\(([^()\s]+)\)", link_map))
+
+
 def prepare(build, reports):
     records = [json.loads(path.read_text()) for path in sorted((build / "work/compile-records").glob("*.json"))]
     if not records:
@@ -88,21 +94,32 @@ def prepare(build, reports):
     expected = payload_programs(build)
     linked = {}
     toolchain_members = set()
+    project_members = set()
+    compiled_objects = set()
     database = {}
     for record in records:
         argv = record["arguments"]
         output = Path(argv[argv.index("-o") + 1]).name if "-o" in argv else None
         if record["link_map"] and output in expected:
-            linked[output] = record["sources"]
-            link_map = host_path(record["link_map"]).read_text(errors="replace")
-            toolchain_members.update(re.findall(r"(/opt/qnx-open/\S+\.a)\(([^()\s]+)\)", link_map))
+            members = archive_members(host_path(record["link_map"]).read_text(errors="replace"))
+            linked[output] = {"sources": record["sources"],
+                              "archive_members": sorted(f"{Path(archive).name}({member})"
+                                                        for archive, member in members)}
+            for archive, member in members:
+                collection = toolchain_members if archive.startswith("/opt/qnx-open/") else project_members
+                collection.add((archive, member))
         elif record["link_map"] or "toolchain/hmi-stubs/" in " ".join(record["sources"]):
             continue
+        if "-c" in argv:
+            compiled_objects.update([output] if output else
+                                    [Path(source).with_suffix(".o").name for source in record["sources"]])
         for entry in entries_for(record):
             key = (entry["directory"], tuple(entry["arguments"]))
             database[key] = entry
 
     gaps = [f"No recorded link for payload program {name}" for name in sorted(expected - linked.keys())]
+    gaps.extend(f"No recorded compile for {Path(archive).name}({member})"
+                for archive, member in sorted(project_members) if member not in compiled_objects)
     # libqnxopen.a contains one project source. Its compile flags are defined in build-sysroot.sh.
     if any(archive.endswith("/libqnxopen.a") and member == "popen.o" for archive, member in toolchain_members):
         source = "toolchain/runtime/popen.c"
