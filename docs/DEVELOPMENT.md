@@ -20,6 +20,30 @@ programs with an open GCC 4.4.2 toolchain in Docker (no SDP, no VM), including `
 experimental build; its `--install` / `--install-only` options are an explicit, unsupported experimental override. Use
 the QNX 6.5.0 VM below for supported vehicle deployment binaries.
 
+### Deployed-code static analysis
+
+The optional **Static analysis (NBT)** check runs clang-tidy and Cppcheck against the open 32-bit QNX build
+inputs (including the patched NBT-AAD tree and configured Mbed TLS). ShellCheck uses the installer file list
+to find the shell scripts that run on the car. Findings, analyzer failures, and coverage gaps make the optional
+job red without changing the required build or merge checks. See the job's `nbt-static-analysis` artifact for
+the tool logs and `coverage.json`.
+
+To reproduce with the open toolchain set up, the pinned NBT-AAD checkout, and `clang-tidy-18`, `cppcheck` and
+`shellcheck` available:
+
+```sh
+python3 scripts/build_open.py --record-compiles --output-dir build/open-analysis
+python3 scripts/nbt_static_analysis.py prepare
+python3 scripts/nbt_static_analysis.py clang-tidy
+python3 scripts/nbt_static_analysis.py cppcheck
+python3 scripts/nbt_static_analysis.py shellcheck
+python3 scripts/nbt_static_analysis.py coverage
+```
+
+The coverage report distinguishes the open target build from configurations requiring proprietary SDP
+headers and identifies linked runtime members without captured compile settings. The check is not evidence
+that those inputs were analyzed, and is not a substitute for on-device validation.
+
 ### Developing against captured NBT framework APIs
 
 The committed [framework API catalog](../toolchain/framework-api/README.md) supports discovery and link-time development
