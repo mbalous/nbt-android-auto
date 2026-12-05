@@ -3,8 +3,6 @@
 Build the installed programs with `python3 scripts/build_all.py` in a QNX 6.5.0 VM. For source-to-program mapping,
 see [src/README.md](../src/README.md); for routine installation and diagnostics, see [WORKFLOW.md](WORKFLOW.md).
 
-The installer does not yet have a validated safe plugin activation or interrupted-update recovery protocol.
-
 ## What you need
 
 - **QNX SDP 6.5.0 (x86)** in a VM for supported vehicle deployment binaries.
