@@ -105,10 +105,9 @@ class InstallError(Exception):
     pass
 
 
-def check_activation_allowed(root):
+def validate_test_root(root):
     if not root:
-        raise InstallError('Vehicle installation is disabled: safe plugin activation and recovery have not been '
-                           'established. Test-root installation is for isolated VM fixtures only.')
+        return
     if not root.startswith('/') or root.startswith('//') or posixpath.normpath(root) != root or root == '/' or \
             not re.fullmatch(r'/[A-Za-z0-9._/-]+', root) or root.startswith('/var/opt/hmi/data/rw'):
         raise InstallError('Invalid test root; use a separate absolute directory on an isolated VM.')
@@ -490,7 +489,7 @@ def install(nbt, log, root='', force=False, restart=False, allow_qnx_hmi_stubs=F
             allow_experimental_framework_api=False):
     manifest = load_manifest()
     check_install_allowed(manifest, allow_qnx_hmi_stubs, allow_experimental_framework_api)
-    check_activation_allowed(root)
+    validate_test_root(root)
     gateway = gateway_address(gateway)
     log('Package %s, %d files' % (manifest.get('version', '?'), len(manifest['files'])))
     if 'build_provenance' in manifest:
@@ -596,7 +595,7 @@ ACTIONS = {'install': install, 'uninstall': uninstall}
 def run_cli(args):
     if args.cli == 'install':
         check_install_allowed(load_manifest(), args.allow_qnx_hmi_stubs, args.allow_experimental_framework_api)
-        check_activation_allowed(args.root)
+        validate_test_root(args.root)
     if args.cli == 'restart' and args.root:
         raise InstallError('Restart NBT is disabled with a test root.')
     gateway = gateway_address(args.gateway)
@@ -687,7 +686,7 @@ def run_gui(args):
         if action == 'install':
             try:
                 manifest = load_manifest()
-                check_activation_allowed(args.root)
+                validate_test_root(args.root)
                 if not confirm_gui_install(manifest, lambda text: messagebox.askyesno(APP_NAME, text)):
                     return
                 allow_stubs = is_qnx_hmi_stub(manifest)

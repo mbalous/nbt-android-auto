@@ -3,8 +3,7 @@
 Build the installed programs with `python3 scripts/build_all.py` in a QNX 6.5.0 VM. For source-to-program mapping,
 see [src/README.md](../src/README.md); for routine installation and diagnostics, see [WORKFLOW.md](WORKFLOW.md).
 
-**Vehicle installation is currently disabled:** the installer does not yet have a validated safe plugin activation
-and interrupted-update recovery protocol. A successful build, VM test or experimental opt-in does not bypass this.
+The installer does not yet have a validated safe plugin activation or interrupted-update recovery protocol.
 
 ## What you need
 
@@ -20,8 +19,8 @@ Keep private inputs in `.local/` and build output in `build/`; both are ignored 
 **Experimental open toolchain (CI / prototyping only):** [toolchain/README.md](../toolchain/README.md) builds most
 programs with an open GCC 4.4.2 toolchain in Docker (no SDP, no VM), including `accessory_window` and the HMI plugin
 (linked against stub HMI libraries by default). `./flash-aa-open.sh --build-only` runs this experimental build;
-its `--install` / `--install-only` options are currently blocked. The QNX 6.5.0 VM below is the intended build path
-for supported vehicle binaries once installation is enabled again.
+its `--install` / `--install-only` options are unsupported experimental overrides. Use the QNX 6.5.0 VM below for
+supported vehicle deployment binaries.
 
 ### Developing against captured NBT framework APIs
 

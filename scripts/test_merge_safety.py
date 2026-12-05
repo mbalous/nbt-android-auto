@@ -462,8 +462,8 @@ class FlashTests(unittest.TestCase):
             result = subprocess.run(["bash", str(script), "--install-only"], env=env,
                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             self.assertNotEqual(result.returncode, 0)
-            self.assertFalse(marker.exists())
-            self.assertIn(b"Vehicle installation is disabled", result.stderr)
+            self.assertTrue(marker.exists())
+            self.assertIn(b"Can't reach the NBT", result.stderr)
 
 
 if __name__ == "__main__":

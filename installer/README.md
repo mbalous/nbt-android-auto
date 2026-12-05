@@ -19,10 +19,8 @@ Enabling SSH changes the device configuration. As with everything here, you do i
 
 ## Usage (Linux and WSL)
 
-**Vehicle installation is disabled.** The installer rejects installation before connecting because the current
-in-place update has no established safe plugin activation or interrupted-update recovery protocol. Experimental
-framework/stub options and `--force` do not override this. Log collection, uninstall and diagnostic reset remain
-available; uninstall is best-effort and requires SSH. Existing installations are not automatically disabled.
+**Draft:** Installation updates files in place. Safe plugin activation and recovery from interrupted updates have
+not been established. Uninstall is best-effort and requires SSH.
 
 If upgrading from a version before the executable rename, uninstall the previous package first and restart iDrive.
 The installer does not migrate old files automatically.
@@ -77,9 +75,8 @@ including `versions.txt` with the NBT and HMI versions and head-unit clock.
 | `/var/opt/hmi/data/rw/NbtAndroidAutoRT/` | Service, cluster navigation, certificates, `boot.sh`, `restart.sh`, `vid.dpi`, `logs/`, `snapshots/` |
 | `/var/opt/hmi/data/rw/Plugins/NbtAndroidAuto/` | iDrive plugin (menu entry) |
 
-The installer checks the complete expected payload and its sizes and hashes before connecting. The legacy test-root
-installer writes each file as `.tmp`, reads it back and compares it before renaming. This is not a package transaction
-and does not prove durability. No vehicle installation is allowed until safe activation is established.
+The installer checks the complete expected payload and its sizes and hashes before connecting. It writes each file as
+`.tmp`, reads it back and compares it before renaming. This is not a package transaction and does not prove durability.
 
 ## Verified SSH host-key checking
 
