@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "installer"))
@@ -53,9 +54,9 @@ def frontend_flags(arguments, sources):
     return retained
 
 
-def target_flags(cpp):
+def target_flags(cpp, cxx_headers=None):
     target = TOOLCHAIN / TRIPLE
-    cxx = target / "include/c++/4.4.2"
+    cxx = cxx_headers or target / "include/c++/4.4.2"
     gcc = TOOLCHAIN / "lib/gcc" / TRIPLE / "4.4.2"
     flags = ["--target=i486-pc-nto-qnx6.5.0", "-march=i486", "-nostdinc", *TARGET_DEFINES]
     if cpp:
@@ -65,7 +66,7 @@ def target_flags(cpp):
                     "-isystem", str(target / "sysroot/usr/include")]
 
 
-def entries_for(record):
+def entries_for(record, cxx_headers=None):
     directory = host_path(record["directory"])
     flags = frontend_flags(record["arguments"], record["sources"])
     for source in record["sources"]:
@@ -77,7 +78,7 @@ def entries_for(record):
             "-std=gnu++98" if cpp else "-std=gnu89"
         ]
         yield {"directory": str(directory), "file": str(path),
-               "arguments": ["clang++" if cpp else "clang", *target_flags(cpp), *default, *flags,
+               "arguments": ["clang++" if cpp else "clang", *target_flags(cpp, cxx_headers), *default, *flags,
                              "-c", str(path)]}
 
 
@@ -109,7 +110,7 @@ def startup_objects(link_map):
             for obj in re.findall(r"^LOAD (/opt/qnx-open/\S+/crt[^/\s]*\.o)$", link_map, re.MULTILINE)}
 
 
-def runtime_entries(members):
+def runtime_entries(members, reports):
     """Resolve archive members to the QNX compiler's preprocessed runtime inputs."""
     records = {}
     for path in (TOOLCHAIN / "runtime-compile-records").glob("*.json"):
@@ -151,17 +152,59 @@ def runtime_entries(members):
                    "-std=gnu++98" if cpp else "-std=gnu89")
         flags = [arg for arg in record["arguments"] if arg in
                  ("-fexceptions", "-fno-exceptions", "-frtti", "-fno-rtti", "-fgnu89-inline")]
+        destination = reports / "runtime" / source.name
+        destination.parent.mkdir(exist_ok=True)
+        # Clang has equivalent word modes on i486, but not GCC's target-specific aliases.
+        source_text = source.read_text(errors="surrogateescape")
+        for old, new in (("__libgcc_cmp_return__", "__SI__"), ("__libgcc_shift_count__", "__SI__"),
+                         ("&__not_bool_type : false", "&__not_bool_type : 0"),
+                         ("__cxa_call_terminate", "__nbt_analysis_cxa_call_terminate")):
+            source_text = source_text.replace(old, new)
+        destination.write_text(source_text, errors="surrogateescape")
+        source = destination
         entries.append({"directory": str(source.parent), "file": str(source),
                         "arguments": ["clang++" if cpp else "clang", "--target=i486-pc-nto-qnx6.5.0",
-                                      std, *flags, "-x", "c++-cpp-output" if cpp else "cpp-output",
+                                      std, *flags, "-fheinous-gnu-extensions",
+                                      "-x", "c++-cpp-output" if cpp else "cpp-output",
                                       "-c", str(source)]})
     return entries, assembly, gaps
+
+
+def clang_compatible_headers(build):
+    """Adapt only the analysis copy of libstdc++ 4.4's pre-standard C++0x declarations."""
+    headers = build / "analysis-cxx-headers"
+    shutil.copytree(TOOLCHAIN / TRIPLE / "include/c++/4.4.2", headers, symlinks=True, dirs_exist_ok=True)
+    replacements = {
+        "bits/move.h": [
+            ("forward(typename std::identity<_Tp>::type&& __t)\n    { return __t; }",
+             "forward(typename std::identity<_Tp>::type& __t)\n    { return static_cast<_Tp&&>(__t); }"
+             "\n\n  template<typename _Tp>\n    inline _Tp&&"
+             "\n    forward(typename std::identity<_Tp>::type&& __t)\n    { return static_cast<_Tp&&>(__t); }"),
+            ("move(_Tp&& __t)\n    { return __t; }",
+             "move(_Tp&& __t)\n    { return static_cast<typename std::remove_reference<_Tp>::type&&>(__t); }"),
+        ],
+        "bits/stl_vector.h": [("swap(vector&& __x)\n#else\n      swap(vector& __x)\n#endif",
+                              "swap(vector&& __x) { swap(__x); }\n      void\n#endif\n      swap(vector& __x)")],
+        "bits/stl_iterator.h": [("operator*() const\n      { return *_M_current; }",
+                                 "operator*() const\n      { return static_cast<reference>(*_M_current); }")],
+        "exception_ptr.h": [("namespace std \n{", "namespace std \n{\n  class type_info;")],
+    }
+    for file, edits in replacements.items():
+        path = headers / file
+        text = path.read_text()
+        for old, new in edits:
+            if old not in text:
+                raise ValueError(f"Expected libstdc++ compatibility edit not found: {file}: {old}")
+            text = text.replace(old, new)
+        path.write_text(text)
+    return headers
 
 
 def prepare(build, reports):
     records = [json.loads(path.read_text()) for path in sorted((build / "work/compile-records").glob("*.json"))]
     if not records:
         raise ValueError("No QNX compile records; build with --record-compiles")
+    headers = clang_compatible_headers(build)
     expected = payload_programs(build)
     linked = {}
     toolchain_members = set()
@@ -187,7 +230,7 @@ def prepare(build, reports):
         if "-c" in argv:
             compiled_objects.update([output] if output else
                                     [Path(source).with_suffix(".o").name for source in record["sources"]])
-        for entry in entries_for(record):
+        for entry in entries_for(record, headers):
             key = (entry["directory"], tuple(entry["arguments"]))
             database[key] = entry
             branch = sdp_branch_for(entry, build)
@@ -198,12 +241,16 @@ def prepare(build, reports):
     gaps = [f"No recorded link for payload program {name}" for name in sorted(expected - linked.keys())]
     gaps.extend(f"No recorded compile for {Path(archive).name}({member})"
                 for archive, member in sorted(project_members) if member not in compiled_objects)
-    runtime, assembly, runtime_gaps = runtime_entries(toolchain_members)
+    runtime, assembly, runtime_gaps = runtime_entries(toolchain_members, reports)
     for entry in runtime:
         database[(entry["directory"], tuple(entry["arguments"]))] = entry
     gaps.extend(runtime_gaps)
     entries = sorted(database.values(), key=lambda entry: (entry["file"], entry["arguments"]))
     (reports / "compile_commands.json").write_text(json.dumps(entries, indent=2) + "\n")
+    cppcheck = [{**entry, "arguments": ["-I" if flag == "-isystem" else flag for flag in entry["arguments"]]}
+                for entry in entries]
+    (reports / "cppcheck").mkdir(exist_ok=True)
+    (reports / "cppcheck/compile_commands.json").write_text(json.dumps(cppcheck, indent=2) + "\n")
     (reports / "coverage.json").write_text(json.dumps({
         "payload_programs": linked, "compile_configurations": len(entries),
         "non_c_cpp_runtime_members": assembly,
@@ -229,7 +276,7 @@ def clang_tidy(reports):
     entries = json.loads((reports / "compile_commands.json").read_text())
 
     def analyze(source):
-        return subprocess.run(["clang-tidy-18", "-p", str(reports), "--checks=" + CLANG_CHECKS,
+        return subprocess.run(["clang-tidy-18", "-p", str(reports), "--config={}", "--checks=" + CLANG_CHECKS,
                                "--header-filter=.*/work/(src|reference|mbedtls-[^/]+)/.*",
                                "--warnings-as-errors=clang-analyzer-*", source],
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
@@ -258,7 +305,7 @@ def main():
         return int(bool(json.loads((reports / "coverage.json").read_text())["uncovered"]))
     if args.mode == "cppcheck":
         return subprocess.call(["cppcheck", "--enable=warning", "--platform=unix32", "--error-exitcode=1",
-                                "--project=" + str(reports / "compile_commands.json")])
+                                "--project=" + str(reports / "cppcheck/compile_commands.json")])
     return clang_tidy(reports)
 
 

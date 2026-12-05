@@ -64,8 +64,8 @@ class StaticAnalysisTests(unittest.TestCase):
                 entries, assembly, gaps = runtime_entries({
                     ("/opt/qnx-open/lib/libgcc.a", "linked.o"),
                     ("/opt/qnx-open/lib/libgcc.a", "missing.o"),
-                })
-            self.assertEqual([entry["file"] for entry in entries], [str(source)])
+                }, toolchain)
+            self.assertEqual([Path(entry["file"]).name for entry in entries], [source.name])
             self.assertIn("-fgnu89-inline", entries[0]["arguments"])
             self.assertEqual(assembly, [])
             self.assertEqual(gaps, ["Expected one runtime compile for libgcc.a(missing.o); found 0"])

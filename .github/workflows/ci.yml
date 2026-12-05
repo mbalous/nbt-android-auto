@@ -239,7 +239,8 @@ jobs:
         with:
           name: nbt-static-analysis-${{ github.sha }}
           path: |
-            build/nbt-analysis/
+            build/nbt-analysis/*.log
+            build/nbt-analysis/coverage.json
             build/open-analysis/build.log
           if-no-files-found: warn
           retention-days: 14
