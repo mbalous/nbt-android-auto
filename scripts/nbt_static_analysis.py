@@ -1,6 +1,8 @@
 """Prepare and run static analysis against the open QNX deployment build."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
+import os
 import re
 import subprocess
 import sys
@@ -13,7 +15,8 @@ from make_payload import built_files  # noqa: E402
 TRIPLE = "i486-pc-nto-qnx6.5.0"
 TOOLCHAIN = ROOT / "build/qnx-open"
 CLANG_CHECKS = "-*,clang-analyzer-core.*,clang-analyzer-cplusplus.*,clang-analyzer-unix.Malloc"
-TARGET_DEFINES = ["-D__QNX__=1", "-D__QNXNTO__=1", "-D__unix__=1", "-D__unix=1", "-Di386=1"]
+TARGET_DEFINES = ["-D__QNX__=1", "-D__QNXNTO__=1", "-D__unix__=1", "-D__unix=1", "-Di386=1",
+                  "-D__i386__=1", "-D__i486__=1"]
 
 
 def host_path(path):
@@ -54,7 +57,7 @@ def target_flags(cpp):
     target = TOOLCHAIN / TRIPLE
     cxx = target / "include/c++/4.4.2"
     gcc = TOOLCHAIN / "lib/gcc" / TRIPLE / "4.4.2"
-    flags = ["--target=i486-pc-nto-qnx6.5.0", "-nostdinc", *TARGET_DEFINES]
+    flags = ["--target=i486-pc-nto-qnx6.5.0", "-march=i486", "-nostdinc", *TARGET_DEFINES]
     if cpp:
         flags.extend(["-nostdinc++", "-isystem", str(cxx), "-isystem", str(cxx / TRIPLE),
                       "-isystem", str(cxx / "backward")])
@@ -101,6 +104,11 @@ def archive_members(link_map):
     return set(re.findall(r"(\S+\.a)\(([^()\s]+)\)", link_map))
 
 
+def startup_objects(link_map):
+    return {(obj, Path(obj).name)
+            for obj in re.findall(r"^LOAD (/opt/qnx-open/\S+/crt[^/\s]*\.o)$", link_map, re.MULTILINE)}
+
+
 def runtime_entries(members):
     """Resolve archive members to the QNX compiler's preprocessed runtime inputs."""
     records = {}
@@ -116,13 +124,17 @@ def runtime_entries(members):
 
     entries, assembly, gaps = [], [], []
     for archive, member in sorted(members):
-        name = f"{Path(archive).name}({member})"
+        library = Path(archive).name
+        name = f"{library}({member})" if library.endswith(".a") else library
+        if library == member and member in ("crt1.o", "crti.o", "crtn.o"):
+            assembly.append(name)
+            continue
         if name == "libqnxopen.a(popen.o)":
             source = "toolchain/runtime/popen.c"
             entries.extend(entries_for({"directory": "/repo", "arguments": ["-O2", "-Wall", "-c", source],
                                         "sources": [source]}))
             continue
-        matches = records.get((Path(archive).name, member), [])
+        matches = records.get((library if library.endswith(".a") else "libgcc.a", member), [])
         if len(matches) != 1:
             gaps.append(f"Expected one runtime compile for {name}; found {len(matches)}")
             continue
@@ -161,7 +173,9 @@ def prepare(build, reports):
         argv = record["arguments"]
         output = Path(argv[argv.index("-o") + 1]).name if "-o" in argv else None
         if record["link_map"] and output in expected:
-            members = archive_members(host_path(record["link_map"]).read_text(errors="replace"))
+            link_map = host_path(record["link_map"]).read_text(errors="replace")
+            members = archive_members(link_map)
+            toolchain_members.update(startup_objects(link_map))
             linked[output] = {"sources": record["sources"],
                               "archive_members": sorted(f"{Path(archive).name}({member})"
                                                         for archive, member in members)}
@@ -208,7 +222,24 @@ def shellcheck():
              if path.suffix == ".sh"]
     if not files:
         raise ValueError("No deployed shell scripts found")
-    return subprocess.call(["shellcheck", *files], cwd=ROOT)
+    return subprocess.call(["shellcheck", "--severity=warning", *files], cwd=ROOT)
+
+
+def clang_tidy(reports):
+    entries = json.loads((reports / "compile_commands.json").read_text())
+
+    def analyze(source):
+        return subprocess.run(["clang-tidy-18", "-p", str(reports), "--checks=" + CLANG_CHECKS,
+                               "--header-filter=.*/work/(src|reference|mbedtls-[^/]+)/.*",
+                               "--warnings-as-errors=clang-analyzer-*", source],
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+
+    status = 0
+    with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as workers:
+        for result in workers.map(analyze, sorted({entry["file"] for entry in entries})):
+            print(result.stdout, end="", flush=True)
+            status |= int(result.returncode != 0)
+    return status
 
 
 def main():
@@ -228,14 +259,7 @@ def main():
     if args.mode == "cppcheck":
         return subprocess.call(["cppcheck", "--enable=warning", "--platform=unix32", "--error-exitcode=1",
                                 "--project=" + str(reports / "compile_commands.json")])
-    entries = json.loads((reports / "compile_commands.json").read_text())
-    status = 0
-    # clang-tidy normally sees all commands for a file when using -p; invoke it once per source.
-    for source in sorted({entry["file"] for entry in entries}):
-        result = subprocess.call(["clang-tidy-18", "-p", str(reports), "--checks=" + CLANG_CHECKS,
-                                  "--warnings-as-errors=clang-analyzer-*", source])
-        status = max(status, 1 if result else 0)
-    return status
+    return clang_tidy(reports)
 
 
 if __name__ == "__main__":

@@ -210,12 +210,6 @@ jobs:
         run: |
           python3 scripts/build_open.py --record-compiles --output-dir build/open-analysis
           python3 scripts/nbt_static_analysis.py prepare
-      - name: ShellCheck deployed scripts
-        if: '!cancelled() && steps.checkout.outcome == ''success'''
-        run: |
-          mkdir -p build/nbt-analysis
-          shellcheck --version
-          python3 scripts/nbt_static_analysis.py shellcheck 2>&1 | tee build/nbt-analysis/shellcheck.log
       - name: Install C/C++ analyzers
         id: analyzers
         if: '!cancelled() && steps.inputs.outcome == ''success'''
@@ -224,12 +218,18 @@ jobs:
           sudo apt-get install -y --no-install-recommends clang-tidy-18 cppcheck
           clang-tidy-18 --version
           cppcheck --version
-      - name: clang-tidy
-        if: '!cancelled() && steps.analyzers.outcome == ''success'''
-        run: python3 scripts/nbt_static_analysis.py clang-tidy 2>&1 | tee build/nbt-analysis/clang-tidy.log
       - name: Cppcheck
         if: '!cancelled() && steps.analyzers.outcome == ''success'''
         run: python3 scripts/nbt_static_analysis.py cppcheck 2>&1 | tee build/nbt-analysis/cppcheck.log
+      - name: clang-tidy
+        if: '!cancelled() && steps.analyzers.outcome == ''success'''
+        run: python3 scripts/nbt_static_analysis.py clang-tidy 2>&1 | tee build/nbt-analysis/clang-tidy.log
+      - name: ShellCheck deployed scripts
+        if: '!cancelled() && steps.checkout.outcome == ''success'''
+        run: |
+          mkdir -p build/nbt-analysis
+          shellcheck --version
+          python3 scripts/nbt_static_analysis.py shellcheck 2>&1 | tee build/nbt-analysis/shellcheck.log
       - name: Verify source coverage
         if: '!cancelled() && steps.inputs.outcome == ''success'''
         run: python3 scripts/nbt_static_analysis.py coverage
