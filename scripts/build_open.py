@@ -85,7 +85,7 @@ def main():
     parser.add_argument("--reuse", type=Path,
                         help="installer payload folder (rt/, plugin/) to take programs from that were not built")
     parser.add_argument("--record-compiles", action="store_true",
-                        help="record target compiler invocations and link maps for static analysis")
+                        help="record target compiler invocations for static analysis")
     parser.add_argument("--output-dir", type=Path,
                         help="new output directory inside build/ (default: unique timestamped directory)")
     args = parser.parse_args()

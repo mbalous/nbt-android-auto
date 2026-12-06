@@ -8,21 +8,14 @@ P=/opt/qnx-open
 S=$P/$T/sysroot
 L=$S/x86/lib
 export PATH=$P/bin:$PATH
-if [ -n "${NBT_RUNTIME_CAPTURE:-}" ]; then
-  export NBT_COMPILE_RECORDS=$P/runtime-compile-records
-  mkdir -p "$NBT_COMPILE_RECORDS"
-  RECORDER="python3 /repo/scripts/record_qnx_compile.py"
-else
-  RECORDER=
-fi
 cd /work/src/b-gcc
 if [ ! -f $P/lib/gcc/$T/4.4.2/libgcc.a ]; then
-  make -j"$(nproc)" all-target-libgcc MAKEINFO=true STAGE_CC_WRAPPER="$RECORDER"
+  make -j"$(nproc)" all-target-libgcc MAKEINFO=true
   make install-target-libgcc MAKEINFO=true
 fi
 LGCC=$P/lib/gcc/$T/4.4.2
 # crtend.o from GCC's crtstuff.c (the nto target config only builds crtbegin.o)
-$RECORDER $T-gcc -O2 -fno-omit-frame-pointer -fPIC -fno-asynchronous-unwind-tables -fno-exceptions -DCRT_END -DIN_GCC \
+$T-gcc -O2 -fno-omit-frame-pointer -fPIC -fno-asynchronous-unwind-tables -fno-exceptions -DCRT_END -DIN_GCC \
   -DCROSS_DIRECTORY_STRUCTURE -I. -I./gcc -I../gcc-4.4.2/gcc -I../gcc-4.4.2/include -I./$T/libgcc \
   -c ../gcc-4.4.2/gcc/crtstuff.c -o $L/crtend.o
 cp $LGCC/crtbegin.o $L/crtbegin.o
@@ -35,8 +28,7 @@ cd /work/src && rm -rf b-libstdcxx && mkdir b-libstdcxx && cd b-libstdcxx
   --with-gxx-include-dir=$P/$T/include/c++/4.4.2 --disable-shared --enable-static --disable-multilib \
   --disable-nls --disable-libstdcxx-pch --enable-threads=posix --enable-clocale=generic \
   --enable-cstdio=stdio --disable-wchar_t --disable-libstdcxx-time \
-  CC="${RECORDER:+$RECORDER }$T-gcc" CXX="${RECORDER:+$RECORDER }$T-g++" \
-  AR=$T-ar RANLIB=$T-ranlib CFLAGS=-O2 CXXFLAGS="-O2 -g0"
+  CC=$T-gcc CXX=$T-g++ AR=$T-ar RANLIB=$T-ranlib CFLAGS=-O2 CXXFLAGS="-O2 -g0"
 make -j"$(nproc)" MAKEINFO=true
 make install MAKEINFO=true
 # configured as qnx6.2 (see above): expose its target headers under the real triplet

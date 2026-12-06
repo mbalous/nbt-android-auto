@@ -7,6 +7,5 @@ TTY=; [ -t 0 ] && TTY=-t
 exec docker run --rm -i $TTY --platform linux/amd64 \
   -v "$ROOT/build/qnx-open:/opt/qnx-open" -v "$ROOT/build/toolchain-src:/work/src" \
   -v "$ROOT/toolchain:/work/tc:ro" -v "$ROOT:/repo" -w "/repo${PWD#$ROOT}" \
-  -e NBT_RUNTIME_CAPTURE \
   -e PATH=/opt/qnx-open/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
   qnx-open-host "$@"
