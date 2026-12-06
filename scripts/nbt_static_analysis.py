@@ -1,8 +1,6 @@
 """Prepare and run static analysis against the open QNX deployment build."""
 import argparse
-from concurrent.futures import ThreadPoolExecutor
 import json
-import os
 import re
 import subprocess
 import sys
@@ -15,7 +13,6 @@ from make_payload import built_files  # noqa: E402
 
 TRIPLE = "i486-pc-nto-qnx6.5.0"
 TOOLCHAIN = ROOT / "build/qnx-open"
-CLANG_CHECKS = "-*,clang-analyzer-core.*,clang-analyzer-cplusplus.*,clang-analyzer-unix.Malloc"
 TARGET_DEFINES = ["-D__QNX__=1", "-D__QNXNTO__=1", "-D__unix__=1", "-D__unix=1", "-Di386=1",
                   "-D__i386__=1", "-D__i486__=1"]
 
@@ -82,17 +79,16 @@ def entries_for(record, cxx_headers=None):
                              "-c", str(path)]}
 
 
-def sdp_branch_for(entry, build):
+def sdp_branch_for(entry):
     """Analyze the SDP-only source paths using declaration-only open headers."""
-    relative = Path(entry["file"]).relative_to(build / "work")
-    if relative.as_posix() not in ("src/idrive/aa_entry_plugin.cpp", "src/android_auto/nbt_decode_runner.cpp"):
+    if "-DNBT_OPEN_TOOLCHAIN" not in entry["arguments"]:
         return None
-    arguments = entry["arguments"][:]
-    arguments.remove("-DNBT_OPEN_TOOLCHAIN")
+    arguments = [flag for flag in entry["arguments"] if flag != "-DNBT_OPEN_TOOLCHAIN"]
+    source = Path(entry["file"])
     includes = ["-isystem", str(ROOT / "toolchain/analysis-headers")]
-    if relative.name == "aa_entry_plugin.cpp":
+    if source.name == "aa_entry_plugin.cpp":
         arguments.remove("-D_QNX_SOURCE")
-        includes += ["-I", str(Path(entry["file"]).parent)]
+        includes += ["-I", str(source.parent)]
     return {**entry, "arguments": [*arguments[:-2], *includes, *arguments[-2:]]}
 
 
@@ -101,13 +97,8 @@ def payload_programs(build):
             if path.parent == build / "programs"}
 
 
-def archive_members(link_map):
-    return set(re.findall(r"(\S+\.a)\(([^()\s]+)\)", link_map))
-
-
-def startup_objects(link_map):
-    return {(obj, Path(obj).name)
-            for obj in re.findall(r"^LOAD (/opt/qnx-open/\S+/crt[^/\s]*\.o)$", link_map, re.MULTILINE)}
+def output_object(argv):
+    return Path(argv[argv.index("-o") + 1]).name if "-o" in argv else None
 
 
 def runtime_entries(members, reports):
@@ -116,12 +107,11 @@ def runtime_entries(members, reports):
     for path in (TOOLCHAIN / "runtime-compile-records").glob("*.json"):
         record = json.loads(path.read_text())
         argv = record["arguments"]
-        if "-c" not in argv or "-o" not in argv:
+        if "-c" not in argv or not (output := output_object(argv)):
             continue
-        output = Path(argv[argv.index("-o") + 1])
         directory = Path(record["directory"])
         archive = "libstdc++.a" if directory.is_relative_to("/work/src/b-libstdcxx") else "libgcc.a"
-        records.setdefault((archive, output.name), []).append(record)
+        records.setdefault((archive, output), []).append(record)
 
     entries, assembly, gaps = [], [], []
     for archive, member in sorted(members):
@@ -212,22 +202,21 @@ def prepare(build, reports):
         raise ValueError("No QNX compile records; build with --record-compiles")
     headers = clang_compatible_headers(build)
     expected = payload_programs(build)
-    linked = {}
+    linked = set()
     toolchain_members = set()
     project_members = set()
     compiled_objects = set()
     sdp_branches = []
-    database = {}
+    entries = []
     for record in records:
         argv = record["arguments"]
-        output = Path(argv[argv.index("-o") + 1]).name if "-o" in argv else None
+        output = output_object(argv)
         if record["link_map"] and output in expected:
             link_map = host_path(record["link_map"]).read_text(errors="replace")
-            members = archive_members(link_map)
-            toolchain_members.update(startup_objects(link_map))
-            linked[output] = {"sources": record["sources"],
-                              "archive_members": sorted(f"{Path(archive).name}({member})"
-                                                        for archive, member in members)}
+            members = set(re.findall(r"(\S+\.a)\(([^()\s]+)\)", link_map))
+            toolchain_members.update((obj, Path(obj).name) for obj in
+                                     re.findall(r"^LOAD (/opt/qnx-open/\S+/crt[^/\s]*\.o)$", link_map, re.MULTILINE))
+            linked.add(output)
             for archive, member in members:
                 collection = toolchain_members if archive.startswith("/opt/qnx-open/") else project_members
                 collection.add((archive, member))
@@ -237,21 +226,18 @@ def prepare(build, reports):
             compiled_objects.update([output] if output else
                                     [Path(source).with_suffix(".o").name for source in record["sources"]])
         for entry in entries_for(record, headers):
-            key = (entry["directory"], tuple(entry["arguments"]))
-            database[key] = entry
-            branch = sdp_branch_for(entry, build)
-            if branch:
-                database[(branch["directory"], tuple(branch["arguments"]))] = branch
+            entries.append(entry)
+            if branch := sdp_branch_for(entry):
+                entries.append(branch)
                 sdp_branches.append(Path(branch["file"]).name)
 
-    gaps = [f"No recorded link for payload program {name}" for name in sorted(expected - linked.keys())]
+    gaps = [f"No recorded link for payload program {name}" for name in sorted(expected - linked)]
     gaps.extend(f"No recorded compile for {Path(archive).name}({member})"
                 for archive, member in sorted(project_members) if member not in compiled_objects)
     runtime, assembly, runtime_gaps = runtime_entries(toolchain_members, reports)
-    for entry in runtime:
-        database[(entry["directory"], tuple(entry["arguments"]))] = entry
     gaps.extend(runtime_gaps)
-    entries = sorted(database.values(), key=lambda entry: (entry["file"], entry["arguments"]))
+    unique = {(entry["directory"], tuple(entry["arguments"])): entry for entry in [*entries, *runtime]}
+    entries = sorted(unique.values(), key=lambda entry: (entry["file"], entry["arguments"]))
     (reports / "compile_commands.json").write_text(json.dumps(entries, indent=2) + "\n")
     cppcheck = [{**entry, "arguments": [entry["arguments"][0], "-D__CHAR_BIT__=8", "-D__INT_MAX__=2147483647",
                                        *("-I" if flag == "-isystem" else flag for flag in entry["arguments"][1:])]}
@@ -259,7 +245,7 @@ def prepare(build, reports):
     (reports / "cppcheck").mkdir(exist_ok=True)
     (reports / "cppcheck/compile_commands.json").write_text(json.dumps(cppcheck, indent=2) + "\n")
     (reports / "coverage.json").write_text(json.dumps({
-        "payload_programs": linked, "compile_configurations": len(entries),
+        "payload_programs": sorted(linked), "compile_configurations": len(entries),
         "non_c_cpp_runtime_members": assembly,
         "sdp_branches_using_open_declarations": sorted(sdp_branches),
         "unavailable_inputs": ["Proprietary SDP headers/runtime and preinstalled BMW libraries"],
@@ -279,41 +265,17 @@ def shellcheck():
     return subprocess.call(["shellcheck", "--severity=warning", *files], cwd=ROOT)
 
 
-def clang_tidy(reports):
-    entries = json.loads((reports / "compile_commands.json").read_text())
-
-    def analyze(source):
-        return subprocess.run(["clang-tidy-18", "-p", str(reports), "--config={}", "--checks=" + CLANG_CHECKS,
-                               "--header-filter=.*/work/(src|reference|mbedtls-[^/]+)/.*",
-                               "--warnings-as-errors=clang-analyzer-*", source],
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
-
-    status = 0
-    with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as workers:
-        for result in workers.map(analyze, sorted({entry["file"] for entry in entries})):
-            print(result.stdout, end="", flush=True)
-            status |= int(result.returncode != 0)
-    return status
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["prepare", "clang-tidy", "cppcheck", "shellcheck", "coverage"])
-    parser.add_argument("--build", type=Path, default=ROOT / "build/open-analysis")
-    parser.add_argument("--reports", type=Path, default=ROOT / "build/nbt-analysis")
+    parser.add_argument("mode", choices=["prepare", "shellcheck", "coverage"])
     args = parser.parse_args()
     if args.mode == "shellcheck":
         return shellcheck()
-    reports = args.reports.resolve()
+    reports = ROOT / "build/nbt-analysis"
     if args.mode == "prepare":
         reports.mkdir(parents=True, exist_ok=True)
-        return prepare(args.build.resolve(), reports)
-    if args.mode == "coverage":
-        return int(bool(json.loads((reports / "coverage.json").read_text())["uncovered"]))
-    if args.mode == "cppcheck":
-        return subprocess.call(["cppcheck", "--enable=warning", "--platform=unix32", "--error-exitcode=1",
-                                "--project=" + str(reports / "cppcheck/compile_commands.json")])
-    return clang_tidy(reports)
+        return prepare(ROOT / "build/open-analysis", reports)
+    return int(bool(json.loads((reports / "coverage.json").read_text())["uncovered"]))
 
 
 if __name__ == "__main__":

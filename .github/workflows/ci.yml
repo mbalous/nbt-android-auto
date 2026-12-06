@@ -216,20 +216,18 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends clang-tidy-18 cppcheck
-          clang-tidy-18 --version
-          cppcheck --version
       - name: Cppcheck
         if: '!cancelled() && steps.analyzers.outcome == ''success'''
-        run: python3 scripts/nbt_static_analysis.py cppcheck 2>&1 | tee build/nbt-analysis/cppcheck.log
+        run: cppcheck --enable=warning --platform=unix32 --error-exitcode=1 --project=build/nbt-analysis/cppcheck/compile_commands.json
       - name: clang-tidy
         if: '!cancelled() && steps.analyzers.outcome == ''success'''
-        run: python3 scripts/nbt_static_analysis.py clang-tidy 2>&1 | tee build/nbt-analysis/clang-tidy.log
+        run: >-
+          run-clang-tidy-18 -clang-tidy-binary=clang-tidy-18 -p build/nbt-analysis -j 4 -config='{}'
+          -checks='-*,clang-analyzer-core.*,clang-analyzer-cplusplus.*,clang-analyzer-unix.Malloc'
+          -header-filter='.*/work/(src|reference|mbedtls-[^/]+)/.*' -warnings-as-errors='clang-analyzer-*'
       - name: ShellCheck deployed scripts
         if: '!cancelled() && steps.checkout.outcome == ''success'''
-        run: |
-          mkdir -p build/nbt-analysis
-          shellcheck --version
-          python3 scripts/nbt_static_analysis.py shellcheck 2>&1 | tee build/nbt-analysis/shellcheck.log
+        run: python3 scripts/nbt_static_analysis.py shellcheck
       - name: Verify source coverage
         if: '!cancelled() && steps.inputs.outcome == ''success'''
         run: python3 scripts/nbt_static_analysis.py coverage
@@ -239,7 +237,6 @@ jobs:
         with:
           name: nbt-static-analysis-${{ github.sha }}
           path: |
-            build/nbt-analysis/*.log
             build/nbt-analysis/coverage.json
             build/open-analysis/build.log
           if-no-files-found: warn
