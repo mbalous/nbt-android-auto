@@ -162,7 +162,7 @@ private:
     bool sendByeRequest(int reason);
     bool pending_bye_;                             // guarded by touch_mutex_: send a ByeByeRequest on next drain
     int pending_bye_reason_;                       // guarded by touch_mutex_: its ByeByeReason
-    bool readExact(uint8_t* buffer, size_t length);
+    bool readExact(uint8_t* buffer, size_t length, uint32_t deadline_ms = 0);
     static uint32_t rxTimeoutMs();
     bool isRunning() const;
     void setRunning(bool v);

@@ -14,11 +14,17 @@ enum AoaSwitchAction {
     AOA_SWITCH_UNSUPPORTED = 2
 };
 
-static inline int aoa_switch_action(int protocol_ok, int unsupported)
+enum AoaSwitchExit {
+    AOA_EXIT_STARTED = 0,
+    AOA_EXIT_START_UNKNOWN = 4,
+    AOA_EXIT_UNSUPPORTED = 6
+};
+
+static inline int aoa_switch_action(int exited, int exit_code)
 {
-    if (protocol_ok)
+    if (!exited || exit_code == AOA_EXIT_STARTED || exit_code == AOA_EXIT_START_UNKNOWN)
         return AOA_SWITCH_WAIT;
-    return unsupported ? AOA_SWITCH_UNSUPPORTED : AOA_SWITCH_RETRY;
+    return exited && exit_code == AOA_EXIT_UNSUPPORTED ? AOA_SWITCH_UNSUPPORTED : AOA_SWITCH_RETRY;
 }
 
 static inline int aoa_reenumeration_action(int stopping, int phone_type, int accessory_type,

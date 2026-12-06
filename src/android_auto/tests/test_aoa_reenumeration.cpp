@@ -12,11 +12,11 @@ static void require(int condition, const char* message)
 
 int main()
 {
-    require(aoa_switch_action(1, 0) == AOA_SWITCH_WAIT,
-            "confirmed protocol waits even without a START outcome");
-    require(aoa_switch_action(0, 1) == AOA_SWITCH_UNSUPPORTED, "unsupported protocol remains ignored");
-    require(aoa_switch_action(0, 0) == AOA_SWITCH_RETRY, "transient pre-protocol failure retries");
-    require(aoa_switch_action(1, 1) == AOA_SWITCH_WAIT, "confirmed protocol takes precedence");
+    require(aoa_switch_action(1, AOA_EXIT_STARTED) == AOA_SWITCH_WAIT, "successful START waits");
+    require(aoa_switch_action(1, AOA_EXIT_START_UNKNOWN) == AOA_SWITCH_WAIT, "ambiguous START waits");
+    require(aoa_switch_action(1, AOA_EXIT_UNSUPPORTED) == AOA_SWITCH_UNSUPPORTED, "unsupported protocol ignored");
+    require(aoa_switch_action(1, 3) == AOA_SWITCH_RETRY, "pre-START failure retries");
+    require(aoa_switch_action(0, -1) == AOA_SWITCH_WAIT, "abnormal child exit leaves START outcome unknown");
     const int normal = 1;
     const int accessory = 2;
     const long long deadline = 5000;

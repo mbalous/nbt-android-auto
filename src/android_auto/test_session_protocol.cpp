@@ -293,7 +293,7 @@ int main() {
     PhoneCalls phone_calls;
     session.setAudioFrameCallback(on_audio, &audio_calls);
     session.setPhoneCallCallback(on_phone, &phone_calls);
-    for (unsigned scenario = 0; scenario < 8; ++scenario) {
+    for (unsigned scenario = 0; scenario < 7; ++scenario) {
         int fd = begin(session);
         switch (scenario) {
         case 0: send_frame(fd, 0, 3, version(1, 0xffff)); break;
@@ -303,11 +303,28 @@ int main() {
         case 4: send_frame(fd, 0, 3, msg(5)); break;
         case 5: send_frame(fd, 9, 3, msg(0)); break;
         case 6: send_frame(fd, 32, 3, msg(0x8001)); break;
-        case 7: send_frame(fd, 0, 0x0b, msg(5)); break;
         }
         expect_closed(session, fd);
     }
     int fd = begin(session);
+    send_frame(fd, 6, 0x0b, msg(5));
+    {
+        const uint8_t stale_first[] = {6, 0x09, 0, 2, 0, 0, 0, 4, 0xaa, 0xbb};
+        send_bytes(fd, Bytes(stale_first, stale_first + sizeof(stale_first)));
+    }
+    send_frame(fd, 6, 0x0a, msg(5));
+    send_frame(fd, 0, 3, version());
+    require(message(receive_frame(fd).data) == 3, "stale encrypted frames preserve version alignment");
+    send_frame(fd, 0, 0x0b, msg(5));
+    expect_closed(session, fd);
+    fd = begin(session);
+    for (unsigned i = 0; i < 16; ++i) send_frame(fd, 6, 0x0b, msg(5));
+    {
+        const uint8_t header[] = {6, 0x0b, 0, 2};
+        send_bytes(fd, Bytes(header, header + sizeof(header)));
+    }
+    expect_closed(session, fd);
+    fd = begin(session);
     unsetenv("NBT_AA_TLS_CERT");
     send_frame(fd, 0, 3, version()); expect_closed(session, fd);
     configure_identity();

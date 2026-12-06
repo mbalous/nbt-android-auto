@@ -676,14 +676,15 @@ uint32_t AASession::rxTimeoutMs() {
     return cached;
 }
 
-bool AASession::readExact(uint8_t* buffer, size_t length) {
+bool AASession::readExact(uint8_t* buffer, size_t length, uint32_t deadline_ms) {
     size_t total = 0;
     const uint32_t limit_ms = rxTimeoutMs();
     const bool have_wake = wake_pipe_[0] >= 0;
-    const bool need_select = (limit_ms != 0) || have_wake;
+    const bool need_select = (limit_ms != 0) || have_wake || deadline_ms;
     while (total < length && isRunning()) {
         int fd = client_fd_;
         if (fd < 0) return false;
+        if (deadline_ms && static_cast<int32_t>(deadline_ms - monoMs()) <= 0) return false;
         if (need_select) {
             fd_set rf;
             FD_ZERO(&rf);
@@ -693,7 +694,12 @@ bool AASession::readExact(uint8_t* buffer, size_t length) {
                 FD_SET(wake_pipe_[0], &rf);
                 if (wake_pipe_[0] > maxfd) maxfd = wake_pipe_[0];
             }
-            const uint32_t tick_ms = periodicTickMs();
+            uint32_t tick_ms = periodicTickMs();
+            if (deadline_ms) {
+                const int32_t remaining = static_cast<int32_t>(deadline_ms - monoMs());
+                if (remaining <= 0) return false;
+                if (static_cast<uint32_t>(remaining) < tick_ms) tick_ms = remaining;
+            }
             struct timeval tv;
             tv.tv_sec = tick_ms / 1000u;
             tv.tv_usec = (tick_ms % 1000u) * 1000u;
@@ -1382,6 +1388,10 @@ void AASession::sessionLoop() {
     cryptor_.cleanup();
     enum Phase { AwaitVersion, Handshaking, Ready };
     Phase phase = AwaitVersion;
+    uint32_t version_deadline = monoMs() + 10000u;
+    if (!version_deadline) version_deadline = 1;
+    unsigned stale_frames = 0;
+    size_t stale_bytes = 0;
 #ifdef NBT_CLUSTER_VIDEO
     idriver_cluster_configure_acks(&clusterAck);
     idriver_cluster_init(&clusterSetup,&clusterFocus);
@@ -1423,7 +1433,8 @@ void AASession::sessionLoop() {
         // Forced acks are due on time even while video keeps select() from ever timing out.
         drainPeriodic();
         uint8_t header[4];
-        if (!readExact(header, 4)) {
+        const uint32_t deadline = phase == AwaitVersion ? version_deadline : 0;
+        if (!readExact(header, 4, deadline)) {
             if (isRunning()) {
                 printf("[AASession] Phone closed socket or read error.\n");
             }
@@ -1433,7 +1444,9 @@ void AASession::sessionLoop() {
         uint8_t channel = header[0];
         uint8_t flags   = header[1];
         uint16_t length = (static_cast<uint16_t>(header[2]) << 8) | header[3];
-        if (channel >= 32 || length == 0 || ((flags & 0x08) && phase != Ready)) {
+        const bool stale = phase == AwaitVersion && flags >= 0x08 && flags <= 0x0f;
+        if (channel >= 32 || length == 0 || ((flags & 0x08) && phase != Ready && !stale) ||
+            (stale && (++stale_frames > 16 || (stale_bytes += length) > 256u * 1024u))) {
             printf("[AASession] Invalid channel, empty frame or premature encryption.\n");
             break;
         }
@@ -1462,7 +1475,7 @@ void AASession::sessionLoop() {
         // FrameType::FIRST carries an extended 6-byte size header (2 bytes length + 4 bytes totalSize).
         if ((flags & 0x03) == 0x01) {
             uint8_t total_buf[4];
-            if (!readExact(total_buf, 4)) {
+            if (!readExact(total_buf, 4, deadline)) {
                 printf("[AASession] Failed to read extended total_size header.\n");
                 break;
             }
@@ -1479,9 +1492,14 @@ void AASession::sessionLoop() {
 
         if (length > 0) {
             payload.resize(length);
-            if (!readExact(&payload[0], length)) {
+            if (!readExact(&payload[0], length, deadline)) {
                 printf("[AASession] Failed to read payload bytes (%u bytes).\n", length);
                 break;
+            }
+
+            if (stale) {
+                printf("[AASession] Discarded stale encrypted frame before version response.\n");
+                continue;
             }
 
             // Decrypt payload if frame has encryption flag (0x08)

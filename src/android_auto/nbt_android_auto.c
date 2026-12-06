@@ -28,6 +28,7 @@
 #include "usb_zlp_policy.h"
 #include "usb_transfer_lifecycle.h"
 #include "usb_transport_diag.h"
+#include "aoa_reenumeration.h"
 #ifdef NBT_AA_CAPTURE
 #include "aa_video_capture.h"
 #endif
@@ -116,17 +117,18 @@ static int number(const char* text) {
 }
 static int request(struct usbd_urb* urb, struct usbd_pipe* pipe, void* buffer,
                    unsigned request_id, unsigned index, unsigned size, int input,
-                   _Uint32t* actual) {
+                   _Uint32t* actual, _Uint32t* result_status) {
     _Uint32t status = 0;
-    int rc;
+    int rc, status_rc;
     usbd_setup_vendor(urb, input ? URB_DIR_IN | URB_SHORT_XFER_OK : size ? URB_DIR_OUT : URB_DIR_NONE,
         request_id, USB_TYPE_VENDOR | USB_RECIPIENT_DEVICE |
         (input ? USB_DIRECTION_HOST : USB_DIRECTION_DEVICE), 0, index, size ? buffer : NULL, size);
     rc = usbd_io(urb, pipe, NULL, NULL, 1000);
-    *actual = 0; usbd_urb_status(urb, &status, actual);
+    *actual = 0; status_rc = usbd_urb_status(urb, &status, actual);
+    if (result_status) *result_status = rc == EOK && status_rc == EOK ? status : 0;
     printf("AOA_REQUEST id=%u index=%u result=%d status=%08x bytes=%u\n",
            request_id, index, rc, (unsigned)status, (unsigned)*actual);
-    return rc == EOK && (status & USBD_URB_STATUS_MASK) == USBD_STATUS_CMP;
+    return rc == EOK && status_rc == EOK && (status & USBD_URB_STATUS_MASK) == USBD_STATUS_CMP;
 }
 static int version_response(const unsigned char* b, unsigned n, int verbose) {
     unsigned size, major, minor, status;
@@ -627,7 +629,7 @@ int main(int argc, char** argv) {
     usbd_descriptors_t* descriptor;
     unsigned char* buffer = NULL;
     usbd_device_instance_t instance;
-    _Uint32t actual;
+    _Uint32t actual, request_status;
     int bus, dev, switching, versioning = 0, inspecting = 0, resetting = 0, rc, result = 3;
     unsigned matches, removed_already, protocol, i;
     static const char* const identity[] = {
@@ -724,20 +726,28 @@ int main(int argc, char** argv) {
         if (!descriptor || usbd_open_pipe(device, descriptor, &pipe) != EOK) { pipe = NULL; break; }
         urb = usbd_alloc_urb(NULL); buffer = (unsigned char*)usbd_alloc(256);
         if (!urb || !buffer) break;
-        if (!request(urb, pipe, buffer, 51, 0, 2, 1, &actual) || actual != 2) break;
+        if (!request(urb, pipe, buffer, 51, 0, 2, 1, &actual, &request_status) || actual != 2) {
+            if (request_status == 0x02000004U ||
+                ((request_status & USBD_URB_STATUS_MASK) == USBD_STATUS_CMP && actual != 2))
+                result = AOA_EXIT_UNSUPPORTED;
+            break;
+        }
         protocol = buffer[0] | (buffer[1] << 8);
-        if (protocol != 1 && protocol != 2) { puts("AOA_PROTOCOL_UNSUPPORTED"); break; }
+        if (protocol != 1 && protocol != 2) {
+            puts("AOA_PROTOCOL_UNSUPPORTED"); result = AOA_EXIT_UNSUPPORTED; break;
+        }
         printf("AOA_PROTOCOL_OK version=%u identity=%04x:%04x bus=%u device=%u\n", protocol, target_vendor, target_product,
                target_bus, target_device);
         if (!switching) { result = 0; break; }
         for (i = 0; i < 6; ++i) {
             size_t size = strlen(identity[i]) + 1;
             memcpy(buffer, identity[i], size);
-            if (!request(urb, pipe, buffer, 52, i, size, 0, &actual)) break;
+            if (!request(urb, pipe, buffer, 52, i, size, 0, &actual, NULL)) break;
         }
         if (i != 6) break;
         /* START can cause immediate re-enumeration. Never retry an ambiguous result. */
-        result = request(urb, pipe, buffer, 53, 0, 0, 0, &actual) ? 0 : 4;
+        result = request(urb, pipe, buffer, 53, 0, 0, 0, &actual, NULL)
+            ? AOA_EXIT_STARTED : AOA_EXIT_START_UNKNOWN;
         puts(result ? "AOA_START_OUTCOME_UNKNOWN_INSPECT_USB_NO_RETRY" : "AOA_START_SENT_INSPECT_USB");
     } while (0);
 #ifdef NBT_AA_TLS_HANDSHAKE
