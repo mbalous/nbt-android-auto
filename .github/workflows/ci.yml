@@ -32,7 +32,7 @@ jobs:
   qnx-cross-build:
     name: Open QNX cross-build
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Fetch pinned NBT-AAD sources
@@ -58,7 +58,7 @@ jobs:
           docker build --platform linux/amd64 -t qnx-open-host toolchain
           toolchain/qnx-open i486-pc-nto-qnx6.5.0-g++ -O2 -o /repo/build/hello_nbt /repo/src/hello_nbt.cpp
       - name: Cross-build supported programs
-        run: python3 scripts/build_open.py --output-dir build/open-ci
+        run: python3 scripts/build_open.py --record-compiles --output-dir build/open-ci
       - name: Check HMI link contract and artifact contents
         run: python3 scripts/check_hmi_contract.py build/open-ci --negative-link-test
       - name: Assemble and verify a test-only installer payload
@@ -136,6 +136,68 @@ jobs:
             build/open-ci/elf-report.txt
           if-no-files-found: error
           retention-days: 14
+      - name: Prepare advisory static analysis
+        id: analysis-inputs
+        continue-on-error: true
+        run: python3 scripts/nbt_static_analysis.py prepare
+      - name: Install C/C++ analyzers
+        id: analyzers
+        if: '!cancelled() && steps.analysis-inputs.outcome == ''success'''
+        continue-on-error: true
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang-tidy-18 cppcheck
+      - name: Cppcheck
+        id: cppcheck
+        if: '!cancelled() && steps.analyzers.outcome == ''success'''
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          cppcheck --enable=warning --platform=unix32 --project=build/nbt-analysis/cppcheck/compile_commands.json 2>&1 | tee build/nbt-analysis/cppcheck.log
+          ! grep -E '\[(internalError|syntaxError|cppcheckError)\]' build/nbt-analysis/cppcheck.log
+      - name: clang-tidy
+        id: clang-tidy
+        if: '!cancelled() && steps.analyzers.outcome == ''success'''
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          run-clang-tidy-18 -clang-tidy-binary=clang-tidy-18 -p build/nbt-analysis -j 4 -config='{}' \
+            -checks='-*,clang-analyzer-core.*,clang-analyzer-cplusplus.*,clang-analyzer-unix.Malloc' \
+            -header-filter='.*/work/(src|reference)/.*' 2>&1 | tee build/nbt-analysis/clang-tidy.log
+      - name: ShellCheck deployed scripts
+        id: shellcheck
+        if: '!cancelled()'
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          python3 scripts/nbt_static_analysis.py shellcheck 2>&1 | tee build/open-ci/shellcheck.log
+      - name: Summarize advisory static analysis
+        if: '!cancelled()'
+        env:
+          INPUTS: ${{ steps.analysis-inputs.outcome }}
+          INSTALL: ${{ steps.analyzers.outcome }}
+          CPPCHECK: ${{ steps.cppcheck.outcome }}
+          CLANG_TIDY: ${{ steps.clang-tidy.outcome }}
+          SHELLCHECK: ${{ steps.shellcheck.outcome }}
+        run: |
+          {
+            echo '### Advisory static analysis'
+            echo 'Open-build sources and staged Android Auto core only; not full production SDP or payload coverage.'
+            echo "Preparation: $INPUTS; analyzer installation: $INSTALL"
+            echo "Cppcheck: $CPPCHECK; clang-tidy: $CLANG_TIDY; ShellCheck: $SHELLCHECK"
+            for tool in cppcheck clang-tidy; do
+              log="build/nbt-analysis/$tool.log"
+              if test -f "$log"; then
+                count=$(grep -cE 'warning:|error:' "$log" || true)
+                echo "$tool diagnostic lines: $count"
+              fi
+            done
+            if test -f build/open-ci/shellcheck.log; then
+              count=$(grep -cE 'SC[0-9]+ \((warning|error)\)' build/open-ci/shellcheck.log || true)
+              echo "ShellCheck diagnostic lines: $count"
+            fi
+            echo 'See the individual step logs for findings and any setup or parsing errors.'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   host-tests:
     name: Host C++ (${{ matrix.mode }})

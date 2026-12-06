@@ -13,7 +13,12 @@ A=$W/src/android_auto
 PROGRAMS=${PROGRAMS:-"nbt_android_auto native_service decode_runner fifo_http accessory_window nbt_knob nbt_hwvideo nbt_cluster audioconn nbt_key nbt_a2i_beep nbt_reset libNbtAndroidAuto.so"}
 HMI_MODE=${HMI_MODE:-stubs}
 CC="$T-gcc"
-CXX="$T-g++ -O1 -Wall -D_QNX_SOURCE -std=gnu++0x"
+CXX_DRIVER="$T-g++"
+if [ -n "${NBT_COMPILE_RECORDS:-}" ]; then
+  CC="python3 /repo/scripts/record_qnx_compile.py $CC"
+  CXX_DRIVER="python3 /repo/scripts/record_qnx_compile.py $CXX_DRIVER"
+fi
+CXX="$CXX_DRIVER -O1 -Wall -D_QNX_SOURCE -std=gnu++0x"
 LIBS="-lqnxopen"
 AR=$T-ar
 echo ABI_TOOLCHAIN_INFO_BEGIN
@@ -86,7 +91,7 @@ if want libNbtAndroidAuto.so; then
   esac
   $CC -shared -fPIC -nostdlib -Wl,-soname,libcpp-ne.so.4 "$W/toolchain/hmi-stubs/cpp.c" -o "$S/libcpp-ne.so.4"
   cd $W/src/idrive
-  $T-g++ -O2 -Wall -Wextra -D_QNX_SOURCE -DNBT_OPEN_TOOLCHAIN -shared -fPIC -fno-exceptions -fno-rtti -nodefaultlibs -Wl,-z,defs \
+  $CXX_DRIVER -O2 -Wall -Wextra -D_QNX_SOURCE -DNBT_OPEN_TOOLCHAIN -shared -fPIC -fno-exceptions -fno-rtti -nodefaultlibs -Wl,-z,defs \
     aa_entry_plugin.cpp -o $OUT/libNbtAndroidAuto.so -L"$HMI_FRAMEWORK_LIBS" -lAppFramework.A -lCoreFramework.A "$S/libcpp-ne.so.4" -lc -lgcc
   cd $W
 fi
