@@ -28,6 +28,13 @@ int usbd_setup_bulk(struct usbd_urb* urb, uint32_t flags, void* buffer, uint32_t
     return EOK;
 }
 
+int usbd_setup_vendor(struct usbd_urb* urb, uint32_t flags, uint16_t request_id, uint16_t type,
+                      uint16_t value, uint16_t index, void* buffer, uint32_t size)
+{
+    (void)urb; (void)flags; (void)request_id; (void)type; (void)value; (void)index; (void)buffer; (void)size;
+    return EOK;
+}
+
 int usbd_io(struct usbd_urb* urb, struct usbd_pipe* pipe,
             void (*callback)(struct usbd_urb*, struct usbd_pipe*, void*), void* context, uint32_t timeout)
 {
@@ -48,7 +55,7 @@ int usbd_io(struct usbd_urb* urb, struct usbd_pipe* pipe,
         pthread_cond_signal(&fake_condition);
     }
     pthread_mutex_unlock(&fake_mutex);
-    if (!rc && !pending)
+    if (!rc && !pending && callback)
         callback(urb, pipe, context);
     return rc;
 }
@@ -122,9 +129,28 @@ int main(void)
     struct transfer_args args;
     pthread_t thread;
     unsigned size;
+    _Uint32t actual, request_status;
     pid_t child;
     int status;
     alarm(15);
+    reset_fake();
+    fake_actual = 2;
+    require_test(request(&urb, &pipe, dma, 51, 0, 2, 1, &actual, &request_status) &&
+                 actual == 2 && request_status == USBD_STATUS_CMP, "AOA protocol request completes");
+    reset_fake();
+    fake_status = 0x02000004U;
+    require_test(!request(&urb, &pipe, dma, 51, 0, 2, 1, &actual, &request_status) &&
+                 request_status == 0x02000004U, "AOA protocol stall is reported");
+    reset_fake();
+    fake_status = 0x02000004U;
+    fake_completion_rc = EIO;
+    require_test(!request(&urb, &pipe, dma, 51, 0, 2, 1, &actual, &request_status) &&
+                 request_status == 0, "failed status query cannot classify a stale result");
+    reset_fake();
+    fake_status = 0x02000004U;
+    fake_submit_rc = EIO;
+    require_test(!request(&urb, &pipe, dma, 51, 0, 2, 1, &actual, &request_status) &&
+                 request_status == 0, "failed submission cannot classify a stale result");
     memset(&c, 0, sizeof(c));
     c.urb[1] = &urb;
     c.pipe[1] = &pipe;
