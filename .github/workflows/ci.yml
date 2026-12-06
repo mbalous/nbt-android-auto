@@ -166,6 +166,82 @@ jobs:
           sudo apt-get install -y --no-install-recommends ffmpeg
           python3 scripts/compare_annexb_idle.py
 
+  nbt-static-analysis:
+    name: Static analysis (NBT)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
+        with:
+          persist-credentials: false
+      - name: Fetch pinned NBT-AAD sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Sq00ky/Supra-iDrive6-Android-Auto
+          ref: cd1d9f87e330f90109068d8ccc3f7fd61f945d89
+          path: .local/reference-nbt-aad
+          persist-credentials: false
+      - name: Cache open QNX toolchain
+        id: qnx-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: build/qnx-open
+          key: qnx-open-analysis-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('toolchain/Dockerfile', 'toolchain/*.sh', 'toolchain/qnx-open', 'toolchain/runtime/**', 'toolchain/sysroot/**', 'toolchain/patches/**', 'scripts/record_qnx_compile.py') }}
+      - name: Build open QNX toolchain
+        if: steps.qnx-cache.outputs.cache-hit != 'true'
+        env:
+          NBT_RUNTIME_CAPTURE: '1'
+        run: toolchain/setup.sh
+      - name: Save toolchain with runtime compile records
+        if: steps.qnx-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: build/qnx-open
+          key: ${{ steps.qnx-cache.outputs.cache-primary-key }}
+      - name: Prepare container for cached toolchain
+        if: steps.qnx-cache.outputs.cache-hit == 'true'
+        run: docker build --platform linux/amd64 -t qnx-open-host toolchain
+      - name: Record QNX build inputs
+        id: inputs
+        run: |
+          python3 scripts/build_open.py --record-compiles --output-dir build/open-analysis
+          python3 scripts/nbt_static_analysis.py prepare
+      - name: Install C/C++ analyzers
+        id: analyzers
+        if: '!cancelled() && steps.inputs.outcome == ''success'''
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang-tidy-18 cppcheck
+      - name: Cppcheck
+        if: '!cancelled() && steps.analyzers.outcome == ''success'''
+        run: cppcheck --enable=warning --platform=unix32 --error-exitcode=1 --project=build/nbt-analysis/cppcheck/compile_commands.json
+      - name: clang-tidy
+        if: '!cancelled() && steps.analyzers.outcome == ''success'''
+        run: >-
+          run-clang-tidy-18 -clang-tidy-binary=clang-tidy-18 -p build/nbt-analysis -j 4 -config='{}'
+          -checks='-*,clang-analyzer-core.*,clang-analyzer-cplusplus.*,clang-analyzer-unix.Malloc'
+          -header-filter='.*/work/(src|reference|mbedtls-[^/]+)/.*' -warnings-as-errors='clang-analyzer-*'
+      - name: ShellCheck deployed scripts
+        if: '!cancelled() && steps.checkout.outcome == ''success'''
+        run: python3 scripts/nbt_static_analysis.py shellcheck
+      - name: Verify source coverage
+        if: '!cancelled() && steps.inputs.outcome == ''success'''
+        run: python3 scripts/nbt_static_analysis.py coverage
+      - name: Upload static analysis reports
+        if: '!cancelled()'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: nbt-static-analysis-${{ github.sha }}
+          path: |
+            build/nbt-analysis/coverage.json
+            build/open-analysis/build.log
+          if-no-files-found: warn
+          retention-days: 14
+
   python:
     name: Python checks
     runs-on: ubuntu-24.04

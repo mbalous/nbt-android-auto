@@ -84,6 +84,8 @@ def main():
     hmi.add_argument("--hmi-stubs", action="store_true", help="link the plugin with generated BMW stubs (default)")
     parser.add_argument("--reuse", type=Path,
                         help="installer payload folder (rt/, plugin/) to take programs from that were not built")
+    parser.add_argument("--record-compiles", action="store_true",
+                        help="record target compiler invocations and link maps for static analysis")
     parser.add_argument("--output-dir", type=Path,
                         help="new output directory inside build/ (default: unique timestamped directory)")
     args = parser.parse_args()
@@ -91,6 +93,8 @@ def main():
     selected = select_programs(args.programs)
     if args.hmi_libs is not None and "libNbtAndroidAuto.so" not in selected:
         raise SystemExit("--hmi-libs requires selecting libNbtAndroidAuto.so")
+    if args.record_compiles and args.reuse:
+        raise SystemExit("--record-compiles cannot analyze reused binaries")
     requested_mode, hmi_options = hmi_build_options(args.hmi_libs)
     run_id = "open-build-" + time.strftime("%Y%m%dT%H%M%S") + "-" + uuid.uuid4().hex[:8]
     build_dir = (ROOT / "build").resolve()
@@ -114,6 +118,9 @@ def main():
 
     env = ["-e", "PROGRAMS=" + " ".join(selected), "-e", "HMI_MODE=" + requested_mode, *hmi_options]
     rel = work.relative_to(ROOT).as_posix()
+    if args.record_compiles:
+        (work / "compile-records").mkdir()
+        env += ["-e", f"NBT_COMPILE_RECORDS=/repo/{rel}/compile-records"]
     command = ["docker", "run", "--rm", "--platform", "linux/amd64",
                "-v", "%s/build/qnx-open:/opt/qnx-open" % ROOT, "-v", "%s:/repo" % ROOT, "-w", "/repo/" + rel,
                "-e", "PATH=/opt/qnx-open/bin:/usr/bin:/bin", *env, "qnx-open-host", "sh", "build-open.sh"]
