@@ -34,7 +34,7 @@ python3 scripts/build_open.py
 python3 installer/make_payload.py <version> --built build/open-build-<time>-<id> --pem-dir <payload>/rt
 ```
 
-`build_open.py` prepares the sources exactly like `build_all.py` (NBT-AAD at 4b7da807, overlay, patches, Mbed TLS
+`build_open.py` prepares the sources exactly like `build_all.py` (local Android Auto core and Mbed TLS
 3.6.7). It then runs [`scripts/build-open.sh`](../scripts/build-open.sh). The open build uses link-only HMI stubs for
 the plugin by default; `--hmi-libs` selects real BMW frameworks. The default open build also includes
 `accessory_window` and the `nbt_key` and `nbt_a2i_beep` test tools. Resource-manager declarations are a limited,
@@ -138,19 +138,17 @@ runtime is used. Even that check does not exercise the plugin factory or real HM
 vehicle compatibility. The local evidence directory contains copies of the supplied plugins and provenance: keep it
 private and do not publish it. The fixture libraries must never be installed.
 
-The following paired offline runners require a clean open build with its recorded source archive and a reachable
-host-only VM. The first also needs the clean pinned NBT-AAD checkout. The second rebuilds the AA core and Mbed TLS
+The paired offline session runner requires a clean open build with its recorded source archive and a reachable
+host-only VM. It rebuilds the AA core and Mbed TLS
 with each compiler and requires Python `cryptography` for disposable lab certificates. It checks the archived QNX
 build script against the recorded Git revision, which must be available locally:
 
 ```sh
-python3 scripts/test_open_protocol_vm.py --vm-address 192.168.56.101 --open-build build/<open-build>
 python3 scripts/test_open_session_vm.py --vm-address 192.168.56.101 --open-build build/<open-build>
 ```
 
-The protocol runner compares existing service-discovery, audio, media and session-owner cases plus DSI callbacks and
-serialization against a synthetic DSI library. The session runner uses local sockets and lab identities, not USB,
-the real DSI/HMI services or a phone. Keep `build/open-protocol-probe-*` and `build/open-session-probe-*` private:
+The session runner uses local sockets and lab identities, not USB,
+the real DSI/HMI services or a phone. Keep `build/open-session-probe-*` private:
 they contain third-party source, binaries and, for the session, disposable lab keys. VM files are retained on
 failure.
 

@@ -12,7 +12,7 @@ and microphone input still use Bluetooth. See [configuration](../README.md#confi
 [workflow](WORKFLOW.md#android-auto-sound) for switches and diagnostics.
 
 Both USB routes use `/opt/sys/lib/liba2i_client.so`; the original NBT does not use the NBT Evo libasound backend.
-The browser shim is `src/android_auto/audio_a2i/asound_device.cpp`; the default mixer is `aa_media_out.cpp`.
+The browser shim is `src/android_auto/core/src/audio/asound_device.cpp`; the default mixer is `aa_media_out.cpp`.
 Software media volume is applied to both routes. On `f6` the car may attenuate the sound again; this has not been
 vehicle-tested and can be disabled with `aa-volume-off`.
 

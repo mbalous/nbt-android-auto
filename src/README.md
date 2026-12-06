@@ -32,7 +32,7 @@ Runtime directory: `/fs/ram3/nbt-aa-native` (RAM). Installed package: `/var/opt/
 | Program | Sources | Notes |
 |---|---|---|
 | `native_service` | `android_auto/nbt_native_service.c` | Start here: the file header explains the whole session flow and the mode files. |
-| `nbt_android_auto` | `android_auto/nbt_android_auto.c` (main, USB/AOA), `android_auto/tls_usb_probe.cpp` (TLS over USB), `android_auto/aa_video_capture.cpp` (session glue: video queue, controller input, navigation), `android_auto/aa_audio.cpp` (Android Auto audio over A2I, see docs/AA-AUDIO-PLAN.md), `android_auto/aa_cryptor_mbedtls.cpp` + the NBT-AAD core | Built with `-DNBT_AA_TLS_HANDSHAKE -DNBT_AA_CAPTURE`. |
+| `nbt_android_auto` | `android_auto/nbt_android_auto.c` (main, USB/AOA), `android_auto/tls_usb_probe.cpp` (TLS over USB), `android_auto/aa_video_capture.cpp` (session glue: video queue, controller input, navigation), `android_auto/aa_audio.cpp` and `android_auto/core/` | Built with `-DNBT_AA_TLS_HANDSHAKE -DNBT_AA_CAPTURE`. |
 | `fifo_http` | `android_auto/nbt_fifo_http.cpp` | |
 | `decode_runner` | `android_auto/nbt_decode_runner.cpp` | Explains the NmeCmdLine options and why decoding stays in software. |
 | `accessory_window` | `android_auto/accessory_window.c` | Adapted from NBT-AAD. |
@@ -44,25 +44,16 @@ Runtime directory: `/fs/ram3/nbt-aa-native` (RAM). Installed package: `/var/opt/
 `android_auto/knob/ref/` is the MOST/DSI client and iDrive controller decoder from NBT-AAD (PolyForm Noncommercial,
 notices kept in every file), adapted to this NBT.
 
-## The Android Auto core (not in this folder)
+## The Android Auto core
 
 The protocol itself (version exchange, TLS, service discovery, channels) is **NBT-AAD's `AASession`**
 ([Sq00ky/Supra-iDrive6-Android-Auto](https://github.com/Sq00ky/Supra-iDrive6-Android-Auto), `milestone-7/src`, commit
-`4b7da807`). It is compiled from that upstream checkout with these changes:
-
-- `android_auto/aa_cryptor_mbedtls.cpp` replaces upstream `aa_cryptor.cpp` (Mbed TLS 3.6.7 instead of OpenSSL).
-- `scripts/aa_session_overlay.py` applies checked edits to upstream `aa_session.cpp` (stricter phase checks, TLS errors).
-- [patches/nbt-aad-sdr_builder-pixel-aspect.patch](../patches/) adds the pixel aspect ratio for the wide picture mode.
-- `android_auto/video_acks.hpp` and `patches/nbt-aad-video-flow-control.patch` pace video ACKs after FIFO handoff or drop.
-
-`scripts/build_all.py` applies all of this automatically and builds every program (see DEVELOPMENT.md).
+`4b7da807`), adapted in `android_auto/core/` for Mbed TLS, protocol hardening, wide video and NBT audio.
 - `scripts/mbedtls_legacy_time.py` patches Mbed TLS to accept the old UTCTime format of some phone certificates.
 
 ## Tests and diagnostics (VM)
 
-- `android_auto/test_*.c(pp)`: offline tests run in the QNX VM by `scripts/Test-QnxTls.py`,
-  `scripts/Test-AndroidAutoCore.py` and `scripts/Test-AndroidAutoSession.py` (TLS in memory, a simulated phone,
-  certificate formats, H.264 splitting, decoder supervision).
+- `android_auto/test_*.c(pp)`: offline tests for TLS, protocol, video and audio.
 - `android_auto/usb_inventory.c`, `connection_inventory.cpp`, `tls_capabilities.cpp`: read-only diagnostics used while
   exploring the head unit.
 - `idrive/check_plugin.cpp`: loads a plugin library in the VM to check its symbols, without starting it.

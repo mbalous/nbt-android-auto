@@ -107,27 +107,18 @@ export PATH=$QNX_HOST/usr/bin:$PATH
 
 ## Building everything
 
-1. Clone the pinned NBT-AAD protocol core and leave the checkout unmodified; the build patches a copy:
-
-   ```sh
-   git clone https://github.com/Sq00ky/Supra-iDrive6-Android-Auto .local/reference-nbt-aad
-   git -C .local/reference-nbt-aad checkout 4b7da807df9bf8312009559b19004e323d1ba620
-   ```
-
-   When updating the pin, update `NBT_AAD_REVISION` in `scripts/build_all.py`, `flash-aa-open.sh`, CI and docs;
-   review `scripts/aa_session_overlay.py` and `patches/*.patch` against the new revision.
-2. Follow the [head unit SSH guide](WORKFLOW.md#ssh-shortcut), then copy `libAppFramework.A.so` and
+1. Follow the [head unit SSH guide](WORKFLOW.md#ssh-shortcut), then copy `libAppFramework.A.so` and
    `libCoreFramework.A.so` read-only from your own NBT to the VM, for example `~/.nbt-build/hmi-libs/`. Never publish
    them. The default build skips the plugin if they are missing.
-3. Build from the host, using the verified VM connection:
+2. Build from the host, using the verified VM connection:
 
    ```sh
    python3 scripts/build_all.py --host qnx-build --hmi-libs '$HOME/.nbt-build/hmi-libs'
    ```
 
    Mbed TLS 3.6.7 is downloaded and hash-checked on the first run. `--compare installer/payload` is optional;
-   `--identity`, `--ssh-config`, `--known-hosts` and `--nbt-aad` select nondefault inputs. Worktrees without their
-   own `.local` inputs can point to an existing verified config, known-hosts file and pinned reference checkout.
+   `--identity`, `--ssh-config` and `--known-hosts` select nondefault inputs. Worktrees without their
+   own `.local` inputs can point to an existing verified config and known-hosts file.
    If trust fails, fix the configuration; do not disable verification.
 
 Without BMW libraries, `python3 scripts/build_all.py --host qnx-build --hmi-stubs` builds the plugin with link-only
@@ -169,8 +160,7 @@ python3 -m unittest discover -s scripts -p 'test_*.py' -v
 
 Use a supported compiler and matching sanitizer runtimes; a normal host run is not a substitute for sanitizers.
 Open builds and stub links do not establish ABI compatibility or vehicle safety. See
-[open versus SDP](../toolchain/COMPARISON.md) for coverage. The older `scripts/Test-QnxTls.py`,
-`scripts/Test-AndroidAutoCore.py` and `scripts/Test-AndroidAutoSession.py` run offline VM protocol/TLS tests.
+[open versus SDP](../toolchain/COMPARISON.md) for coverage. `scripts/Test-QnxTls.py` runs offline VM TLS tests.
 
 ## Working on the car
 

@@ -1,6 +1,6 @@
 """Build the head-unit programs with the open QNX 6.5.0 toolchain (no QNX SDP, no VM).
 
-Prepares the sources exactly like scripts/build_all.py (pinned NBT-AAD + overlay + patches, Mbed TLS 3.6.7 with
+Prepares the local sources like scripts/build_all.py (including Mbed TLS 3.6.7 with
 the QNX config) and runs scripts/build-open.sh in the toolchain container (toolchain/qnx-open). The toolchain must be
 built once first, see toolchain/README.md.
 
@@ -25,7 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from abi_provenance import capture_inputs, write_inputs  # noqa: E402
-from build_all import (MBEDTLS_SHA256, NBT_AAD_REVISION, PROGRAMS, ROOT, Archive, add_mbedtls, add_nbt_aad, add_repo_sources,
+from build_all import (MBEDTLS_SHA256, PROGRAMS, ROOT, Archive, add_mbedtls, add_core_sources, add_repo_sources,
                        write_provenance)  # noqa: E402
 
 OPEN_PROGRAMS = ("nbt_android_auto", "native_service", "decode_runner", "fifo_http", "accessory_window", "nbt_knob",
@@ -76,8 +76,6 @@ def hmi_build_options(libraries):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--nbt-aad", type=Path, default=ROOT / ".local/reference-nbt-aad",
-                        help="NBT-AAD checkout at commit %s" % NBT_AAD_REVISION[:7])
     parser.add_argument("--programs", help="space-separated list (default: all supported programs including HMI plugin)")
     hmi = parser.add_mutually_exclusive_group()
     hmi.add_argument("--hmi-libs", type=Path, help="local folder with real BMW AppFramework and CoreFramework libraries")
@@ -103,14 +101,14 @@ def main():
     archive_path = out / "source.tar"
     archive = Archive(archive_path)
     add_mbedtls(archive)
-    add_nbt_aad(archive, args.nbt_aad.resolve())
+    add_core_sources(archive)
     add_repo_sources(archive)
     archive.close()
     with tarfile.open(archive_path) as tar:
         tar.extractall(work)
     shutil.copy(ROOT / "scripts/build-open.sh", work / "build-open.sh")
     inputs = capture_inputs(ROOT, out, toolchain="open-experimental", selected=selected,
-                            nbt_aad=NBT_AAD_REVISION, mbedtls_sha256=MBEDTLS_SHA256)
+                            mbedtls_sha256=MBEDTLS_SHA256)
 
     env = ["-e", "PROGRAMS=" + " ".join(selected), "-e", "HMI_MODE=" + requested_mode, *hmi_options]
     rel = work.relative_to(ROOT).as_posix()

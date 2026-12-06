@@ -23,8 +23,6 @@ else
 fi
 NBT="169.254.199.99"
 RELEASE="$REPO/.local/release-payload/NBT-AndroidAuto-Python-2026.11.10.2/payload"
-NBT_AAD="$REPO/.local/reference-nbt-aad"
-NBT_AAD_REV="4b7da807df9bf8312009559b19004e323d1ba620"
 INSTALLER="$REPO/installer/nbt_aa_installer.py"
 PAYLOAD="$REPO/installer/payload"
 STAMP="$PAYLOAD/.built-by-open-toolchain"
@@ -67,10 +65,6 @@ if [ "$DO_BUILD" = 1 ]; then
   docker image inspect qnx-open-host >/dev/null 2>&1 \
     || docker build --platform linux/amd64 -t qnx-open-host "$REPO/toolchain" >/dev/null \
     || die "Could not build the toolchain container image."
-
-  [ -d "$NBT_AAD/.git" ] || die "NBT-AAD checkout missing: git clone https://github.com/Sq00ky/Supra-iDrive6-Android-Auto $NBT_AAD"
-  [ "$(git -C "$NBT_AAD" rev-parse HEAD)" = "$NBT_AAD_REV" ] \
-    || die "NBT-AAD must be at $NBT_AAD_REV: git -C $NBT_AAD checkout $NBT_AAD_REV"
 
   say "2/3 Building the head-unit programs (a few minutes)"
   out="$(cd "$REPO" && python3 scripts/build_open.py --reuse "$RELEASE" 2>&1)" || { printf '%s\n' "$out" | tail -30; die "Build failed."; }

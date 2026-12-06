@@ -8,7 +8,7 @@ import tarfile
 import tempfile
 import unittest
 
-from build_all import Archive, MBEDTLS_VERSION, ROOT, add_mbedtls, add_nbt_aad
+from build_all import Archive, CORE, MBEDTLS_VERSION, ROOT, add_mbedtls, add_core_sources
 
 
 class TlsExecutableTests(unittest.TestCase):
@@ -50,9 +50,9 @@ class TlsExecutableTests(unittest.TestCase):
             (work / "client.der").write_bytes(ssl.PEM_cert_to_DER_cert(fixtures["lab-client.pem"].decode("ascii")))
 
             cxx = [os.environ.get("CXX", "c++"), "-std=gnu++0x", "-Wall", "-Wextra",
-                   "-I", str(self.mbedtls / "include")]
+                   "-I", str(self.mbedtls / "include"), "-I", str(CORE / "src")]
             tools = [
-                ("test_tls_memory", ["-DNBT_TLS_BACKEND_TEST", str(source / "aa_cryptor_mbedtls.cpp")], []),
+                ("test_tls_memory", ["-DNBT_TLS_BACKEND_TEST", str(CORE / "src/aa_cryptor.cpp")], []),
                 ("test_legacy_time", [], []),
                 ("test_certificate_compat", [], ["client.der", "lab-ca.pem"]),
             ]
@@ -63,9 +63,6 @@ class TlsExecutableTests(unittest.TestCase):
                 subprocess.run([executable, *args], cwd=work, check=True, timeout=75)
 
     def test_patched_session_protocol(self):
-        reference = Path(os.environ.get("NBT_AAD_REFERENCE", ROOT / ".local/reference-nbt-aad")).resolve()
-        if not reference.exists() and "NBT_AAD_REFERENCE" not in os.environ:
-            self.skipTest("pinned NBT-AAD checkout not present; set NBT_AAD_REFERENCE")
         fixture_spec = importlib.util.spec_from_file_location("qnx_tls", ROOT / "scripts/Test-QnxTls.py")
         qnx_tls = importlib.util.module_from_spec(fixture_spec)
         fixture_spec.loader.exec_module(qnx_tls)
@@ -75,7 +72,7 @@ class TlsExecutableTests(unittest.TestCase):
             work = Path(directory)
             archive = Archive(work / "sources.tar")
             try:
-                add_nbt_aad(archive, reference)
+                add_core_sources(archive)
             finally:
                 archive.close()
             with tarfile.open(work / "sources.tar") as tar:

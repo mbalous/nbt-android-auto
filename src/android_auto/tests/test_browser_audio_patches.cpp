@@ -1,4 +1,4 @@
-// Host test for patches/nbt-aad-audio-route-lifetime.patch and patches/nbt-aad-browser-volume-lock.patch.
+// Host test for browser audio route lifetime and volume synchronization.
 #include "audio/browser_audio.hpp"
 #include <assert.h>
 #include <pthread.h>
@@ -73,7 +73,7 @@ long long nowMs() {
 
 } // namespace
 
-// Fake AsoundDevice matching src/android_auto/audio_a2i/asound_device.hpp.
+// Fake AsoundDevice matching the local core's audio/asound_device.hpp.
 namespace nbt {
 
 AsoundDevice::AsoundDevice()

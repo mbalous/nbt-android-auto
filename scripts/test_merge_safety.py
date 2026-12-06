@@ -9,7 +9,6 @@ import tempfile
 import time
 import unittest
 
-from build_all import NBT_AAD_REVISION
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -407,7 +406,6 @@ class FlashTests(unittest.TestCase):
             release = root / ".local/release-payload/NBT-AndroidAuto-Python-2026.11.10.2/payload/plugin"
             release.mkdir(parents=True)
             (release / "libNbtAndroidAuto.so").touch()
-            (root / ".local/reference-nbt-aad/.git").mkdir(parents=True)
             toolchain = root / "build/qnx-open/bin/i486-pc-nto-qnx6.5.0-gcc"
             toolchain.parent.mkdir(parents=True)
             toolchain.write_text("#!/bin/sh\nexit 0\n")
@@ -425,8 +423,8 @@ class FlashTests(unittest.TestCase):
             bin_dir = root / "bin"
             bin_dir.mkdir()
             commands = {
-                "git": f'case "$*" in *"rev-parse HEAD"*) echo {NBT_AAD_REVISION};; '
-                       '*"rev-parse --abbrev-ref"*) echo test;; *"rev-parse --short"*) echo abc123;; esac\n',
+                "git": 'case "$*" in *"rev-parse --abbrev-ref"*) echo test;; '
+                       '*"rev-parse --short"*) echo abc123;; esac\n',
                 "docker": "exit 0\n",
                 "python3": 'echo "programs: $FAKE_PROGRAMS"\n',
                 "ping": 'touch "$CAR_CONTACTED"; exit 1\n',

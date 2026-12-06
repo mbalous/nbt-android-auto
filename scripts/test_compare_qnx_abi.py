@@ -91,7 +91,7 @@ Version needs section '.gnu.version_r' contains 1 entry:
             self.assertEqual(list(found["programs"]), ["libNbtAndroidAuto.so"])
 
     def test_matching_inputs_do_not_hide_dirty_worktree(self):
-        inputs = {"shared_source_sha256": "a", "nbt_aad_revision": "b",
+        inputs = {"schema": 2, "shared_source_sha256": "a",
                   "mbedtls_archive_sha256": "c", "revision": "d", "worktree_dirty": True}
         build = {"inputs": inputs, "programs": {}, "missing": {}}
         self.assertIn("dirty", abi.comparison(build, build)["source_status"])
