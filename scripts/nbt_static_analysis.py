@@ -192,6 +192,7 @@ def clang_compatible_headers(build):
                               "swap(vector&& __x) { swap(__x); }\n      void\n#endif\n      swap(vector& __x)")],
         "bits/stl_iterator.h": [("operator*() const\n      { return *_M_current; }",
                                  "operator*() const\n      { return static_cast<reference>(*_M_current); }")],
+        "bits/stl_pair.h": [("pair(pair&& __p)", "pair(const pair&) = default;\n\n      pair(pair&& __p)")],
         "exception_ptr.h": [("namespace std \n{", "namespace std \n{\n  class type_info;")],
     }
     for file, edits in replacements.items():
@@ -252,7 +253,7 @@ def prepare(build, reports):
     gaps.extend(runtime_gaps)
     entries = sorted(database.values(), key=lambda entry: (entry["file"], entry["arguments"]))
     (reports / "compile_commands.json").write_text(json.dumps(entries, indent=2) + "\n")
-    cppcheck = [{**entry, "arguments": [entry["arguments"][0], "-D__CHAR_BIT__=8",
+    cppcheck = [{**entry, "arguments": [entry["arguments"][0], "-D__CHAR_BIT__=8", "-D__INT_MAX__=2147483647",
                                        *("-I" if flag == "-isystem" else flag for flag in entry["arguments"][1:])]}
                 for entry in entries]
     (reports / "cppcheck").mkdir(exist_ok=True)
