@@ -23,7 +23,7 @@ class HmiProbeTests(unittest.TestCase):
             (directory / "programs/libNbtAndroidAuto.so").write_bytes(data)
             inputs = {
                 "revision": "revision", "shared_source_sha256": "source",
-                "nbt_aad_revision": "aad", "mbedtls_archive_sha256": "tls",
+                "schema": 2, "mbedtls_archive_sha256": "tls",
                 "toolchain": toolchain, "hmi_link": mode, "worktree_dirty": False,
                 "selected": ["libNbtAndroidAuto.so"],
                 "artifacts": {"libNbtAndroidAuto.so": {

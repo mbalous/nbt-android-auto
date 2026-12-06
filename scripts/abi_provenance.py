@@ -47,7 +47,7 @@ def digest_tree(directory):
     return digest.hexdigest()
 
 
-def capture_inputs(root, out, *, toolchain, selected, nbt_aad, mbedtls_sha256):
+def capture_inputs(root, out, *, toolchain, selected, mbedtls_sha256):
     revision = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, check=True,
                               capture_output=True, text=True).stdout.strip()
     status = subprocess.run(["git", "status", "--porcelain", "--untracked-files=normal"], cwd=root,
@@ -67,12 +67,11 @@ def capture_inputs(root, out, *, toolchain, selected, nbt_aad, mbedtls_sha256):
             build_script_hash = hashlib.sha256(archive.extractfile("build-qnx.sh").read()).hexdigest()
         installed_hash = None
     return {
-        "schema": 1,
+        "schema": 2,
         "toolchain": toolchain,
         "revision": revision,
         "worktree_dirty": bool(status),
         "shared_source_sha256": shared_source_digest(out / "source.tar"),
-        "nbt_aad_revision": nbt_aad,
         "mbedtls_archive_sha256": mbedtls_sha256,
         "selected": sorted(selected),
         "build_script_sha256": build_script_hash,
