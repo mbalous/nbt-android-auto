@@ -49,10 +49,11 @@ class AudioSafetyTests(unittest.TestCase):
 
         audio = cls.root / "milestone-7/src/audio"
         audio.mkdir(parents=True)
-        for name in ("audio_route.cpp", "audio_route.hpp", "browser_audio.cpp", "browser_audio.hpp"):
+        for name in ("audio_route.cpp", "audio_route.hpp", "browser_audio.cpp", "browser_audio.hpp", "config.cpp"):
             shutil.copyfile(REFERENCE / "milestone-7/src/audio" / name, audio / name)
         run(["git", "apply", str(ROOT / "patches/nbt-aad-audio-route-lifetime.patch")], cwd=cls.root)
         run(["git", "apply", str(ROOT / "patches/nbt-aad-browser-volume-lock.patch")], cwd=cls.root)
+        run(["git", "apply", str(ROOT / "patches/nbt-aad-nbt-audio-compat.patch")], cwd=cls.root)
         cls.lifetime = cls.root / "lifetime"
         run(["c++", "-std=c++11", "-Wall", "-Wextra", "-I" + str(audio.parent),
              str(audio / "audio_route.cpp"), str(SOURCE / "test_audio_route_lifetime.cpp"),
@@ -72,7 +73,7 @@ class AudioSafetyTests(unittest.TestCase):
              str(ref_audio / "mixer.cpp"), str(ref_audio / "drift.cpp"),
              str(ref_audio / "pcm_ring.cpp"), str(ref_audio / "resampler.cpp"),
              str(ref_audio / "stream_rate.cpp"), str(ref_audio / "playout.cpp"),
-             str(ref_audio / "config.cpp"), str(ref_audio / "speech_focus.cpp"), str(speex_obj),
+             str(audio / "config.cpp"), str(ref_audio / "speech_focus.cpp"), str(speex_obj),
              str(SOURCE / "tests/test_browser_audio_patches.cpp"),
              "-pthread", "-o", str(cls.browser_patches)])
         fake = cls.root / "fake_a2i.c"
@@ -240,7 +241,7 @@ int A2I_Client_Out_Write(void *h, const void *b, unsigned long n, unsigned x) {
         files[name] = session.harden_session(files[name].decode()).encode()
         session.prepare_audio_sources(files)
         for name in ("asound_device.cpp", "asound_device.hpp", "browser_audio.hpp",
-                     "browser_audio.cpp", "audio_route.hpp", "audio_route.cpp"):
+                     "browser_audio.cpp", "audio_route.hpp", "audio_route.cpp", "config.cpp"):
             key = "reference/src/audio/" + name
             self.assertEqual(files[key], archive.files[key], key)
 

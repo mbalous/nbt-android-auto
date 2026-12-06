@@ -169,6 +169,21 @@ static void feedMedia(nbt::BrowserAudio& audio, int16_t sample, int blocks) {
     }
 }
 
+static void testNbtAudioDefaults() {
+    unsetenv("NBT_BROWSER_CONN");
+    unsetenv("NBT_BROWSER_BACKLOG_TRIM");
+    setenv("NBT_BROWSER_ENT", "1", 1);
+    nbt::BrowserConfig cfg = nbt::readBrowserConfig();
+    assert(cfg.conn == 0xb8 && !cfg.ent && !cfg.a2i_ep && !cfg.backlog_trim);
+    setenv("NBT_BROWSER_CONN", "0xb9", 1);
+    setenv("NBT_BROWSER_BACKLOG_TRIM", "1", 1);
+    cfg = nbt::readBrowserConfig();
+    assert(cfg.conn == 0xb9 && cfg.backlog_trim);
+    unsetenv("NBT_BROWSER_CONN");
+    unsetenv("NBT_BROWSER_BACKLOG_TRIM");
+    unsetenv("NBT_BROWSER_ENT");
+}
+
 static void testInitialVolumeAndReopenAndNoNestedLock() {
     resetDeviceStats();
     nbt::BrowserConfig cfg;
@@ -307,6 +322,7 @@ static void testGuidanceMixedWithMedia(const char* audioconn_script) {
 
 int main(int argc, char** argv) {
     assert(argc == 3);
+    testNbtAudioDefaults();
     testInitialVolumeAndReopenAndNoNestedLock();
     testDestructorDrainsShutdownRemove(argv[1], argv[2]);
     testGuidanceMixedWithMedia(argv[1]);

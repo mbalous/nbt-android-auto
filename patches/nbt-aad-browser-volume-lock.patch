@@ -1,10 +1,11 @@
 diff --git a/milestone-7/src/audio/browser_audio.cpp b/milestone-7/src/audio/browser_audio.cpp
+index 6d7b2aa..14d729d 100644
 --- a/milestone-7/src/audio/browser_audio.cpp
 +++ b/milestone-7/src/audio/browser_audio.cpp
-@@ -57,8 +57,8 @@ void* mixerThunk(void* self) {
+@@ -65,8 +65,8 @@ void* mixerThunk(void* self) {
  
  BrowserAudio::BrowserAudio()
-     : conn_(0xb8), refocus_(true), thread_(), thread_valid_(false), stop_(false), pcm_failed_(false),
+     : conn_(0xb8), refocus_(true), last_build_ms_(0), thread_(), thread_valid_(false), stop_(false), pcm_failed_(false),
 -      last_sound_ms_(0), last_media_ms_(0), speech_(speech_route_), guidance_to_speech_(false), blocks_(0),
 -      last_stats_ms_(0), was_ducking_(false) {
 +      last_sound_ms_(0), last_media_ms_(0), media_gain_set_(false), media_gain_(1.0f), speech_(speech_route_),
@@ -12,7 +13,15 @@ diff --git a/milestone-7/src/audio/browser_audio.cpp b/milestone-7/src/audio/bro
      consumed_fn_ = NULL;
      consumed_user_ = NULL;
      ack_window_ = 0;
-@@ -237,7 +237,11 @@ bool BrowserAudio::openPcm() {
+@@ -109,6 +109,7 @@ BrowserAudio::BrowserAudio()
+ 
+ BrowserAudio::~BrowserAudio() {
+     stop();
++    waitForRoute();
+     for (int s = 0; s < NSTREAMS; ++s) delete stream_[s].in.ring;
+     pthread_mutex_destroy(&lock_);
+ }
+@@ -256,7 +257,11 @@ bool BrowserAudio::openPcm() {
          stream_[s].mix.pending.clear();
          stream_[s].mix.pending_offset = 0;
      }
@@ -25,7 +34,7 @@ diff --git a/milestone-7/src/audio/browser_audio.cpp b/milestone-7/src/audio/bro
      return true;
  }
  
-@@ -477,8 +481,10 @@ bool BrowserAudio::mediaOnSource(uint64_t now) {   // session thread (it writes
+@@ -503,8 +508,10 @@ bool BrowserAudio::mediaOnSource(uint64_t now) {   // session thread (it writes
  }
  
  void BrowserAudio::setMediaGain(float g) {
@@ -38,7 +47,7 @@ diff --git a/milestone-7/src/audio/browser_audio.cpp b/milestone-7/src/audio/bro
  }
  
  void BrowserAudio::refocus(const char* why) {
-@@ -804,9 +810,15 @@ void BrowserAudio::mixerLoop() {
+@@ -851,9 +858,15 @@ void BrowserAudio::mixerLoop() {
              if (ppm != drift_applied_) { stream_[MEDIA].mix.rs.setTrimPpm(ppm); drift_applied_ = ppm; }
          }
          const bool duck = loud[GUIDANCE] || loud[SYSTEM];
@@ -56,9 +65,18 @@ diff --git a/milestone-7/src/audio/browser_audio.cpp b/milestone-7/src/audio/bro
          if (loud[MEDIA] || stream_[MEDIA].in.started) {   // under lock_: the session thread reads it (mediaOnSource)
              pthread_mutex_lock(&lock_);
 diff --git a/milestone-7/src/audio/browser_audio.hpp b/milestone-7/src/audio/browser_audio.hpp
+index 2ccc1bc..df04727 100644
 --- a/milestone-7/src/audio/browser_audio.hpp
 +++ b/milestone-7/src/audio/browser_audio.hpp
-@@ -197,6 +197,8 @@ private:
+@@ -76,6 +76,7 @@ public:
+ 
+     BrowserAudio();
+     ~BrowserAudio();
++    void waitForRoute() { route_.waitIdle(); speech_route_.waitIdle(); }
+ 
+     // Takes the settings (readBrowserConfig()), loads the libasound shim and finds audioconn. Plays nothing yet.
+     bool init(const BrowserConfig& cfg);
+@@ -211,6 +212,8 @@ private:
      RoutePolicy route_policy_;
      uint64_t last_sound_ms_;
      uint64_t last_media_ms_;            // last AA media sound or open media stream (0 = none this session; lock_)

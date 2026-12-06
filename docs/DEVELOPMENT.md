@@ -111,7 +111,7 @@ export PATH=$QNX_HOST/usr/bin:$PATH
 
    ```sh
    git clone https://github.com/Sq00ky/Supra-iDrive6-Android-Auto .local/reference-nbt-aad
-   git -C .local/reference-nbt-aad checkout cd1d9f87e330f90109068d8ccc3f7fd61f945d89
+   git -C .local/reference-nbt-aad checkout 4b7da807df9bf8312009559b19004e323d1ba620
    ```
 
    When updating the pin, update `NBT_AAD_REVISION` in `scripts/build_all.py`, `flash-aa-open.sh`, CI and docs;
