@@ -1952,7 +1952,7 @@ void AASession::sessionLoop() {
                     std::vector<uint8_t> tls_out;
                     if (!cryptor_.processHandshakeData(&frame_data[2], frame_data.size() - 2, tls_out)) {
                         printf("[AASession] TLS handshake failed: %s\n", cryptor_.lastError());
-                        end_reason_ = kEndTls;
+                        end_reason_ = cryptor_.peerVerificationFailed() ? kEndPeerVerification : kEndTls;
                         break;
                     }
 

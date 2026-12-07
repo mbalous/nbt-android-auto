@@ -672,7 +672,7 @@ static int read_capture_events(int fd, int* ready, char* terminal)
             if (event == NBT_CAPTURE_READY && !*ready && !*terminal) {
                 *ready = 1;
                 result |= 1;
-            } else if (event && !*terminal && strchr("UCDTOPVLB", event)) {
+            } else if (event && !*terminal && strchr("UCDTOPVLFB", event)) {
                 *terminal = event;
             } else {
                 return -1;

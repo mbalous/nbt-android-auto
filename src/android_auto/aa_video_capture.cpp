@@ -512,6 +512,7 @@ char capture_end_event(bool cancelled, bool removed, bool pump_error, bool setup
     case nbt::AASession::kEndProtocol: return NBT_CAPTURE_END_PROTOCOL;
     case nbt::AASession::kEndVersionRefused: return NBT_CAPTURE_END_VERSION;
     case nbt::AASession::kEndTls: return NBT_CAPTURE_END_TLS;
+    case nbt::AASession::kEndPeerVerification: return NBT_CAPTURE_END_PEER_VERIFICATION;
     case nbt::AASession::kEndPeerExit: return NBT_CAPTURE_END_PEER_EXIT;
     default: return NBT_CAPTURE_END_UNKNOWN;
     }
