@@ -586,13 +586,15 @@ static char wired_switch_and_attach(struct usbd_connection* connection, struct u
         return interrupted ? interrupted : NBT_CAPTURE_END_TRANSPORT;
     }
     {
-        int rc = usbd_detach(*device);
+        struct usbd_device* old = *device;
+        int rc;
+        *device = NULL;
+        rc = usbd_detach(old);
         if (rc != EOK) {
             printf("AOA_NORMAL_DETACH_FAILED code=%d\n", rc);
             return NBT_CAPTURE_END_UNKNOWN;
         }
     }
-    *device = NULL;
     start = monotonic_ms();
     if (start < 0) return NBT_CAPTURE_END_UNKNOWN;
     for (;;) {
