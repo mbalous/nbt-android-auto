@@ -359,6 +359,16 @@ int main() {
     send_frame(fd, 0, 0x0b, msg(5));
     expect_closed(session, fd);
     fd = begin(session);
+    {
+        const uint8_t combined[] = {6, 0x0b, 0, 2, 0xaa, 0xbb,
+                                    0, 3, 0, 8, 0, 2, 0, 1, 0, 7, 0, 0};
+        require(write(fd, combined, sizeof(combined)) == (ssize_t)sizeof(combined),
+                "write coalesced stale and version frames");
+    }
+    require(message(receive_frame(fd).data) == 3, "coalesced version bytes survive stale frame drain");
+    send_frame(fd, 0, 0x0b, msg(5));
+    expect_closed(session, fd);
+    fd = begin(session);
     for (unsigned i = 0; i < 16; ++i) send_frame(fd, 6, 0x0b, msg(5));
     {
         const uint8_t header[] = {6, 0x0b, 0, 2};
