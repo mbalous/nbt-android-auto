@@ -1750,3 +1750,8 @@ extern "C" int nbt_video_capture_stopped(void)
 {
     return live_stop != 0;
 }
+
+extern "C" void nbt_video_capture_request_stop(void)
+{
+    live_stop = 1;
+}

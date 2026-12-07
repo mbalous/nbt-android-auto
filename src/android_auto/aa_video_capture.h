@@ -31,6 +31,7 @@ int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_cancel canc
                           nbt_capture_stop_requested stop_requested, nbt_capture_snapshot snapshot, void* context,
                           const char* prefix, unsigned read_size, char* terminal_event, int* stable_ready);
 int nbt_video_capture_stopped(void);
+void nbt_video_capture_request_stop(void);
 #ifdef __cplusplus
 }
 #endif
