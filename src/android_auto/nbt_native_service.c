@@ -685,6 +685,7 @@ static int read_session_ready(int fd)
 #define PHONE_NONE 0
 #define PHONE_NORMAL 1    /* a candidate phone in its normal USB mode: has to be switched to accessory mode */
 #define PHONE_ACCESSORY 2 /* already in Android Open Accessory mode: ready for the session */
+#define PHONE_INVENTORY_ERROR (-1)
 
 typedef struct {
     int bus, addr;
@@ -715,27 +716,15 @@ static void ignore_dev(int bus, int addr, unsigned v, unsigned p)
 static unsigned found_v, found_p; /* vendor/product of the last normal-mode candidate (for NBT_PHONE_ID) */
 static unsigned found_aoa;        /* product id of the last accessory-mode device (0x2d00 or 0x2d01) */
 
-typedef struct {
-    int type;
-    UsbDev device;
-} UsbRetry;
-
-static UsbRetry usb_retry_target(int type, int bus, int device)
+static int usb_retry_blocked(int* failed, int type, int phone_present)
 {
-    UsbRetry target = {type, {bus, device, found_v, found_p}};
-    if (type == PHONE_ACCESSORY) {
-        target.device.v = USB_VENDOR_GOOGLE;
-        target.device.p = found_aoa;
+    if (!*failed)
+        return 0;
+    if (type == PHONE_NONE && !phone_present) {
+        *failed = 0;
+        return 0;
     }
-    return target;
-}
-
-static int usb_retry_matches(UsbRetry failed, UsbRetry current)
-{
-    /* Inventory can rule out a changed target, but cannot prove identity if all fields were reused. */
-    return failed.type != PHONE_NONE && current.type == failed.type &&
-           failed.device.bus == current.device.bus && failed.device.addr == current.device.addr &&
-           failed.device.v == current.device.v && failed.device.p == current.device.p;
+    return 1;
 }
 
 /* Parses the output of the QNX "usb" tool. Returns PHONE_NORMAL / PHONE_ACCESSORY with *bus / *device set when exactly
@@ -744,16 +733,22 @@ static int find_phone(int* bus, int* device)
 {
     FILE* f = popen("LD_LIBRARY_PATH=/lib:/usr/lib:/opt/sys/lib usb", "r");
     char line[256];
-    int b = -1, result = 0, matches = 0, n = 0, cur = -1, overflow = 0, i, j;
+    int b = -1, result = 0, matches = 0, n = 0, cur = -1, overflow = 0, saw_bus = 0, i, j, read_error, status;
     UsbDev dev[64];
     unsigned cls[64];
     int have_cls[64];
-    if (!f)
-        return 0;
+    if (!f) {
+        perror("native_service: cannot start USB inventory");
+        return PHONE_INVENTORY_ERROR;
+    }
     while (fgets(line, sizeof(line), f)) {
         int d;
         unsigned x;
+        size_t length = strlen(line);
+        if (length == sizeof(line) - 1 && line[length - 1] != '\n')
+            overflow = 1;
         if (sscanf(line, "USB %d", &b) == 1) {
+            saw_bus = 1;
             cur = -1;
             continue;
         }
@@ -784,7 +779,13 @@ static int find_phone(int* bus, int* device)
             have_cls[cur] = 1;
         }
     }
-    pclose(f);
+    read_error = ferror(f);
+    status = pclose(f);
+    if (read_error || status < 0 || !WIFEXITED(status) || WEXITSTATUS(status) || overflow || !saw_bus) {
+        fprintf(stderr, "native_service: USB inventory failed read_error=%d status=%d overflow=%d saw_bus=%d\n",
+                read_error, status, overflow, saw_bus);
+        return PHONE_INVENTORY_ERROR;
+    }
 
     /* forget ignored devices that are gone */
     for (i = 0; i < g_ignored_n;) {
@@ -826,8 +827,6 @@ static int find_phone(int* bus, int* device)
         } else
             found_aoa = u->p;
     }
-    if (overflow)
-        return 0;
     return matches == 1 ? result : 0;
 }
 
@@ -838,6 +837,8 @@ static int wait_for_accessory(int* bus, int* device, unsigned session)
     const long long deadline = ms() + 5000;
     for (;;) {
         const int inventory_type = find_phone(bus, device);
+        if (inventory_type == PHONE_INVENTORY_ERROR)
+            return -2;
         const int action = aoa_reenumeration_action(stopping, inventory_type, PHONE_ACCESSORY, ms(), deadline);
         if (action == AOA_REENUMERATION_READY)
             return 1;
@@ -851,36 +852,6 @@ static int wait_for_accessory(int* bus, int* device, unsigned session)
 }
 
 /* ---- small helpers ------------------------------------------------------------------------------------------------ */
-
-/* USB reset of the phone; log of the last one in reset.log. */
-static void reset_phone(int bus, int device, int type, int n)
-{
-    char bus_text[16], device_text[16];
-    char* args[] = {"./nbt_android_auto", "--reset", bus_text, device_text, 0};
-    Child c;
-    long long limit;
-    snprintf(bus_text, sizeof(bus_text), "%d", bus);
-    snprintf(device_text, sizeof(device_text), "%d", device);
-    if (type == PHONE_ACCESSORY) {
-        setenv("NBT_RESET_AOA", "1", 1);
-        if (found_aoa == AOA_PRODUCT_ACCESSORY_ADB)
-            setenv("NBT_AOA_PRODUCT", "2d01", 1);
-        else
-            unsetenv("NBT_AOA_PRODUCT");
-    } else {
-        char id[16];
-        snprintf(id, sizeof(id), "%04x:%04x", found_v, found_p);
-        setenv("NBT_PHONE_ID", id, 1);
-        unsetenv("NBT_RESET_AOA");
-    }
-    printf("native_service: failed attempt, USB reset %d of 3 (bus %d device %d)\n", n, bus, device);
-    c = spawn(args, 0, "reset.log");
-    limit = ms() + 10000;
-    while (alive(&c) && ms() < limit)
-        usleep(100000);
-    end(&c);
-    unsetenv("NBT_RESET_AOA");
-}
 
 /* read and discard everything currently in a non-blocking descriptor */
 static void drain(int fd)
@@ -1026,10 +997,9 @@ int main(int argc, char** argv)
     Child cluster = {0, -1, 0, 0}; /* nbt_cluster: instrument-cluster navigation */
     Child hwv = {0, -1, 0, 0};     /* nbt_hwvideo: shows the video window in front of iDrive */
     (void)argv;
-    int lock = -1, bus, device, type, resets = 0, result = 0;
-    UsbRetry retry = {PHONE_NONE, {0, 0, 0, 0}};
+    int lock = -1, bus, device, type, result = 0;
+    int retry = 0;
     int recovered = 0; /* pid of a native_service whose stale lock we took over */
-    long long absent_since = 0;
     int gate = 0, res720 = 0, center = 0, ana = 0, right = 0; /* mode switches */
     unsigned session = 0;
     char bus_text[16], device_text[16];
@@ -1186,39 +1156,23 @@ int main(int argc, char** argv)
             type = find_phone(&bus, &device);
             if (stopping)
                 break;
+            if (type == PHONE_INVENTORY_ERROR) {
+                report("connecting", session);
+                sleep(1);
+                continue;
+            }
             if (!type) {
-                retry.type = PHONE_NONE;
-                /* gone for more than 10 s: really unplugged (a USB reset of ours only makes it vanish for a moment) */
-                if (!absent_since)
-                    absent_since = ms();
-                if (ms() - absent_since > 10000)
-                    resets = 0;
+                (void)usb_retry_blocked(&retry, type, g_phone_present);
                 report(g_phone_present ? "several_devices" : "waiting_for_phone", session);
                 sleep(1);
                 continue;
             }
-            absent_since = 0;
-            /* The last attempt failed (user 2026-11-12: after "Restart Android Auto" the phone often did not come back until
-             * it was replugged): reset its USB port, the software version of pulling the cable, and try again. "Reconnect the
-             * phone" only after 3 resets in a row; a real unplug (> 10 s) or a good session starts the count again. */
-            if (usb_retry_matches(retry, usb_retry_target(type, bus, device))) {
-                if (resets >= 3) {
-                    report("replug_required", session);
-                    g_incident_session = session;
-                    incident("replug", "3 USB resets did not bring the phone back", 600000);
-                    sleep(2);
-                    continue;
-                }
-                ++resets;
-                report("connecting", session);
-                reset_phone(bus, device, type, resets);
-                retry.type = PHONE_NONE;
-                sleep(3);
+            if (usb_retry_blocked(&retry, type, g_phone_present)) {
+                report("replug_required", session);
+                g_incident_session = session;
+                incident("replug", "failed USB attempt; target continuity cannot be proven", 600000);
+                sleep(2);
                 continue;
-            }
-            if (retry.type != PHONE_NONE) {
-                printf("native_service: USB candidate changed after failed attempt; skipping reset\n");
-                retry.type = PHONE_NONE;
             }
 
             /* A new connection attempt is an opportunity to recover a pending route, unlike idle waiting. */
@@ -1228,7 +1182,6 @@ int main(int argc, char** argv)
             /* step 2: switch a normal-mode phone to accessory mode; it then reappears as 18d1:2d00/2d01 */
             if (type == PHONE_NORMAL) {
                 Child sw;
-                const UsbRetry switch_target = usb_retry_target(type, bus, device);
                 char* args[] = {"./nbt_android_auto", "--switch-aa", bus_text, device_text, 0};
                 char id[16];
                 report("connecting", session);
@@ -1254,17 +1207,21 @@ int main(int argc, char** argv)
                         continue;
                     }
                     if (action == AOA_SWITCH_RETRY) {
-                        retry = switch_target;
+                        retry = 1;
                         sleep(1);
                         continue;
                     }
                 }
                 {
                     const int reenumerated = wait_for_accessory(&bus, &device, session);
-                    if (reenumerated < 0)
+                    if (reenumerated == -1)
                         break;
+                    if (reenumerated == -2) {
+                        retry = 1;
+                        continue;
+                    }
                     if (!reenumerated) {
-                        retry = switch_target;
+                        retry = 1;
                         continue;
                     }
                 }
@@ -1272,7 +1229,6 @@ int main(int argc, char** argv)
 
             /* step 3: the video chain for this session */
             report("connecting", session);
-            retry = usb_retry_target(PHONE_ACCESSORY, bus, device);
             ++session;
             session_began = ms();
             snprintf(video_token, sizeof(video_token), "%ld-%u", (long)getpid(), session);
@@ -1349,8 +1305,10 @@ int main(int argc, char** argv)
                         close(ready_pipe[1]);
                         ready_pipe[1] = -1;
                     }
-                    if (capture.started_pid > 0)
+                    if (capture.started_pid > 0) {
+                        retry = 1;
                         capture_state = capture_evidence_safe ? SUMMARY_CAPTURE_CANDIDATE : SUMMARY_CAPTURE_UNAVAILABLE;
+                    }
                     setenv("LD_LIBRARY_PATH", CINEMO_LIBRARY_PATH, 1);
                 }
                 report("connecting", session);
@@ -1404,6 +1362,7 @@ int main(int argc, char** argv)
                             int ready = read_session_ready(ready_pipe[0]);
                             if (ready == 1) {
                                 session_ready = 1;
+                                retry = 0;
                                 report("running", session);
                                 plog_line("session running (%s)", detail, session);
                                 close(ready_pipe[0]);
@@ -1465,13 +1424,6 @@ int main(int argc, char** argv)
                     snprintf(session_end, sizeof(session_end), "%s, picture restarts %u", detail, hwv_restarts);
                     plog_line("session end: %s", session_end, session);
                     plog_tail("/fs/ram3/nbt-aa-plugin.log", "HMI plugin log");
-                    /* a session that ran for a minute was a good one: its end is not a failed attempt (review 2026-11-09:
-                     * the counter was only reset by unplugging, so the third normal session end of a drive showed
-                     * "replug the phone") */
-                    if (session_ready && ms() - began >= 60000) {
-                        retry.type = PHONE_NONE;
-                        resets = 0;
-                    }
                     if (ready_pipe[0] >= 0)
                         close(ready_pipe[0]);
                 }

@@ -30,6 +30,8 @@ int main()
             "deadline expires without reset loop-side effects");
     require(aoa_reenumeration_action(0, normal, accessory, deadline + 1, deadline) == AOA_REENUMERATION_FAILED,
             "late normal device is not accepted");
+    require(aoa_reenumeration_action(0, accessory, accessory, deadline, deadline) == AOA_REENUMERATION_FAILED,
+            "accessory found after deadline is not accepted");
     require(aoa_reenumeration_action(1, accessory, accessory, 100, deadline) == AOA_REENUMERATION_STOPPED,
             "service stop wins over inventory");
     require(aoa_reenumeration_action(1, 0, accessory, deadline, deadline) == AOA_REENUMERATION_STOPPED,

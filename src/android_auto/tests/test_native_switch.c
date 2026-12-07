@@ -2,33 +2,47 @@
 #include "../nbt_native_service.c"
 #undef main
 
-static void check_reset(UsbRetry failed, UsbRetry current, int expected, const char* scenario)
+static void check_blocked(int* failed, int type, int present, int expected, const char* scenario)
 {
-    if (usb_retry_matches(failed, current) != expected) {
-        fprintf(stderr, "unexpected USB reset decision: %s\n", scenario);
+    if (usb_retry_blocked(failed, type, present) != expected) {
+        fprintf(stderr, "unexpected USB retry decision: %s\n", scenario);
         exit(1);
     }
 }
 
-static void test_reset_target(void)
+static void test_retry_admission(void)
 {
-    UsbRetry accessory, normal;
-    found_aoa = AOA_PRODUCT_ACCESSORY;
-    accessory = usb_retry_target(PHONE_ACCESSORY, 0, 3);
-    found_v = 0x18d1;
-    found_p = 0x4ee1;
-    normal = usb_retry_target(PHONE_NORMAL, 0, 3);
+    int failed = 0;
+    check_blocked(&failed, PHONE_ACCESSORY, 1, 0, "first attempt");
+    failed = 1;
+    check_blocked(&failed, PHONE_ACCESSORY, 1, 1, "matching address proves no identity");
+    check_blocked(&failed, PHONE_NORMAL, 1, 1, "changed candidate is not trusted");
+    check_blocked(&failed, PHONE_NONE, 1, 1, "multiple candidates are not an unplug");
+    check_blocked(&failed, PHONE_INVENTORY_ERROR, 0, 1, "inventory error is not an unplug");
+    check_blocked(&failed, PHONE_NONE, 0, 0, "observed empty inventory retires the failed attempt");
+    check_blocked(&failed, PHONE_ACCESSORY, 1, 0, "new attempt after unplug");
+}
 
-    check_reset(accessory, accessory, 1, "stuck accessory");
-    check_reset(accessory, usb_retry_target(PHONE_ACCESSORY, 0, 4), 0, "accessory on new address");
-    check_reset(accessory, normal, 0, "back in normal mode at same address");
-    check_reset(accessory, usb_retry_target(PHONE_NONE, 0, 0), 0, "absent or ambiguous");
-    check_reset(normal, normal, 1, "failed AOA switch with same normal-mode target");
-    check_reset(normal, accessory, 0, "late AOA enumeration");
-    found_p = 0x4ee2;
-    check_reset(normal, usb_retry_target(PHONE_NORMAL, 0, 3), 0, "different normal-mode product at same address");
-    found_aoa = AOA_PRODUCT_ACCESSORY_ADB;
-    check_reset(accessory, usb_retry_target(PHONE_ACCESSORY, 0, 3), 0, "different accessory product at same address");
+static void test_inventory_failure(void)
+{
+    const char* previous = getenv("PATH");
+    char* saved = previous ? strdup(previous) : NULL;
+    int bus = 0, device = 0;
+    g_phone_present = 1;
+    g_ignored_n = 0;
+    ignore_dev(1, 2, 0x18d1, 0x4ee1);
+    if (setenv("PATH", "/nonexistent", 1) || find_phone(&bus, &device) != PHONE_INVENTORY_ERROR ||
+        !g_phone_present || g_ignored_n != 1) {
+        fprintf(stderr, "failed inventory must not be treated as unplug\n");
+        exit(1);
+    }
+    if (saved) {
+        setenv("PATH", saved, 1);
+        free(saved);
+    } else {
+        unsetenv("PATH");
+    }
+    g_ignored_n = 0;
 }
 
 static void test_readiness_channel(void)
@@ -51,7 +65,8 @@ static void test_readiness_channel(void)
 
 int main(void)
 {
-    test_reset_target();
+    test_retry_admission();
+    test_inventory_failure();
     test_readiness_channel();
     return 0;
 }

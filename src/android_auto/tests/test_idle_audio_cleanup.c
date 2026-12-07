@@ -29,9 +29,15 @@ static unsigned fake_sleep(unsigned seconds)
 
 static FILE* fake_popen(const char* command, const char* mode)
 {
+    FILE* file;
     (void)command;
     (void)mode;
-    return tmpfile();
+    file = tmpfile();
+    if (file) {
+        fputs("USB 0\n", file);
+        rewind(file);
+    }
+    return file;
 }
 
 static int fake_pclose(FILE* file) { return fclose(file); }
