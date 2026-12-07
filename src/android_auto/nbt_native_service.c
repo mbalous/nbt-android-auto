@@ -5,7 +5,7 @@
  *
  * What it does, in a loop for as long as it runs:
  *   1. find exactly one phone on USB (find_phone)
- *   2. switch it to Android Open Accessory mode   (nbt_android_auto --switch-aa <bus> <device>)
+ *   2. admit the candidate for the wired owner
  *   3. start the video chain for one session:
  *        fifo_http      serves annexb.fifo (H.264 from the phone) on http://127.0.0.1:18765
  *        decode_runner  plays that URL with the stock Cinemo player into the stock video window
@@ -42,7 +42,6 @@
 #include <time.h>
 
 #include "service_lock.h"
-#include "aoa_reenumeration.h"
 #include "video_recovery.h"
 #include "aa_video_capture.h"
 
@@ -678,7 +677,7 @@ static int read_capture_events(int fd, int* ready, char* terminal)
                 result = (result & ~1) | 4;
             } else if (event == NBT_CAPTURE_PREPARE && !*ready && !*terminal && !(result & 8)) {
                 result |= 8;
-            } else if (event && !*terminal && strchr("UCDTOPVLFB", event)) {
+            } else if (event && !*terminal && strchr("UCDTOPVLFBI", event)) {
                 *terminal = event;
             } else {
                 return -1;
@@ -697,7 +696,7 @@ static int read_capture_events(int fd, int* ready, char* terminal)
 
 static int capture_setup_expired(long long start, long long now, int ready)
 {
-    return !ready && (start < 0 || now < start || now - start >= 45000);
+    return !ready && (start < 0 || now < start || now - start >= 60000);
 }
 
 /* ---- phone detection --------------------------------------------------------------------------------------------- */
@@ -760,7 +759,7 @@ static int usb_retry_blocked(int* failed, int type, int phone_present)
 static int usb_session_failed(int capture_ended, char terminal)
 {
     return !capture_ended || (terminal != NBT_CAPTURE_END_CANCELLED && terminal != NBT_CAPTURE_END_REMOVED &&
-                              terminal != NBT_CAPTURE_END_PEER_EXIT);
+                              terminal != NBT_CAPTURE_END_PEER_EXIT && terminal != NBT_CAPTURE_END_UNSUPPORTED);
 }
 
 static int read_usb_inventory(char* output, size_t capacity)
@@ -948,35 +947,6 @@ static int find_phone(int* bus, int* device)
             found_aoa = u->p;
     }
     return matches == 1 ? result : 0;
-}
-
-/* AOA START disconnects the normal-mode device. Never retry START or accept an ambiguous inventory. */
-static int wait_for_accessory(int* bus, int* device, unsigned session)
-{
-    const long long start = ms();
-    const long long deadline = start < 0 ? -1 : start + 5000;
-    const int original_bus = *bus, original_device = *device;
-    const unsigned original_vendor = found_v, original_product = found_p;
-    for (;;) {
-        const int inventory_type = find_phone(bus, device);
-        int ambiguous;
-        if (inventory_type == PHONE_INVENTORY_ERROR)
-            return -2;
-        ambiguous = (inventory_type == PHONE_NONE && g_phone_present) ||
-                    (inventory_type == PHONE_NORMAL &&
-                     (*bus != original_bus || *device != original_device ||
-                      found_v != original_vendor || found_p != original_product));
-        const int action = aoa_reenumeration_action(stopping, inventory_type, PHONE_ACCESSORY,
-                                                     ambiguous, ms(), deadline);
-        if (action == AOA_REENUMERATION_READY)
-            return 1;
-        if (action == AOA_REENUMERATION_STOPPED)
-            return -1;
-        if (action == AOA_REENUMERATION_FAILED)
-            return 0;
-        keep_reported(session);
-        usleep(100000);
-    }
 }
 
 /* ---- small helpers ------------------------------------------------------------------------------------------------ */
@@ -1327,52 +1297,11 @@ int main(int argc, char** argv)
             audio_route_cleanup();
             if (stopping)
                 break;
-            /* step 2: switch a normal-mode phone to accessory mode; it then reappears as 18d1:2d00/2d01 */
+            /* The capture owner switches a normal-mode candidate and observes re-enumeration itself. */
             if (type == PHONE_NORMAL) {
-                Child sw;
-                char* args[] = {"./nbt_android_auto", "--switch-aa", bus_text, device_text, 0};
                 char id[16];
-                report("connecting", session);
                 snprintf(id, sizeof(id), "%04x:%04x", found_v, found_p);
                 setenv("NBT_PHONE_ID", id, 1);
-                snprintf(bus_text, sizeof(bus_text), "%d", bus);
-                snprintf(device_text, sizeof(device_text), "%d", device);
-                sw = spawn(args, 0, "switch.log");
-                while (!stopping && alive(&sw))
-                    usleep(100000);
-                end(&sw);
-                if (stopping)
-                    break;
-                /* Only ignore devices that actually refused GET_PROTOCOL (unsupported version, STALL, or short reply).
-                 * Transient attach/connect/USB errors before a definitive answer should retry instead of blacklisting. */
-                {
-                    const int exited = sw.status >= 0 && WIFEXITED(sw.status);
-                    const int action = aoa_switch_action(exited, exited ? WEXITSTATUS(sw.status) : -1);
-                    if (action == AOA_SWITCH_UNSUPPORTED) {
-                        ignore_dev(bus, device, found_v, found_p);
-                        report("unsupported_device", session);
-                        sleep(1);
-                        continue;
-                    }
-                    if (action == AOA_SWITCH_RETRY) {
-                        retry = 1;
-                        sleep(1);
-                        continue;
-                    }
-                }
-                {
-                    const int reenumerated = wait_for_accessory(&bus, &device, session);
-                    if (reenumerated == -1)
-                        break;
-                    if (reenumerated == -2) {
-                        retry = 1;
-                        continue;
-                    }
-                    if (!reenumerated) {
-                        retry = 1;
-                        continue;
-                    }
-                }
             }
 
             /* step 3: the video chain for this session */
@@ -1399,7 +1328,7 @@ int main(int argc, char** argv)
                 if (!stopping)
                     r = system("slay -f -Q -s KILL NmeCmdLine >/dev/null 2>&1");
                 (void)r;
-                if (found_aoa == AOA_PRODUCT_ACCESSORY_ADB)
+                if (type == PHONE_ACCESSORY && found_aoa == AOA_PRODUCT_ACCESSORY_ADB)
                     setenv("NBT_AOA_PRODUCT", "2d01", 1);
                 else
                     unsetenv("NBT_AOA_PRODUCT");
@@ -1408,7 +1337,8 @@ int main(int argc, char** argv)
 
             /* step 4: the Android Auto session itself */
             if (!stopping && video_started) {
-                char* args[] = {"./nbt_android_auto", "--capture-video", bus_text, device_text, 0};
+                char* args[] = {"./nbt_android_auto", type == PHONE_NORMAL ? "--connect-wired" : "--capture-video",
+                                bus_text, device_text, 0};
                 int previous_knob_mode = audio_knob_mode;
                 int ready_pipe[2] = {-1, -1};
                 Child empty_capture = {0, -1, 0, 0};
@@ -1595,6 +1525,10 @@ int main(int argc, char** argv)
                     }
                     if (!stopping)
                         retry = usb_session_failed(ended == &capture, terminal_event);
+                    if (!stopping && terminal_event == NBT_CAPTURE_END_UNSUPPORTED && type == PHONE_NORMAL) {
+                        ignore_dev(bus, device, found_v, found_p);
+                        report("unsupported_device", session);
+                    }
                     if (recovery_failed) {
                         snprintf(detail, sizeof(detail), "video recovery failed generation=%u", video_generation);
                     } else if (readiness_failed) {

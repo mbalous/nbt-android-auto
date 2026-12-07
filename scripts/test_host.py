@@ -32,7 +32,6 @@ def main():
              ["-pthread", "-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections",
               "-Wl,--export-dynamic-symbol=usbd_reset_device",
               "-DEOK=0", "-idirafter", str(ROOT / "toolchain/sysroot/usr/include")]),
-            ("src/android_auto/tests/test_aoa_reenumeration.cpp", [], []),
             ("src/android_auto/tests/test_wired_recovery.c", [], []),
             ("src/android_auto/tests/test_native_switch.c", [], []),
             ("src/android_auto/tests/test_usb_transport_diag.cpp", [], []),
