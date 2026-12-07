@@ -939,16 +939,17 @@ static int find_phone(int* bus, int* device)
     return matches == 1 ? result : 0;
 }
 
-/* AOA START disconnects the normal-mode device. Wait through the empty/old-device/temporary-multiple window without
- * sending START twice. The only success criterion is one accessory-mode candidate from a fresh inventory scan. */
+/* AOA START disconnects the normal-mode device. Never retry START or accept an ambiguous inventory. */
 static int wait_for_accessory(int* bus, int* device, unsigned session)
 {
-    const long long deadline = ms() + 5000;
+    const long long start = ms();
+    const long long deadline = start < 0 ? -1 : start + 5000;
     for (;;) {
         const int inventory_type = find_phone(bus, device);
         if (inventory_type == PHONE_INVENTORY_ERROR)
             return -2;
-        const int action = aoa_reenumeration_action(stopping, inventory_type, PHONE_ACCESSORY, ms(), deadline);
+        const int action = aoa_reenumeration_action(stopping, inventory_type, PHONE_ACCESSORY,
+                                                     inventory_type == PHONE_NONE && g_phone_present, ms(), deadline);
         if (action == AOA_REENUMERATION_READY)
             return 1;
         if (action == AOA_REENUMERATION_STOPPED)

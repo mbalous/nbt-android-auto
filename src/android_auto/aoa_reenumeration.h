@@ -28,11 +28,11 @@ static inline int aoa_switch_action(int exited, int exit_code)
 }
 
 static inline int aoa_reenumeration_action(int stopping, int phone_type, int accessory_type,
-                                           long long now_ms, long long deadline_ms)
+                                           int ambiguous, long long now_ms, long long deadline_ms)
 {
     if (stopping)
         return AOA_REENUMERATION_STOPPED;
-    if (now_ms >= deadline_ms)
+    if (ambiguous || now_ms < 0 || deadline_ms < 0 || now_ms >= deadline_ms)
         return AOA_REENUMERATION_FAILED;
     if (phone_type == accessory_type)
         return AOA_REENUMERATION_READY;
