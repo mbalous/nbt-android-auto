@@ -30,6 +30,7 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <sys/select.h>
 #include <fcntl.h>
 #include <unistd.h>
 #include <signal.h>
@@ -75,7 +76,8 @@ static void stopped(int signal_number)
 static long long ms(void)
 {
     struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
+    if (clock_gettime(CLOCK_MONOTONIC, &t))
+        return -1;
     return (long long)t.tv_sec * 1000 + t.tv_nsec / 1000000;
 }
 
@@ -744,27 +746,109 @@ static int usb_retry_blocked(int* failed, int type, int phone_present)
     return 1;
 }
 
+static int read_usb_inventory(char* output, size_t capacity)
+{
+    int p[2], status = 0, ok = 0, eof = 0;
+    size_t used = 0;
+    pid_t child, waited;
+    long long deadline;
+    if (pipe(p)) return 0;
+    child = fork();
+    if (child == 0) {
+        close(p[0]);
+        if (dup2(p[1], STDOUT_FILENO) < 0 ||
+            setenv("LD_LIBRARY_PATH", "/lib:/usr/lib:/opt/sys/lib", 1))
+            _exit(126);
+        if (p[1] != STDOUT_FILENO) close(p[1]);
+        execlp("usb", "usb", (char*)0);
+        _exit(127);
+    }
+    close(p[1]);
+    if (child < 0) {
+        close(p[0]);
+        return 0;
+    }
+    deadline = ms();
+    if (deadline >= 0) deadline += 3000;
+    while (!stopping && !eof && p[0] < FD_SETSIZE) {
+        long long now = ms();
+        long long remaining = deadline - now;
+        fd_set readfds;
+        struct timeval timeout;
+        int rc;
+        ssize_t n;
+        if (deadline < 0 || now < 0 || remaining <= 0 || used == capacity - 1) break;
+        if (remaining > 200) remaining = 200;
+        FD_ZERO(&readfds);
+        FD_SET(p[0], &readfds);
+        timeout.tv_sec = (long)(remaining / 1000);
+        timeout.tv_usec = (long)(remaining % 1000) * 1000;
+        rc = select(p[0] + 1, &readfds, 0, 0, &timeout);
+        if (rc < 0 && errno == EINTR) continue;
+        if (rc < 0) break;
+        if (!rc) continue;
+        n = read(p[0], output + used, capacity - 1 - used);
+        if (n < 0 && errno == EINTR) continue;
+        if (n < 0) break;
+        if (!n) eof = 1;
+        else used += (size_t)n;
+    }
+    close(p[0]);
+    while (eof && !stopping) {
+        long long now = ms();
+        if (deadline < 0 || now < 0 || now >= deadline) break;
+        waited = waitpid(child, &status, WNOHANG);
+        if (waited == child) {
+            ok = WIFEXITED(status) && WEXITSTATUS(status) == 0;
+            child = 0;
+            break;
+        }
+        if (waited < 0 && errno != EINTR) {
+            if (errno == ECHILD) child = 0;
+            break;
+        }
+        usleep(20000);
+    }
+    if (child > 0) {
+        kill(child, SIGKILL);
+        do {
+            waited = waitpid(child, &status, 0);
+        } while (waited < 0 && errno == EINTR);
+    }
+    if (memchr(output, 0, used)) ok = 0;
+    output[used] = 0;
+    if (!ok) fprintf(stderr, "native_service: USB inventory failed or exceeded its bounds\n");
+    return ok;
+}
+
 /* Parses the output of the QNX "usb" tool. Returns PHONE_NORMAL / PHONE_ACCESSORY with *bus / *device set when exactly
  * one candidate is present, else PHONE_NONE. Also updates g_phone_present (any candidate seen). */
 static int find_phone(int* bus, int* device)
 {
-    FILE* f = popen("LD_LIBRARY_PATH=/lib:/usr/lib:/opt/sys/lib usb", "r");
-    char line[256];
-    int b = -1, result = 0, matches = 0, n = 0, cur = -1, overflow = 0, saw_bus = 0, i, j, read_error, status;
+    char* output = (char*)malloc(65536);
+    char *line, *next;
+    int b = -1, result = 0, matches = 0, n = 0, cur = -1, overflow = 0, saw_bus = 0, invalid = 0, i, j;
     UsbDev dev[64];
     unsigned cls[64];
     int have_cls[64];
-    if (!f) {
-        perror("native_service: cannot start USB inventory");
+    if (!output) {
+        perror("native_service: cannot allocate USB inventory");
         return PHONE_INVENTORY_ERROR;
     }
-    while (fgets(line, sizeof(line), f)) {
+    if (!read_usb_inventory(output, 65536)) {
+        free(output);
+        return PHONE_INVENTORY_ERROR;
+    }
+    for (line = output; *line; line = next) {
         int d;
         unsigned x;
-        size_t length = strlen(line);
-        if (length == sizeof(line) - 1 && line[length - 1] != '\n')
-            overflow = 1;
-        if (sscanf(line, "USB %d", &b) == 1) {
+        size_t length;
+        next = strchr(line, '\n');
+        if (next) *next++ = 0;
+        else next = line + strlen(line);
+        length = strlen(line);
+        if (length >= 255) overflow = 1;
+        if (sscanf(line, "USB %d", &b) == 1 && b >= 0) {
             saw_bus = 1;
             cur = -1;
             continue;
@@ -782,7 +866,8 @@ static int find_phone(int* bus, int* device)
                 } else {
                     overflow = 1;
                 }
-            }
+            } else
+                invalid = 1;
             continue;
         }
         if (cur < 0)
@@ -796,11 +881,12 @@ static int find_phone(int* bus, int* device)
             have_cls[cur] = 1;
         }
     }
-    read_error = ferror(f);
-    status = pclose(f);
-    if (read_error || status < 0 || !WIFEXITED(status) || WEXITSTATUS(status) || overflow || !saw_bus) {
-        fprintf(stderr, "native_service: USB inventory failed read_error=%d status=%d overflow=%d saw_bus=%d\n",
-                read_error, status, overflow, saw_bus);
+    free(output);
+    for (i = 0; i < n; ++i)
+        if (!dev[i].v || !dev[i].p || !have_cls[i]) invalid = 1;
+    if (overflow || !saw_bus || invalid) {
+        fprintf(stderr, "native_service: invalid USB inventory overflow=%d saw_bus=%d malformed=%d\n",
+                overflow, saw_bus, invalid);
         return PHONE_INVENTORY_ERROR;
     }
 

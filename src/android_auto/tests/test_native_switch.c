@@ -45,6 +45,57 @@ static void test_inventory_failure(void)
     g_ignored_n = 0;
 }
 
+static void inventory_script(const char* path, const char* script)
+{
+    FILE* file = fopen(path, "w");
+    if (!file || fputs(script, file) < 0 || fclose(file) || chmod(path, 0700)) {
+        fprintf(stderr, "cannot create inventory fixture\n");
+        exit(1);
+    }
+}
+
+static void test_bounded_inventory(void)
+{
+    char directory[] = "/tmp/nbt-usb-test-XXXXXX";
+    char path[128];
+    const char* previous = getenv("PATH");
+    char* saved = previous ? strdup(previous) : NULL;
+    int bus = -1, device = -1;
+    char small[32];
+    int status;
+    long long began;
+    if (!mkdtemp(directory)) exit(1);
+    snprintf(path, sizeof(path), "%s/usb", directory);
+    inventory_script(path, "#!/bin/sh\nprintf 'USB 0\\nDevice Address : 3\\nVendor : 0x18d1\\nProduct : 0x2d00\\nClass : 0x00\\n'\n");
+    if (setenv("PATH", directory, 1) || find_phone(&bus, &device) != PHONE_ACCESSORY || bus != 0 || device != 3)
+        exit(1);
+    inventory_script(path, "#!/bin/sh\nexit 0\n");
+    if (find_phone(&bus, &device) != PHONE_INVENTORY_ERROR || !g_phone_present) exit(1);
+    inventory_script(path, "#!/bin/sh\nprintf 'USB 0\\nDevice Address : 3\\n'\n");
+    if (find_phone(&bus, &device) != PHONE_INVENTORY_ERROR || !g_phone_present) exit(1);
+    inventory_script(path, "#!/bin/sh\nprintf 'USB 0\\n'; exit 1\n");
+    if (find_phone(&bus, &device) != PHONE_INVENTORY_ERROR || !g_phone_present) exit(1);
+    inventory_script(path, "#!/bin/sh\nprintf 'USB 0\\n'; printf '%0256d\\n' 0\n");
+    if (find_phone(&bus, &device) != PHONE_INVENTORY_ERROR || !g_phone_present) exit(1);
+    if (read_usb_inventory(small, sizeof(small))) exit(1);
+    inventory_script(path, "#!/bin/sh\nprintf 'USB 0\\n\\000'\n");
+    if (find_phone(&bus, &device) != PHONE_INVENTORY_ERROR || !g_phone_present) exit(1);
+    inventory_script(path, "#!/bin/sh\nexec /bin/sleep 10\n");
+    began = ms();
+    if (find_phone(&bus, &device) != PHONE_INVENTORY_ERROR || ms() - began > 6000 || !g_phone_present) exit(1);
+    if (waitpid(-1, &status, WNOHANG) != -1 || errno != ECHILD) exit(1);
+    inventory_script(path, "#!/bin/sh\nprintf 'USB 0\\n'\n");
+    if (find_phone(&bus, &device) != PHONE_NONE || g_phone_present) exit(1);
+    if (saved) {
+        setenv("PATH", saved, 1);
+        free(saved);
+    } else {
+        unsetenv("PATH");
+    }
+    unlink(path);
+    rmdir(directory);
+}
+
 static void test_readiness_channel(void)
 {
     int p[2];
@@ -77,8 +128,10 @@ static void test_readiness_channel(void)
 
 int main(void)
 {
+    alarm(15);
     test_retry_admission();
     test_inventory_failure();
+    test_bounded_inventory();
     test_readiness_channel();
     return 0;
 }
