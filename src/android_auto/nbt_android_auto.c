@@ -1,6 +1,5 @@
 /* nbt_android_auto: USB/AOA entry point for the Android Auto session.
- * Bounded: one given bus/device, never a device-wide scan.
- * native_service calls it as --switch-aa <bus> <device> and --capture-video <bus> <device> (the live session, built
+ * native_service calls it as --connect-wired or --capture-video <bus> <device> (the live session, built
  * with -DNBT_AA_CAPTURE, see aa_video_capture.cpp).
  * Control-transfer implementation adapted from NBT-AAD usb_direct.cpp.
  * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
@@ -63,6 +62,13 @@ static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static usbd_device_instance_t selected;
 static unsigned target_bus, target_device, found, gone;
 static unsigned observe_accessories, competing_accessory;
+#ifdef NBT_AA_CAPTURE
+static unsigned normal_transition, transition_armed, transition_seen, transition_present;
+static usbd_device_instance_t transition_device;
+static volatile sig_atomic_t initial_stop;
+static void stop_initial(int sig) { initial_stop = sig; }
+static int capture_cancelled(void) { return initial_stop || nbt_video_capture_stopped(); }
+#endif
 static long long removed_at_ms = -1;
 static unsigned target_vendor = 0x22d9, target_product = 0x2764;
 static const char* const identity[] = {
@@ -83,6 +89,12 @@ static void inserted(struct usbd_connection* c, usbd_device_instance_t* d) {
         ++found;
     } else if (observe_accessories && d->ident.vendor == 0x18d1 &&
                (d->ident.device == 0x2d00 || d->ident.device == 0x2d01)) {
+#ifdef NBT_AA_CAPTURE
+        if (normal_transition && transition_armed && !transition_seen) {
+            transition_device = *d;
+            transition_seen = transition_present = 1;
+        } else
+#endif
         competing_accessory = 1;
     }
     pthread_mutex_unlock(&lock);
@@ -90,6 +102,13 @@ static void inserted(struct usbd_connection* c, usbd_device_instance_t* d) {
 static void removed(struct usbd_connection* c, usbd_device_instance_t* d) {
     (void)c;
     pthread_mutex_lock(&lock);
+#ifdef NBT_AA_CAPTURE
+    if (normal_transition && transition_present && d->path == transition_device.path &&
+        d->devno == transition_device.devno && d->generation == transition_device.generation) {
+        transition_present = 0;
+        competing_accessory = 1;
+    }
+#endif
     if (found && !gone && d->path == selected.path && d->devno == selected.devno &&
         d->generation == selected.generation) {
         gone = 1;
@@ -178,7 +197,7 @@ static int aoa_start(struct usbd_urb* urb, struct usbd_pipe* pipe, unsigned char
     for (i = 0; i < 6; ++i) {
         size_t size = strlen(identity[i]) + 1;
 #ifdef NBT_AA_CAPTURE
-        if (recovery && nbt_video_capture_stopped()) return 3;
+        if (recovery && capture_cancelled()) return 3;
 #else
         (void)recovery;
 #endif
@@ -187,7 +206,15 @@ static int aoa_start(struct usbd_urb* urb, struct usbd_pipe* pipe, unsigned char
         if (!identity_request(urb, pipe, buffer, i, size)) return 3;
     }
 #ifdef NBT_AA_CAPTURE
-    if (recovery && nbt_video_capture_stopped()) return 3;
+    if (recovery && capture_cancelled()) return 3;
+    if (recovery == 2) {
+        int permitted;
+        pthread_mutex_lock(&lock);
+        permitted = found == 1 && !gone && !competing_accessory && normal_transition;
+        if (permitted) transition_armed = 1;
+        pthread_mutex_unlock(&lock);
+        if (!permitted) return 3;
+    }
 #endif
     if (!target_available()) return 3;
     result = request(urb, pipe, buffer, 53, 0, 0, 0, &actual, NULL)
@@ -386,7 +413,7 @@ struct wired_session {
 static char wired_guard(void* context) {
     int removed, ambiguous;
     (void)context;
-    if (nbt_video_capture_stopped()) return NBT_CAPTURE_END_CANCELLED;
+    if (capture_cancelled()) return NBT_CAPTURE_END_CANCELLED;
     pthread_mutex_lock(&lock);
     removed = gone;
     ambiguous = found != 1 || competing_accessory;
@@ -507,25 +534,108 @@ static char wired_prepare(void* context) {
     }
 }
 
+static int wired_event_fd(void) {
+    const char* text = getenv("NBT_AA_READY_FD");
+    char* end = NULL;
+    long fd;
+    if (!text) return -1;
+    errno = 0;
+    fd = strtol(text, &end, 10);
+    if (errno || !*text || *end || fd < 3 || fd > 0x7fffffffL || fcntl((int)fd, F_GETFD) < 0)
+        return -2;
+    return (int)fd;
+}
+
+static char wired_switch_and_attach(struct usbd_connection* connection, struct usbd_device** device,
+                                    usbd_device_instance_t* instance) {
+    struct usbd_desc_node* node = NULL;
+    usbd_descriptors_t* descriptor;
+    struct usbd_pipe* pipe = NULL;
+    struct usbd_urb* urb = NULL;
+    unsigned char* buffer = NULL;
+    int outcome = 3;
+    long long start;
+    char result = wired_guard(NULL);
+    if (result) return result;
+    descriptor = usbd_parse_descriptors(*device, NULL, USB_DESC_DEVICE, 0, &node);
+    if (!descriptor || usbd_open_pipe(*device, descriptor, &pipe) != EOK) {
+        pipe = NULL;
+        return NBT_CAPTURE_END_TRANSPORT;
+    }
+    urb = usbd_alloc_urb(NULL);
+    buffer = (unsigned char*)usbd_alloc(256);
+    if (urb && buffer) outcome = aoa_start(urb, pipe, buffer, 2);
+    if (urb) usbd_free_urb(urb);
+    if (buffer) usbd_free(buffer);
+    usbd_close_pipe(pipe);
+    if (capture_cancelled()) return NBT_CAPTURE_END_CANCELLED;
+    if (outcome == AOA_EXIT_UNSUPPORTED) {
+        char interrupted = wired_guard(NULL);
+        return interrupted ? interrupted : NBT_CAPTURE_END_UNSUPPORTED;
+    }
+    if (outcome != AOA_EXIT_STARTED && outcome != AOA_EXIT_START_UNKNOWN) {
+        char interrupted = wired_guard(NULL);
+        return interrupted ? interrupted : NBT_CAPTURE_END_TRANSPORT;
+    }
+    {
+        int rc = usbd_detach(*device);
+        if (rc != EOK) {
+            printf("AOA_NORMAL_DETACH_FAILED code=%d\n", rc);
+            return NBT_CAPTURE_END_UNKNOWN;
+        }
+    }
+    *device = NULL;
+    start = monotonic_ms();
+    if (start < 0) return NBT_CAPTURE_END_UNKNOWN;
+    for (;;) {
+        long long now = monotonic_ms();
+        int ready, ambiguous, removed;
+        if (capture_cancelled()) return NBT_CAPTURE_END_CANCELLED;
+        if (now < start) return NBT_CAPTURE_END_UNKNOWN;
+        pthread_mutex_lock(&lock);
+        ambiguous = competing_accessory || found != 1;
+        removed = gone;
+        ready = !ambiguous && now - start < 10000 && removed && transition_seen && transition_present;
+        if (ready) {
+            selected = transition_device;
+            *instance = selected;
+            target_bus = selected.path;
+            target_device = selected.devno;
+            target_vendor = selected.ident.vendor;
+            target_product = selected.ident.device;
+            gone = 0;
+            removed_at_ms = -1;
+            normal_transition = transition_armed = 0;
+        }
+        pthread_mutex_unlock(&lock);
+        if (ambiguous) return NBT_CAPTURE_END_UNKNOWN;
+        if (now - start >= 10000) return removed ? NBT_CAPTURE_END_REMOVED : NBT_CAPTURE_END_TIMEOUT;
+        if (ready) {
+            int rc = usbd_attach(connection, instance, 0, device);
+            if (rc != EOK) {
+                *device = NULL;
+                printf("AOA_ACCESSORY_ATTACH_FAILED code=%d\n", rc);
+                return NBT_CAPTURE_END_TRANSPORT;
+            }
+            result = wired_guard(NULL);
+            return result;
+        }
+        usleep(50000);
+    }
+}
+
 static int wired_capture(struct usbd_device* device, const usbd_device_instance_t* instance) {
     static const struct wired_recovery_ops ops = {
         wired_session_run, wired_action, wired_guard, wired_observe, wired_notify, wired_prepare
     };
     struct wired_session session;
-    const char* text = getenv("NBT_AA_READY_FD");
-    char* end = NULL;
     char terminal = NBT_CAPTURE_END_UNKNOWN;
-    long fd = -1;
+    int fd = wired_event_fd();
     int result;
-    if (text) {
-        errno = 0;
-        fd = strtol(text, &end, 10);
-        if (errno || !*text || *end || fd < 3 || fd > 0x7fffffffL || fcntl((int)fd, F_GETFD) < 0)
-            return 3;
-    }
+    if (fd == -2) return 3;
     session.device = device;
     session.instance = instance;
-    session.event_fd = (int)fd;
+    session.event_fd = fd;
     signal(SIGPIPE, SIG_IGN);
     if (getenv("NBT_AA_LIVE_FIFO"))
         result = wired_recovery_run(&ops, &session, &terminal);
@@ -553,6 +663,10 @@ int main(int argc, char** argv) {
     usbd_device_instance_t instance;
     _Uint32t actual, request_status;
     int bus, dev, switching, versioning = 0, inspecting = 0, resetting = 0, rc, result = 3;
+#ifdef NBT_AA_CAPTURE
+    int capture_entered = 0;
+    char initial_terminal = NBT_CAPTURE_END_UNKNOWN;
+#endif
     unsigned matches, removed_already, ambiguous, protocol;
 #ifdef NBT_AA_TLS_HANDSHAKE
     if (argc == 2 && !strcmp(argv[1], "--tls-preflight")) {
@@ -579,6 +693,7 @@ int main(int argc, char** argv) {
     }
     if (argc != 4 || ((switching = !strcmp(argv[1], "--switch-aa")) == 0 &&
 #ifdef NBT_AA_CAPTURE
+        (inspecting = !strcmp(argv[1], "--connect-wired") ? 5 : 0) == 0 &&
         (inspecting = !strcmp(argv[1], "--capture-video") ? 4 : 0) == 0 &&
 #endif
 #ifdef NBT_AA_TLS_HANDSHAKE
@@ -589,9 +704,20 @@ int main(int argc, char** argv) {
         (versioning = !strcmp(argv[1], "--version")) == 0 && (resetting = !strcmp(argv[1], "--reset")) == 0 &&
         strcmp(argv[1], "--query")) ||
         (bus = number(argv[2])) < 0 || (dev = number(argv[3])) < 1) {
-        fputs("Usage: nbt_android_auto --query|--switch-aa|--version|--tls-inspect|--reset bus device\n", stderr); return 2;
+        fputs("Usage: nbt_android_auto --query|--switch-aa|--connect-wired|--capture-video|--version|--tls-inspect|--reset bus device\n", stderr); return 2;
     }
-    alarm(inspecting==4 ? (getenv("NBT_AA_LIVE_FIFO") ? 0 : 75) : 20); setvbuf(stdout, NULL, _IOLBF, 0);
+    alarm(inspecting>=4 ? (getenv("NBT_AA_LIVE_FIFO") ? 0 : 75) : 20); setvbuf(stdout, NULL, _IOLBF, 0);
+#ifdef NBT_AA_CAPTURE
+    if (inspecting == 5) {
+        signal(SIGPIPE, SIG_IGN);
+        signal(SIGTERM, stop_initial);
+        signal(SIGINT, stop_initial);
+        if (wired_event_fd() == -2) {
+            fputs("AA_CAPTURE_EVENT_ERROR invalid descriptor\n", stderr);
+            return 3;
+        }
+    }
+#endif
     if ((switching || versioning || inspecting) && !window_active()) {
         puts("AOA_SWITCH_REFUSED_NO_ACCESSORY_WINDOW"); return 3;
     }
@@ -606,7 +732,7 @@ int main(int argc, char** argv) {
         const char *id = getenv("NBT_PHONE_ID"), *aoa = getenv("NBT_AOA_PRODUCT");
         unsigned v, p;
         if (id && sscanf(id, "%4x:%4x", &v, &p) == 2 && v && p) { target_vendor = v; target_product = p; }
-        if (versioning || inspecting || (resetting && getenv("NBT_RESET_AOA"))) {
+        if (versioning || (inspecting && inspecting != 5) || (resetting && getenv("NBT_RESET_AOA"))) {
             target_vendor = 0x18d1;
             target_product = aoa && !strcmp(aoa, "2d01") ? 0x2d01 : 0x2d00;
         }
@@ -614,7 +740,9 @@ int main(int argc, char** argv) {
     memset(&params, 0, sizeof(params)); memset(&callbacks, 0, sizeof(callbacks));
     ident.vendor = target_vendor; ident.device = target_product;
 #ifdef NBT_AA_CAPTURE
-    observe_accessories = inspecting == 4;
+    observe_accessories = inspecting >= 4;
+    normal_transition = inspecting == 5;
+    if (normal_transition) ident.vendor = USBD_CONNECT_WILDCARD;
     if (observe_accessories) ident.device = USBD_CONNECT_WILDCARD;
 #endif
     ident.dclass = ident.subclass = ident.protocol = USBD_CONNECT_WILDCARD;
@@ -636,7 +764,12 @@ int main(int argc, char** argv) {
         if (rc != EOK) { device = NULL; printf("AOA_ATTACH_FAILED code=%d\n", rc); break; }
         if (versioning || inspecting) {
 #ifdef NBT_AA_CAPTURE
-            if (inspecting == 4) {
+            if (inspecting == 5) {
+                initial_terminal = wired_switch_and_attach(connection, &device, &instance);
+                if (initial_terminal) break;
+            }
+            if (inspecting >= 4) {
+                capture_entered = 1;
                 result = wired_capture(device, &instance);
                 break;
             }
@@ -684,6 +817,19 @@ int main(int argc, char** argv) {
     if (pipe) usbd_close_pipe(pipe);
     if (device) usbd_detach(device);
     if (connection) usbd_disconnect(connection);
+#ifdef NBT_AA_CAPTURE
+    if (inspecting == 5 && !capture_entered) {
+        struct wired_session session;
+        session.device = NULL;
+        session.instance = NULL;
+        session.event_fd = wired_event_fd();
+        if (initial_stop) initial_terminal = NBT_CAPTURE_END_CANCELLED;
+        if (session.event_fd >= 0) {
+            if (!wired_notify(&session, initial_terminal)) result = 3;
+            close(session.event_fd);
+        }
+    }
+#endif
     alarm(0);
     printf("AOA_PROBE_END result=%d\n", result);
     return result;

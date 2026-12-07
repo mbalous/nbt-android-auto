@@ -17,7 +17,8 @@ enum nbt_capture_event {
     NBT_CAPTURE_END_VERSION = 'V',
     NBT_CAPTURE_END_TLS = 'L',
     NBT_CAPTURE_END_PEER_VERIFICATION = 'F',
-    NBT_CAPTURE_END_PEER_EXIT = 'B'
+    NBT_CAPTURE_END_PEER_EXIT = 'B',
+    NBT_CAPTURE_END_UNSUPPORTED = 'I'
 };
 /* One reader and one writer run concurrently. Transfer must bound its waits
  * and use separate buffers/URBs for each direction. Returns 1 on success

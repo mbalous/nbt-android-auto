@@ -38,6 +38,7 @@ static int fake_setup_rc, fake_submit_rc, fake_completion_rc, fake_pending, fake
 static int fake_zlp_failure, fake_abort_no_callback, fake_keep_status_on_abort;
 static int fake_aoa, fake_request_id, fake_request_index, fake_request_size, fake_start_count;
 static int fake_remove_at_identity, fake_signal;
+static int fake_transition, fake_attach_count, fake_detach_count;
 static uint32_t fake_read_pause_ms;
 static int fake_pipe_opens, fake_pipe_closes, fake_reset_count, fake_capture_count, fake_missing_endpoints;
 static int fake_open_failure;
@@ -49,6 +50,7 @@ static void (*fake_callback)(struct usbd_urb*, struct usbd_pipe*, void*);
 static struct usbd_urb* fake_urb;
 static void* fake_context;
 static struct usbd_pipe fake_pipe;
+static struct usbd_device fake_device;
 static struct usbd_desc_node fake_node;
 static usbd_descriptors_t fake_device_desc, fake_in_desc, fake_out_desc;
 static usbd_interface_descriptor_t fake_interface_desc;
@@ -59,6 +61,22 @@ usbd_interface_descriptor_t* usbd_interface_descriptor(struct usbd_device* devic
     (void)device; (void)config; (void)iface; (void)alternate;
     *node = &fake_node;
     return &fake_interface_desc;
+}
+
+int usbd_attach(struct usbd_connection* connection, usbd_device_instance_t* instance, size_t flags,
+                struct usbd_device** device)
+{
+    (void)connection; (void)instance; (void)flags;
+    ++fake_attach_count;
+    *device = &fake_device;
+    return EOK;
+}
+
+int usbd_detach(struct usbd_device* device)
+{
+    (void)device;
+    ++fake_detach_count;
+    return EOK;
 }
 
 usbd_descriptors_t* usbd_parse_descriptors(struct usbd_device* device, struct usbd_desc_node* parent,
@@ -174,6 +192,20 @@ int usbd_io(struct usbd_urb* urb, struct usbd_pipe* pipe,
         pthread_cond_signal(&fake_condition);
     }
     pthread_mutex_unlock(&fake_mutex);
+    if (fake_aoa && fake_request_id == 53 && fake_transition) {
+        usbd_device_instance_t replacement = selected;
+        if (fake_transition != 4) removed(NULL, &selected);
+        replacement.devno = 4;
+        replacement.generation = 2;
+        replacement.ident.vendor = 0x18d1;
+        replacement.ident.device = 0x2d01;
+        if (fake_transition != 5) inserted(NULL, &replacement);
+        if (fake_transition == 3) {
+            replacement.devno = 5;
+            inserted(NULL, &replacement);
+        }
+        if (fake_transition == 2) rc = EIO;
+    }
     if (!rc && !pending && callback)
         callback(urb, pipe, context);
     return rc;
@@ -230,6 +262,7 @@ static void reset_fake(void)
     fake_aoa = fake_request_id = fake_request_index = fake_request_size = fake_start_count = fake_signal = 0;
     fake_remove_at_identity = -1;
     fake_read_pause_ms = 0;
+    fake_transition = fake_attach_count = fake_detach_count = 0;
     fake_alloc_call = fake_alloc_failure = fake_allocated = fake_freed = 0;
     fake_status = USBD_STATUS_CMP;
     fake_actual = 0;
@@ -290,6 +323,65 @@ static void test_transport_open_cleanup(void)
     fake_open_failure = 2;
     require_test(capture_usb_open(&transport, &device, &instance, 16384, removal_snapshot, NULL) == 0 &&
                  fake_pipe_opens == fake_pipe_closes, "second pipe failure closes the first pipe");
+}
+
+static void test_owned_switch(void)
+{
+    struct usbd_device* device;
+    usbd_device_instance_t instance;
+    int scenario;
+    for (scenario = 1; scenario <= 8; ++scenario) {
+        char result;
+        reset_fake();
+        memset(&instance, 0, sizeof(instance));
+        target_bus = instance.path = 1;
+        target_device = instance.devno = 3;
+        target_vendor = instance.ident.vendor = 0x1234;
+        target_product = instance.ident.device = 0x5678;
+        instance.generation = 1;
+        found = gone = competing_accessory = 0;
+        transition_armed = transition_seen = transition_present = 0;
+        observe_accessories = normal_transition = 1;
+        initial_stop = 0;
+        fake_aoa = 1;
+        fake_clock_enabled = 1;
+        fake_clock_seconds = 100;
+        fake_transition = scenario <= 4 ? scenario : 0;
+        if (scenario == 5) fake_status = 0x02000004U;
+        if (scenario == 6) fake_signal = 1;
+        if (scenario == 7) fake_remove_at_identity = 2;
+        if (scenario == 8) fake_transition = 5;
+        inserted(NULL, &instance);
+        device = &fake_device;
+        result = wired_switch_and_attach(NULL, &device, &instance);
+        if (scenario == 1 || scenario == 2) {
+            require_test(!result && fake_attach_count == 1 && fake_detach_count == 1 &&
+                         instance.ident.vendor == 0x18d1 && instance.ident.device == 0x2d01 &&
+                         instance.devno == 4 && fake_start_count == 1,
+                         "START success or unknown outcome observes one fresh accessory on the same connection");
+        } else if (scenario == 3) {
+            require_test(result == NBT_CAPTURE_END_UNKNOWN && !fake_attach_count,
+                         "competing accessory prevents attachment");
+        } else if (scenario == 4) {
+            require_test(result == NBT_CAPTURE_END_TIMEOUT && !fake_attach_count,
+                         "accessory without observed normal removal is not admitted");
+        } else if (scenario == 5) {
+            require_test(result == NBT_CAPTURE_END_UNSUPPORTED && !fake_start_count,
+                         "unsupported protocol does not send START");
+        } else if (scenario == 6) {
+            require_test(result == NBT_CAPTURE_END_CANCELLED && !fake_io_calls,
+                         "cancelled initial attempt does not issue USB requests");
+        } else if (scenario == 7) {
+            require_test(result == NBT_CAPTURE_END_REMOVED && !fake_start_count && !fake_attach_count,
+                         "normal-mode removal before START retires the attempt");
+        } else {
+            require_test(result == NBT_CAPTURE_END_REMOVED && fake_start_count == 1 && !fake_attach_count,
+                         "observed removal without an accessory permits fresh admission");
+        }
+        require_test(fake_allocated == fake_freed, "initial switch releases control resources");
+    }
+    found = gone = competing_accessory = observe_accessories = normal_transition = 0;
+    initial_stop = fake_signal = fake_clock_enabled = 0;
 }
 
 struct event_receiver { int fd; char events[16]; size_t count; int failed; };
@@ -603,6 +695,7 @@ int main(void)
     require_test(waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 6,
                  "unconfirmed abort exits without releasing the callback context");
     test_transport_open_cleanup();
+    test_owned_switch();
     test_competing_accessory();
     test_owned_recovery();
     test_prepare_failures();

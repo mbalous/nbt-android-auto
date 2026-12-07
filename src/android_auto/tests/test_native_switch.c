@@ -26,7 +26,8 @@ static void test_retry_admission(void)
         !usb_session_failed(0, NBT_CAPTURE_END_REMOVED) ||
         usb_session_failed(1, NBT_CAPTURE_END_REMOVED) ||
         usb_session_failed(1, NBT_CAPTURE_END_CANCELLED) ||
-        usb_session_failed(1, NBT_CAPTURE_END_PEER_EXIT)) {
+        usb_session_failed(1, NBT_CAPTURE_END_PEER_EXIT) ||
+        usb_session_failed(1, NBT_CAPTURE_END_UNSUPPORTED)) {
         fprintf(stderr, "unexpected USB session outcome\n");
         exit(1);
     }
@@ -95,9 +96,6 @@ static void test_bounded_inventory(void)
     if (waitpid(-1, &status, WNOHANG) != -1 || errno != ECHILD) exit(1);
     inventory_script(path, "#!/bin/sh\nprintf 'USB 0\\n'\n");
     if (find_phone(&bus, &device) != PHONE_NONE || g_phone_present) exit(1);
-    bus = 0; device = 3; found_v = 0x18d1; found_p = 0x4ee1;
-    inventory_script(path, "#!/bin/sh\nprintf 'USB 0\\nDevice Address : 4\\nVendor : 0x18d1\\nProduct : 0x4ee1\\nClass : 0x00\\n'\n");
-    if (wait_for_accessory(&bus, &device, 0) != 0) exit(1);
     if (saved) {
         setenv("PATH", saved, 1);
         free(saved);
@@ -113,8 +111,8 @@ static void test_readiness_channel(void)
     int p[2];
     int ready = 0;
     char terminal = 0;
-    if (capture_setup_expired(1000, 45999, 0) || !capture_setup_expired(1000, 46000, 0) ||
-        capture_setup_expired(1000, 46000, 1) || !capture_setup_expired(1000, -1, 0)) {
+    if (capture_setup_expired(1000, 60999, 0) || !capture_setup_expired(1000, 61000, 0) ||
+        capture_setup_expired(1000, 61000, 1) || !capture_setup_expired(1000, -1, 0)) {
         fprintf(stderr, "capture startup deadline failed\n");
         exit(1);
     }
