@@ -692,6 +692,11 @@ static int read_capture_events(int fd, int* ready, char* terminal)
     }
 }
 
+static int capture_setup_expired(long long start, long long now, int ready)
+{
+    return !ready && (start < 0 || now < start || now - start >= 45000);
+}
+
 /* ---- phone detection --------------------------------------------------------------------------------------------- */
 
 /* Generic phone detection (any Android phone, no list): every USB device except
@@ -1426,7 +1431,7 @@ int main(int argc, char** argv)
                 }
                 report("connecting", session);
                 {
-                    long long began = ms(), last_hwv = ms(), last_persist = ms();
+                    long long began = ms(), last_hwv = ms(), last_persist = ms(), setup_started = ms();
                     unsigned hwv_restarts = 0;
                     unsigned video_generation = 0;
                     long long last_video_recovery = 0;
@@ -1484,6 +1489,7 @@ int main(int argc, char** argv)
                             }
                             if ((events & 4) && !terminal_event && !ended) {
                                 retry = 1;
+                                setup_started = ms();
                                 report("connecting", session);
                             }
                             if (events & 2) {
@@ -1493,6 +1499,11 @@ int main(int argc, char** argv)
                         }
                         if (ended)
                             break;
+                        if (capture_setup_expired(setup_started, ms(), session_ready)) {
+                            fprintf(stderr, "native_service: capture setup deadline expired\n");
+                            readiness_failed = 1;
+                            break;
+                        }
                         usleep(200000);
                         keep_reported(session);
                         /* "connected, but no picture": nbt_hwvideo gives up (exit 5) when VideoApp never acknowledged the

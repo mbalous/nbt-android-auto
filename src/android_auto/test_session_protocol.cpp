@@ -5,6 +5,7 @@
 #include "aa_session.hpp"
 #include <sys/socket.h>
 #include <sys/select.h>
+#include <fcntl.h>
 #include <signal.h>
 #include <errno.h>
 #include <pthread.h>
@@ -318,7 +319,7 @@ int main() {
     session.setReadyCallback(on_ready, &ready);
     session.setAudioFrameCallback(on_audio, &audio_calls);
     session.setPhoneCallCallback(on_phone, &phone_calls);
-    for (unsigned scenario = 0; scenario < 7; ++scenario) {
+    for (unsigned scenario = 0; scenario < 10; ++scenario) {
         int fd = begin(session);
         switch (scenario) {
         case 0: send_frame(fd, 0, 3, version(1, 0xffff)); break;
@@ -328,6 +329,17 @@ int main() {
         case 4: send_frame(fd, 0, 3, msg(5)); break;
         case 5: send_frame(fd, 9, 3, msg(0)); break;
         case 6: send_frame(fd, 32, 3, msg(0x8001)); break;
+        case 7: {
+            const uint8_t invalid_flags[] = {0, 0x13, 0, 8};
+            send_bytes(fd, Bytes(invalid_flags, invalid_flags + sizeof(invalid_flags)));
+            break;
+        }
+        case 8: {
+            const uint8_t oversized[] = {0, 1, 0, 2, 0, 0x80, 0, 1};
+            send_bytes(fd, Bytes(oversized, oversized + sizeof(oversized)));
+            break;
+        }
+        case 9: send_frame(fd, 0, 2, version()); break;
         }
         expect_closed(session, fd);
         require(session.endReason() == (scenario < 2 ? nbt::AASession::kEndVersionRefused :
@@ -388,6 +400,18 @@ int main() {
         cancelled.stop();
         close(fd);
         require(cancelled.endReason() == nbt::AASession::kEndCancelled, "local stop is distinct from failure");
+    }
+    {
+        int pair[2];
+        require(socketpair(AF_UNIX, SOCK_STREAM, 0, pair) == 0, "high descriptor socketpair");
+        int high = fcntl(pair[0], F_DUPFD, FD_SETSIZE);
+        require(high >= FD_SETSIZE, "allocate descriptor above select limit");
+        close(pair[0]);
+        nbt::AASession bounded;
+        require(bounded.start(high), "start with high descriptor");
+        require(message(receive_frame(pair[1]).data) == 1, "version request before descriptor rejection");
+        expect_closed(bounded, pair[1]);
+        require(bounded.endReason() == nbt::AASession::kEndTransport, "high descriptor fails safely");
     }
     puts("AA_PROTOCOL_NEGATIVE_OK cases=12");
 
