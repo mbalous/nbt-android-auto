@@ -22,6 +22,7 @@
 #include <string.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <time.h>
 #include <dlfcn.h>
 #include "usb_wait.h"
@@ -727,12 +728,15 @@ static int wired_action(void* context, int step) {
     if (wired_guard(context)) return 0;
     if (step == 0) {
         struct usbd_desc_node* node = NULL;
-        usbd_descriptors_t* descriptor = usbd_parse_descriptors(s->device, NULL, USB_DESC_DEVICE, 0, &node);
+        usbd_descriptors_t* descriptor;
         struct usbd_pipe* pipe = NULL;
         struct usbd_urb* urb = NULL;
         unsigned char* buffer = NULL;
         int outcome = 3;
-        int rc = descriptor ? usbd_open_pipe(s->device, descriptor, &pipe) : -1;
+        int rc;
+        alarm(10);
+        descriptor = usbd_parse_descriptors(s->device, NULL, USB_DESC_DEVICE, 0, &node);
+        rc = descriptor ? usbd_open_pipe(s->device, descriptor, &pipe) : -1;
         if (rc == EOK) {
             urb = usbd_alloc_urb(NULL);
             buffer = (unsigned char*)usbd_alloc(256);
@@ -742,6 +746,7 @@ static int wired_action(void* context, int step) {
         if (urb) usbd_free_urb(urb);
         if (buffer) usbd_free(buffer);
         if (pipe) usbd_close_pipe(pipe);
+        alarm(0);
         printf("AA_USB_RECOVERY step=reswitch outcome=%d\n", outcome);
         return 1;
     } else {
@@ -758,7 +763,9 @@ static int wired_action(void* context, int step) {
             if (self) dlclose(self);
             return 0;
         }
+        alarm(10);
         rc = reset_device(s->device);
+        alarm(0);
         printf("AA_USB_RECOVERY step=reset rc=%d\n", rc);
         if (self) dlclose(self);
         return 1;

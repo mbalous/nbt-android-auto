@@ -110,6 +110,11 @@ static void test_readiness_channel(void)
     int p[2];
     int ready = 0;
     char terminal = 0;
+    if (capture_setup_expired(1000, 45999, 0) || !capture_setup_expired(1000, 46000, 0) ||
+        capture_setup_expired(1000, 46000, 1) || !capture_setup_expired(1000, -1, 0)) {
+        fprintf(stderr, "capture startup deadline failed\n");
+        exit(1);
+    }
     if (pipe(p) || fcntl(p[0], F_SETFL, O_NONBLOCK) < 0 ||
         read_capture_events(p[0], &ready, &terminal) != 0 || write(p[1], "R", 1) != 1 ||
         read_capture_events(p[0], &ready, &terminal) != 1 || !ready || terminal ||

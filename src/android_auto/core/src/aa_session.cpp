@@ -698,6 +698,11 @@ bool AASession::readExact(uint8_t* buffer, size_t length, uint32_t deadline_ms) 
         }
         if (need_select) {
             fd_set rf;
+            if (fd >= FD_SETSIZE || (have_wake && wake_pipe_[0] >= FD_SETSIZE)) {
+                printf("[AASession] Socket descriptor exceeds select limit.\n");
+                end_reason_ = kEndTransport;
+                return false;
+            }
             FD_ZERO(&rf);
             FD_SET(fd, &rf);
             int maxfd = fd;
@@ -1469,7 +1474,8 @@ void AASession::sessionLoop() {
         uint8_t flags   = header[1];
         uint16_t length = (static_cast<uint16_t>(header[2]) << 8) | header[3];
         const bool stale = phase == AwaitVersion && flags >= 0x08 && flags <= 0x0f;
-        if (channel >= 32 || length == 0 || ((flags & 0x08) && phase != Ready && !stale) ||
+        if (channel >= 32 || (flags & 0xf0) || length == 0 ||
+            (phase != Ready && !stale && channel != 0) || ((flags & 0x08) && phase != Ready && !stale) ||
             (stale && (++stale_frames > 16 || (stale_bytes += length) > 256u * 1024u))) {
             printf("[AASession] Invalid channel, empty frame or premature encryption.\n");
             break;
@@ -1507,6 +1513,11 @@ void AASession::sessionLoop() {
                          (static_cast<uint32_t>(total_buf[1]) << 16) |
                          (static_cast<uint32_t>(total_buf[2]) << 8)  |
                           static_cast<uint32_t>(total_buf[3]);
+            if (!stale && (total_size > 8u * 1024u * 1024u ||
+                           (phase != Ready && (!total_size || total_size < length)))) {
+                printf("[AASession] Invalid fragment total size.\n");
+                break;
+            }
             if (logit) printf("[AASession] Frame RX (EXTENDED FIRST): Ch=%u, Flags=0x%02X, Len=%u, Total=%u\n",
                    channel, flags, length, total_size);
         } else {
@@ -1545,6 +1556,13 @@ void AASession::sessionLoop() {
 
             // Reassemble fragmented frames per channel
             uint8_t frame_type = flags & 0x03; // 0=MIDDLE, 1=FIRST, 2=LAST, 3=BULK
+            const bool had_fragments = reassembly_total_.find(channel) != reassembly_total_.end();
+            if (phase != Ready && ((frame_type == 1 && had_fragments) ||
+                                   ((frame_type == 0 || frame_type == 2) && !had_fragments) ||
+                                   (frame_type == 3 && had_fragments))) {
+                printf("[AASession] Invalid handshake fragment sequence.\n");
+                break;
+            }
 
             // Bound reassembly memory: a lost LAST fragment or garbage must not grow it forever.
             if (reassembly_[channel].size() + decrypted_chunk.size() > (8u * 1024u * 1024u)) {
@@ -1611,12 +1629,6 @@ void AASession::sessionLoop() {
             }
 
             // Universal Message Dispatcher based on protocol wire captures
-#ifdef NBT_CLUSTER_VIDEO
-            // Complete/decrypted messages only; stock START bookkeeping and
-            // media ACKs still run. Only answered cluster setup/focus is consumed.
-            const int cluster_result=idriver_cluster_receive(this,channel,frame_data.empty()?NULL:&frame_data[0],frame_data.size());
-            if (cluster_result==1) continue;
-#endif
             uint16_t msg_id = frame_data.size() >= 2 ? ((static_cast<uint16_t>(frame_data[0]) << 8) | frame_data[1]) : 0;
             const bool version = channel == 0 && msg_id == 2;
             const bool tls = channel == 0 && msg_id == 3;
@@ -1628,6 +1640,11 @@ void AASession::sessionLoop() {
                 printf("[AASession] Message rejected in current authentication phase.\n");
                 break;
             }
+#ifdef NBT_CLUSTER_VIDEO
+            // Complete/authenticated messages only.
+            const int cluster_result=idriver_cluster_receive(this,channel,frame_data.empty()?NULL:&frame_data[0],frame_data.size());
+            if (cluster_result==1) continue;
+#endif
             noteRxMsg(msg_id);
             g_crumb_stage = 3;
             g_crumb_msg = msg_id;

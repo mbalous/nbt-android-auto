@@ -1639,6 +1639,12 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
             }
         }
         fd_set fds;
+        if (c.socket >= FD_SETSIZE || input >= FD_SETSIZE) {
+            printf("AA_CAPTURE_PUMP_ERROR operation=select_descriptor_limit\n");
+            stop_reason = "socket_select_limit";
+            pump_error = true;
+            break;
+        }
         FD_ZERO(&fds);
         FD_SET(c.socket, &fds);
         if (input >= 0 && !bye_until)
