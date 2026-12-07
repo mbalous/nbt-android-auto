@@ -38,6 +38,7 @@ static int fake_aoa, fake_request_id, fake_request_index, fake_request_size, fak
 static int fake_remove_at_identity, fake_signal;
 static uint32_t fake_read_pause_ms;
 static int fake_pipe_opens, fake_pipe_closes, fake_reset_count, fake_capture_count, fake_missing_endpoints;
+static int fake_open_failure;
 static char fake_capture_events[3];
 static int fake_capture_ready[3];
 static _Uint32t fake_status, fake_actual;
@@ -72,6 +73,7 @@ usbd_descriptors_t* usbd_parse_descriptors(struct usbd_device* device, struct us
 int usbd_open_pipe(struct usbd_device* device, usbd_descriptors_t* desc, struct usbd_pipe** pipe)
 {
     (void)device; (void)desc;
+    if (fake_open_failure) { fake_open_failure = 0; return EIO; }
     ++fake_pipe_opens;
     *pipe = &fake_pipe;
     return EOK;
@@ -226,7 +228,7 @@ static void test_owned_recovery(void)
     usbd_device_instance_t instance;
     int p[2], scenario;
     char fd_text[24], events[16];
-    static const char* const expected[] = {"RSRB", "RSRSD", "RSD", "F", "U"};
+    static const char* const expected[] = {"RSRB", "RSRSD", "RSD", "F", "U", "SRB"};
     memset(&instance, 0, sizeof(instance));
     memset(&fake_in_desc, 0, sizeof(fake_in_desc));
     memset(&fake_out_desc, 0, sizeof(fake_out_desc));
@@ -234,7 +236,7 @@ static void test_owned_recovery(void)
     fake_in_desc.endpoint.bEndpointAddress = 0x81;
     fake_out_desc.endpoint.bEndpointAddress = 0x02;
     fake_in_desc.endpoint.wMaxPacketSize = fake_out_desc.endpoint.wMaxPacketSize = 512;
-    for (scenario = 0; scenario < 5; ++scenario) {
+    for (scenario = 0; scenario < 6; ++scenario) {
         ssize_t n;
         reset_fake();
         found = 1; gone = 0;
@@ -243,10 +245,12 @@ static void test_owned_recovery(void)
         fake_clock_seconds = 100;
         fake_pipe_opens = fake_pipe_closes = fake_reset_count = fake_capture_count = 0;
         fake_missing_endpoints = scenario == 4;
+        fake_open_failure = scenario == 5;
         memset(fake_capture_events, 0, sizeof(fake_capture_events));
         memset(fake_capture_ready, 0, sizeof(fake_capture_ready));
         fake_capture_events[0] = scenario == 3 ? NBT_CAPTURE_END_PEER_VERIFICATION : NBT_CAPTURE_END_TRANSPORT;
         fake_capture_ready[0] = scenario != 3;
+        if (scenario == 5) fake_capture_events[0] = NBT_CAPTURE_END_PEER_EXIT;
         fake_capture_events[1] = scenario == 1 ? NBT_CAPTURE_END_TLS : NBT_CAPTURE_END_PEER_EXIT;
         fake_capture_ready[1] = 1;
         if (scenario == 2) fake_remove_at_identity = 2;
@@ -254,7 +258,8 @@ static void test_owned_recovery(void)
         snprintf(fd_text, sizeof(fd_text), "%d", p[1]);
         require_test(!setenv("NBT_AA_READY_FD", fd_text, 1) && !setenv("NBT_AA_LIVE_FIFO", "fake", 1),
                      "configure fake live capture");
-        require_test(wired_capture(&device, &instance) == (scenario == 0 ? 0 : 3), "capture outcome");
+        require_test(wired_capture(&device, &instance) == (scenario == 0 || scenario == 5 ? 0 : 3),
+                     "capture outcome");
         n = read(p[0], events, sizeof(events));
         require_test(n == (ssize_t)strlen(expected[scenario]) && !memcmp(events, expected[scenario], n),
                      "capture readiness and terminal events");
@@ -272,9 +277,12 @@ static void test_owned_recovery(void)
         else if (scenario == 3)
             require_test(fake_capture_count == 1 && !fake_start_count && !fake_reset_count,
                          "certificate failure never initiates recovery");
-        else
+        else if (scenario == 4)
             require_test(!fake_capture_count && !fake_start_count && !fake_reset_count,
                          "missing endpoints report an unknown terminal event");
+        else
+            require_test(fake_capture_count == 1 && fake_start_count == 1 && !fake_reset_count,
+                         "pipe open failure recovers on the same attached device");
     }
     unsetenv("NBT_AA_READY_FD");
     unsetenv("NBT_AA_LIVE_FIFO");

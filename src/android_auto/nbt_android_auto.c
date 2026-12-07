@@ -610,8 +610,20 @@ static int version_probe(struct usbd_device* device, const usbd_device_instance_
             if (ed->endpoint.bEndpointAddress & USB_ENDPOINT_IN) bin = ed; else bout = ed;
         }
         if (!bin || !bout) break;
-        if (usbd_open_pipe(device, bin, &input) != EOK) { input = NULL; break; }
-        if (usbd_open_pipe(device, bout, &output) != EOK) { output = NULL; break; }
+        if (usbd_open_pipe(device, bin, &input) != EOK) {
+            input = NULL;
+#ifdef NBT_AA_CAPTURE
+            if (inspect_tls == 4 && terminal) *terminal = NBT_CAPTURE_END_TRANSPORT;
+#endif
+            break;
+        }
+        if (usbd_open_pipe(device, bout, &output) != EOK) {
+            output = NULL;
+#ifdef NBT_AA_CAPTURE
+            if (inspect_tls == 4 && terminal) *terminal = NBT_CAPTURE_END_TRANSPORT;
+#endif
+            break;
+        }
 #ifdef NBT_AA_CAPTURE
         if(inspect_tls==4) {
             struct capture_usb c;
