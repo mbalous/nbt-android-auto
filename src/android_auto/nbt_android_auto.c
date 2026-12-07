@@ -61,7 +61,7 @@ static int window_active(void) {
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static usbd_device_instance_t selected;
 static unsigned target_bus, target_device, found, gone;
-static unsigned observe_accessories, competing_accessory;
+static unsigned observe_accessories, competing_device;
 #ifdef NBT_AA_CAPTURE
 static unsigned normal_transition, transition_armed, transition_seen, transition_present;
 static usbd_device_instance_t transition_device;
@@ -79,6 +79,11 @@ static long long monotonic_ms(void) {
     if (clock_gettime(CLOCK_MONOTONIC, &t) != EOK) return -1;
     return (long long)t.tv_sec * 1000 + t.tv_nsec / 1000000;
 }
+static int eligible_device(const usbd_device_instance_t* d) {
+    const unsigned cls = d->ident.dclass;
+    return d->ident.vendor && d->ident.device && d->ident.vendor != 0x2239 && d->ident.vendor != 0x05ac &&
+           cls != 0x01 && cls != 0x02 && cls != 0x03 && cls != 0x08 && cls != 0x09 && cls != 0x0e;
+}
 static void inserted(struct usbd_connection* c, usbd_device_instance_t* d) {
     (void)c;
     if (d->iface != 0) return;
@@ -95,7 +100,9 @@ static void inserted(struct usbd_connection* c, usbd_device_instance_t* d) {
             transition_seen = transition_present = 1;
         } else
 #endif
-        competing_accessory = 1;
+        competing_device = 1;
+    } else if (observe_accessories && eligible_device(d)) {
+        competing_device = 1;
     }
     pthread_mutex_unlock(&lock);
 }
@@ -106,7 +113,7 @@ static void removed(struct usbd_connection* c, usbd_device_instance_t* d) {
     if (normal_transition && transition_present && d->path == transition_device.path &&
         d->devno == transition_device.devno && d->generation == transition_device.generation) {
         transition_present = 0;
-        competing_accessory = 1;
+        competing_device = 1;
     }
 #endif
     if (found && !gone && d->path == selected.path && d->devno == selected.devno &&
@@ -119,7 +126,7 @@ static void removed(struct usbd_connection* c, usbd_device_instance_t* d) {
 static int target_available(void) {
     int available;
     pthread_mutex_lock(&lock);
-    available = found == 1 && !gone && !competing_accessory;
+    available = found == 1 && !gone && !competing_device;
     pthread_mutex_unlock(&lock);
     return available;
 }
@@ -176,7 +183,8 @@ static int identity_request(struct usbd_urb* urb, struct usbd_pipe* pipe, void* 
     printf("AOA_IDENTITY_WRITE_FAILED index=%u expected=%u actual=%u\n", index, size, (unsigned)actual);
     return 0;
 }
-static int aoa_start(struct usbd_urb* urb, struct usbd_pipe* pipe, unsigned char* buffer, int recovery) {
+enum aoa_mode { AOA_DIAGNOSTIC, AOA_RECOVERY, AOA_INITIAL };
+static int aoa_start(struct usbd_urb* urb, struct usbd_pipe* pipe, unsigned char* buffer, enum aoa_mode mode) {
     _Uint32t actual, request_status;
     unsigned protocol, i;
     int result = 3;
@@ -197,20 +205,20 @@ static int aoa_start(struct usbd_urb* urb, struct usbd_pipe* pipe, unsigned char
     for (i = 0; i < 6; ++i) {
         size_t size = strlen(identity[i]) + 1;
 #ifdef NBT_AA_CAPTURE
-        if (recovery && capture_cancelled()) return 3;
+        if (mode != AOA_DIAGNOSTIC && capture_cancelled()) return 3;
 #else
-        (void)recovery;
+        (void)mode;
 #endif
         if (!target_available()) return 3;
         memcpy(buffer, identity[i], size);
         if (!identity_request(urb, pipe, buffer, i, size)) return 3;
     }
 #ifdef NBT_AA_CAPTURE
-    if (recovery && capture_cancelled()) return 3;
-    if (recovery == 2) {
+    if (mode != AOA_DIAGNOSTIC && capture_cancelled()) return 3;
+    if (mode == AOA_INITIAL) {
         int permitted;
         pthread_mutex_lock(&lock);
-        permitted = found == 1 && !gone && !competing_accessory && normal_transition;
+        permitted = found == 1 && !gone && !competing_device && normal_transition;
         if (permitted) transition_armed = 1;
         pthread_mutex_unlock(&lock);
         if (!permitted) return 3;
@@ -416,7 +424,7 @@ static char wired_guard(void* context) {
     if (capture_cancelled()) return NBT_CAPTURE_END_CANCELLED;
     pthread_mutex_lock(&lock);
     removed = gone;
-    ambiguous = found != 1 || competing_accessory;
+    ambiguous = found != 1 || competing_device;
     pthread_mutex_unlock(&lock);
     if (removed) return NBT_CAPTURE_END_REMOVED;
     return ambiguous ? NBT_CAPTURE_END_UNKNOWN : 0;
@@ -458,7 +466,7 @@ static int wired_action(void* context, int step) {
             urb = usbd_alloc_urb(NULL);
             buffer = (unsigned char*)usbd_alloc(256);
             if (urb && buffer && !wired_guard(context))
-                outcome = aoa_start(urb, pipe, buffer, 1);
+                outcome = aoa_start(urb, pipe, buffer, AOA_RECOVERY);
         } else pipe = NULL;
         if (urb) usbd_free_urb(urb);
         if (buffer) usbd_free(buffer);
@@ -564,7 +572,7 @@ static char wired_switch_and_attach(struct usbd_connection* connection, struct u
     }
     urb = usbd_alloc_urb(NULL);
     buffer = (unsigned char*)usbd_alloc(256);
-    if (urb && buffer) outcome = aoa_start(urb, pipe, buffer, 2);
+    if (urb && buffer) outcome = aoa_start(urb, pipe, buffer, AOA_INITIAL);
     if (urb) usbd_free_urb(urb);
     if (buffer) usbd_free(buffer);
     usbd_close_pipe(pipe);
@@ -593,7 +601,7 @@ static char wired_switch_and_attach(struct usbd_connection* connection, struct u
         if (capture_cancelled()) return NBT_CAPTURE_END_CANCELLED;
         if (now < start) return NBT_CAPTURE_END_UNKNOWN;
         pthread_mutex_lock(&lock);
-        ambiguous = competing_accessory || found != 1;
+        ambiguous = competing_device || found != 1;
         removed = gone;
         ready = !ambiguous && now - start < 10000 && removed && transition_seen && transition_present;
         if (ready) {
@@ -747,8 +755,7 @@ int main(int argc, char** argv) {
 #ifdef NBT_AA_CAPTURE
     observe_accessories = inspecting >= 4;
     normal_transition = inspecting == 5;
-    if (normal_transition) ident.vendor = USBD_CONNECT_WILDCARD;
-    if (observe_accessories) ident.device = USBD_CONNECT_WILDCARD;
+    if (observe_accessories) ident.vendor = ident.device = USBD_CONNECT_WILDCARD;
 #endif
     ident.dclass = ident.subclass = ident.protocol = USBD_CONNECT_WILDCARD;
     callbacks.nentries = _USBDI_NFUNCS; callbacks.insertion = inserted; callbacks.removal = removed;
@@ -759,7 +766,7 @@ int main(int argc, char** argv) {
         if (rc != EOK) { printf("AOA_CONNECT_FAILED code=%d\n", rc); break; }
         sleep(1);
         pthread_mutex_lock(&lock);
-        matches = found; removed_already = gone; ambiguous = competing_accessory; instance = selected;
+        matches = found; removed_already = gone; ambiguous = competing_device; instance = selected;
         pthread_mutex_unlock(&lock);
         if (matches != 1 || removed_already || ambiguous) {
             printf("AOA_TARGET_REFUSED matches=%u removed=%u competing=%u expected=%04x:%04x bus=%u device=%u\n",
@@ -807,7 +814,7 @@ int main(int argc, char** argv) {
         urb = usbd_alloc_urb(NULL); buffer = (unsigned char*)usbd_alloc(256);
         if (!urb || !buffer) break;
         if (switching) {
-            result = aoa_start(urb, pipe, buffer, 0);
+            result = aoa_start(urb, pipe, buffer, AOA_DIAGNOSTIC);
             break;
         }
         if (!request(urb, pipe, buffer, 51, 0, 2, 1, &actual, &request_status) || actual != 2) {
