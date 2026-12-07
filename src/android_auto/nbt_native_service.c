@@ -746,6 +746,12 @@ static int usb_retry_blocked(int* failed, int type, int phone_present)
     return 1;
 }
 
+static int usb_session_failed(int capture_ended, char terminal)
+{
+    return !capture_ended || (terminal != NBT_CAPTURE_END_CANCELLED && terminal != NBT_CAPTURE_END_REMOVED &&
+                              terminal != NBT_CAPTURE_END_PEER_EXIT);
+}
+
 static int read_usb_inventory(char* output, size_t capacity)
 {
     int p[2], status = 0, ok = 0, eof = 0;
@@ -1506,6 +1512,8 @@ int main(int argc, char** argv)
                             plog_line("session still running%s", 0, session);
                         }
                     }
+                    if (!stopping)
+                        retry = usb_session_failed(ended == &capture, terminal_event);
                     if (recovery_failed) {
                         snprintf(detail, sizeof(detail), "video recovery failed generation=%u", video_generation);
                     } else if (readiness_failed) {
@@ -1520,10 +1528,6 @@ int main(int argc, char** argv)
                             outcome = "signal";
                             code = WTERMSIG(ended->status);
                         }
-                        if (ended == &capture && (terminal_event == NBT_CAPTURE_END_CANCELLED ||
-                                                  terminal_event == NBT_CAPTURE_END_REMOVED ||
-                                                  terminal_event == NBT_CAPTURE_END_PEER_EXIT))
-                            retry = 0;
                         if (terminal_event)
                             printf("AA_CAPTURE_OUTCOME event=%c authenticated=%d\n", terminal_event, session_ready);
                         snprintf(detail, sizeof(detail), "%s ended after %llds, pid=%ld %s=%d",
