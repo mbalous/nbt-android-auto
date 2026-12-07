@@ -183,6 +183,7 @@ static void test_peer_pin(void) {
             mode,ok,server_result,crypt.isHandshakeComplete(),crypt.lastError());
         require(mode == 0 || mode == 3 || mode == 6 || mode == 9 ? ok && !server_result && crypt.isHandshakeComplete() :
             !ok && !crypt.isHandshakeComplete(),"pin/chain enforcement");
+        require(crypt.peerVerificationFailed() == !ok, "peer verification failure classified");
         release(server); free(carrier);
     }
     const char* invalid[] = {"sha256:","sha256:00", "sha256:zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"};

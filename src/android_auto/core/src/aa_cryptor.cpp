@@ -85,11 +85,12 @@ struct AACryptor::State {
     }
 };
 
-AACryptor::AACryptor() : state_(NULL) { error_[0] = 0; }
+AACryptor::AACryptor() : state_(NULL), error_code_(0) { error_[0] = 0; }
 AACryptor::~AACryptor() { cleanup(); }
 void AACryptor::cleanup() { delete state_; state_ = NULL; }
 bool AACryptor::failure(const char* operation, int code) {
     char detail[128];
+    error_code_ = code;
     mbedtls_strerror(code, detail, sizeof(detail));
     snprintf(error_, sizeof(error_), "%s: %d %s", operation, code, detail);
     if (state_) { state_->failed = true; state_->complete = false; }
@@ -97,7 +98,7 @@ bool AACryptor::failure(const char* operation, int code) {
 }
 
 bool AACryptor::init() {
-    cleanup(); error_[0] = 0;
+    cleanup(); error_[0] = 0; error_code_ = 0;
     const char* cert = getenv("NBT_AA_TLS_CERT");
     const char* key = getenv("NBT_AA_TLS_KEY");
     const char* ca = getenv("NBT_AA_TLS_CA");
@@ -168,6 +169,7 @@ bool AACryptor::init() {
     return true;
 }
 
+bool AACryptor::peerVerificationFailed() const { return error_code_ == MBEDTLS_ERR_X509_CERT_VERIFY_FAILED; }
 bool AACryptor::isHandshakeComplete() const { return state_ && state_->complete && !state_->failed; }
 size_t AACryptor::pendingOut() const { return state_ ? state_->output.size() : 0; }
 bool AACryptor::feed(const uint8_t* data, size_t n) {

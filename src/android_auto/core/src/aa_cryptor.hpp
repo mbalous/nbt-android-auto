@@ -21,11 +21,13 @@ public:
     bool encrypt(const uint8_t* data, size_t n, std::vector<uint8_t>& out);
     bool decrypt(const uint8_t* data, size_t n, std::vector<uint8_t>& out);
     const char* lastError() const { return error_; }
+    bool peerVerificationFailed() const;
     size_t pendingOut() const;
 private:
     struct State;
     State* state_;
     char error_[192];
+    int error_code_;
     bool failure(const char* operation, int code);
     bool feed(const uint8_t* data, size_t n);
     bool handshake(std::vector<uint8_t>& out);

@@ -13,7 +13,7 @@ class AASession {
 public:
     enum EndReason {
         kEndUnknown, kEndCancelled, kEndTransport, kEndTimeout,
-        kEndProtocol, kEndVersionRefused, kEndTls, kEndPeerExit
+        kEndProtocol, kEndVersionRefused, kEndTls, kEndPeerVerification, kEndPeerExit
     };
     AASession() : token(0) { pthread_mutex_init(&mutex, 0); }
     ~AASession() { pthread_mutex_destroy(&mutex); }
