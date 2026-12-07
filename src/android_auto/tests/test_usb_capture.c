@@ -24,6 +24,7 @@ static int fake_clock_gettime(clockid_t id, struct timespec* value)
 #define main nbt_android_auto_main
 #include "../nbt_android_auto.c"
 #undef main
+#include "../usb_capture_transport.c"
 #undef clock_gettime
 
 struct usbd_urb { int unused; };
@@ -40,6 +41,7 @@ static int fake_remove_at_identity, fake_signal;
 static uint32_t fake_read_pause_ms;
 static int fake_pipe_opens, fake_pipe_closes, fake_reset_count, fake_capture_count, fake_missing_endpoints;
 static int fake_open_failure;
+static int fake_alloc_call, fake_alloc_failure, fake_allocated, fake_freed;
 static char fake_capture_events[3];
 static int fake_capture_ready[3];
 static _Uint32t fake_status, fake_actual;
@@ -74,7 +76,7 @@ usbd_descriptors_t* usbd_parse_descriptors(struct usbd_device* device, struct us
 int usbd_open_pipe(struct usbd_device* device, usbd_descriptors_t* desc, struct usbd_pipe** pipe)
 {
     (void)device; (void)desc;
-    if (fake_open_failure) { fake_open_failure = 0; return EIO; }
+    if (fake_open_failure && --fake_open_failure == 0) return EIO;
     ++fake_pipe_opens;
     *pipe = &fake_pipe;
     return EOK;
@@ -89,13 +91,24 @@ int usbd_close_pipe(struct usbd_pipe* pipe)
 
 struct usbd_urb* usbd_alloc_urb(struct usbd_urb* unused)
 {
+    struct usbd_urb* result;
     (void)unused;
-    return (struct usbd_urb*)malloc(sizeof(struct usbd_urb));
+    if (++fake_alloc_call == fake_alloc_failure) return NULL;
+    result = (struct usbd_urb*)malloc(sizeof(struct usbd_urb));
+    if (result) ++fake_allocated;
+    return result;
 }
 
-struct usbd_urb* usbd_free_urb(struct usbd_urb* urb) { free(urb); return NULL; }
-void* usbd_alloc(size_t size) { return malloc(size); }
-void usbd_free(void* memory) { free(memory); }
+struct usbd_urb* usbd_free_urb(struct usbd_urb* urb) { if (urb) ++fake_freed; free(urb); return NULL; }
+void* usbd_alloc(size_t size)
+{
+    void* result;
+    if (++fake_alloc_call == fake_alloc_failure) return NULL;
+    result = malloc(size);
+    if (result) ++fake_allocated;
+    return result;
+}
+void usbd_free(void* memory) { if (memory) ++fake_freed; free(memory); }
 
 int usbd_reset_device(struct usbd_device* device)
 {
@@ -217,6 +230,7 @@ static void reset_fake(void)
     fake_aoa = fake_request_id = fake_request_index = fake_request_size = fake_start_count = fake_signal = 0;
     fake_remove_at_identity = -1;
     fake_read_pause_ms = 0;
+    fake_alloc_call = fake_alloc_failure = fake_allocated = fake_freed = 0;
     fake_status = USBD_STATUS_CMP;
     fake_actual = 0;
 }
@@ -245,6 +259,37 @@ static void test_competing_accessory(void)
     removed(NULL, &competitor);
     require_test(!target_available(), "competing accessory remains ambiguous after removal");
     found = gone = competing_accessory = observe_accessories = 0;
+}
+
+static void test_transport_open_cleanup(void)
+{
+    struct capture_usb transport;
+    struct usbd_device device;
+    usbd_device_instance_t instance;
+    int failure;
+    memset(&instance, 0, sizeof(instance));
+    memset(&fake_in_desc, 0, sizeof(fake_in_desc));
+    memset(&fake_out_desc, 0, sizeof(fake_out_desc));
+    fake_in_desc.endpoint.bmAttributes = fake_out_desc.endpoint.bmAttributes = USB_ATTRIB_BULK;
+    fake_in_desc.endpoint.bEndpointAddress = 0x81;
+    fake_out_desc.endpoint.bEndpointAddress = 0x02;
+    fake_in_desc.endpoint.wMaxPacketSize = fake_out_desc.endpoint.wMaxPacketSize = 512;
+    fake_missing_endpoints = 0;
+    for (failure = 1; failure <= 4; ++failure) {
+        reset_fake();
+        fake_pipe_opens = fake_pipe_closes = fake_open_failure = 0;
+        fake_alloc_failure = failure;
+        require_test(capture_usb_open(&transport, &device, &instance, 16384, removal_snapshot, NULL) == -1,
+                     "allocation failure rejects transport");
+        capture_usb_close(&transport);
+        require_test(fake_allocated == fake_freed && fake_pipe_opens == fake_pipe_closes,
+                     "partial transport initialization is released once");
+    }
+    reset_fake();
+    fake_pipe_opens = fake_pipe_closes = 0;
+    fake_open_failure = 2;
+    require_test(capture_usb_open(&transport, &device, &instance, 16384, removal_snapshot, NULL) == 0 &&
+                 fake_pipe_opens == fake_pipe_closes, "second pipe failure closes the first pipe");
 }
 
 struct event_receiver { int fd; char events[16]; size_t count; int failed; };
@@ -436,6 +481,7 @@ int main(void)
                  "cancellation forbids START");
     found = gone = 0;
     memset(&c, 0, sizeof(c));
+    c.removal_snapshot = removal_snapshot;
     c.urb[1] = &urb;
     c.pipe[1] = &pipe;
     c.dma[1] = dma;
@@ -556,6 +602,7 @@ int main(void)
     }
     require_test(waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 6,
                  "unconfirmed abort exits without releasing the callback context");
+    test_transport_open_cleanup();
     test_competing_accessory();
     test_owned_recovery();
     test_prepare_failures();

@@ -6,7 +6,7 @@ SOURCE = Path(__file__).resolve().parents[1] / "src/android_auto"
 
 
 def add_usb_headers(files, directory):
-    pending = ["nbt_android_auto.c"]
+    pending = ["nbt_android_auto.c", "usb_capture_transport.c"]
     seen = set()
     while pending:
         name = pending.pop()

@@ -27,9 +27,7 @@
 #include <time.h>
 #include <dlfcn.h>
 #include "usb_wait.h"
-#include "usb_zlp_policy.h"
-#include "usb_transfer_lifecycle.h"
-#include "usb_transport_diag.h"
+#include "usb_capture_transport.h"
 #include "aoa_reenumeration.h"
 #ifdef NBT_AA_CAPTURE
 #include "aa_video_capture.h"
@@ -74,10 +72,6 @@ static long long monotonic_ms(void) {
     struct timespec t;
     if (clock_gettime(CLOCK_MONOTONIC, &t) != EOK) return -1;
     return (long long)t.tv_sec * 1000 + t.tv_nsec / 1000000;
-}
-static const char* capture_session_id(void) {
-    const char* id = getenv("NBT_AA_VIDEO_SESSION");
-    return id && *id ? id : "none";
 }
 static void inserted(struct usbd_connection* c, usbd_device_instance_t* d) {
     (void)c;
@@ -210,329 +204,37 @@ static int version_response(const unsigned char* b, unsigned n, int verbose) {
     if (verbose) printf("AA_VERSION_RESPONSE major=%u minor=%u status=%u\n", major, minor, status);
     return major == 1 && status == 0;
 }
-struct completion {
-    struct usb_wait wait;
-    int rc;
-    _Uint32t status, actual;
-    void (*observe_callback)(void*, int);
-    void* observe_context;
-    int input;
-};
-static void completed(struct usbd_urb* urb, struct usbd_pipe* pipe, void* context) {
-    struct completion* c = (struct completion*)context;
-    (void)pipe;
-    pthread_mutex_lock(&c->wait.mutex);
-    c->rc = usbd_urb_status(urb, &c->status, &c->actual);
-    if (c->observe_callback)
-        c->observe_callback(c->observe_context, c->input);
-    usb_wait_done_locked(&c->wait);
-    pthread_mutex_unlock(&c->wait.mutex);
-}
-static int await_completion(struct completion* c, unsigned milliseconds) {
-    return usb_wait_await(&c->wait, milliseconds);
-}
-static int bulk_stopping(void* context) {
-    return usb_transfer_is_stopping((struct usb_transfer_lifecycle*)context);
-}
-static int await_bulk_completion(struct completion* c, unsigned milliseconds,
-                                 struct usb_transfer_lifecycle* lifecycle) {
-    if (!lifecycle)
-        return await_completion(c, milliseconds);
-    return usb_wait_await_cancellable(&c->wait, milliseconds, bulk_stopping, lifecycle);
-}
-struct bulk_submit {
-    struct usbd_urb* urb;
-    struct usbd_pipe* pipe;
-    unsigned char* buffer;
-    unsigned size;
-    int input;
-    unsigned timeout_ms;
-    struct completion* completion;
-    unsigned* phase;
-};
-static int submit_bulk(void* context) {
-    struct bulk_submit* s = (struct bulk_submit*)context;
-    int rc = usbd_setup_bulk(s->urb, s->input ? URB_DIR_IN | URB_SHORT_XFER_OK : URB_DIR_OUT,
-                             s->buffer, s->size);
-    if (s->phase)
-        *s->phase = rc == EOK ? USB_TRANSFER_PHASE_SUBMIT : USB_TRANSFER_PHASE_SETUP;
-    if (rc == EOK) {
-        rc = usbd_io(s->urb, s->pipe, completed, s->completion, s->timeout_ms);
-        if (s->phase && rc == EOK)
-            *s->phase = USB_TRANSFER_PHASE_CALLBACK;
-    }
-    return rc;
-}
-/* timeout_ms: usbd_io timeout of the transfer; the completion is awaited 1 s longer (2000 everywhere, except the session's
- * bulk IN reads, see capture_transfer) */
-static int bulk_transfer_t(struct usbd_urb* urb, struct usbd_pipe* pipe, unsigned char* buffer,
-                         unsigned size, int input, _Uint32t* status, _Uint32t* actual,
-                         int* completion_rc, unsigned timeout_ms,
-                         struct usb_transfer_lifecycle* lifecycle, unsigned* phase,
-                         void (*observe_callback)(void*, int), void* observe_context) {
-    struct completion c;
-    struct bulk_submit submit;
-    int rc, waited;
-    memset(&c, 0, sizeof(c));
-    c.observe_callback = observe_callback;
-    c.observe_context = observe_context;
-    c.input = input;
-    if (phase)
-        *phase = USB_TRANSFER_PHASE_INIT;
-    rc = usb_wait_init(&c.wait);
-    if (rc) {
-        *status = 0; *actual = 0; *completion_rc = -1;
-        printf("AA_BULK_COMPLETION_INIT_FAILED rc=%d\n", rc);
-        return rc;
-    }
-    submit.urb = urb; submit.pipe = pipe; submit.buffer = buffer; submit.size = size;
-    submit.input = input; submit.timeout_ms = timeout_ms; submit.completion = &c; submit.phase = phase;
-    rc = lifecycle ? usb_transfer_submit_guarded(lifecycle, input, submit_bulk, &submit) : submit_bulk(&submit);
-    if (rc == EOK) waited = await_bulk_completion(&c, timeout_ms + 1000, lifecycle);
-    else waited = 0;
-    if (rc == EOK && waited != 1) {
-        int abort_owned = !lifecycle || usb_transfer_claim_abort(lifecycle, input);
-        printf("AA_BULK_WAIT_END session=%s direction=%s cause=%s abort_owned=%d retry=0 uptime_ms=%lld\n",
-               capture_session_id(), input ? "IN" : "OUT", waited == -ECANCELED ? "cancelled" :
-               waited == 0 ? "callback_timeout" : "wait_error", abort_owned, monotonic_ms());
-        if (abort_owned)
-            printf("AA_BULK_ABORT direction=%s initiator=wait rc=%d uptime_ms=%lld\n",
-                   input ? "IN" : "OUT", usbd_abort_pipe(pipe), monotonic_ms());
-        if (await_completion(&c, 1000) != 1) {
-            /* Do not free buffers/URBs still referenced by the USB callback. */
-            puts("AA_BULK_ABORT_UNCONFIRMED_EXITING_NO_RETRY");
-            _exit(6);
-        }
-        if (waited == -ECANCELED && c.rc != EINTR
-#ifdef USBD_STATUS_ABORTED
-            && !(c.rc == EOK && (c.status & USBD_URB_STATUS_MASK) == USBD_STATUS_ABORTED)
-#endif
-           )
-            rc = EOK; /* Preserve the callback result for attribution and diagnostics. */
-        else
-            rc = waited < 0 ? -waited : ETIMEDOUT;
-    }
-    if (lifecycle && rc != USB_TRANSFER_STOPPED)
-        usb_transfer_finished(lifecycle, input);
-    if (phase && waited == 1 && c.wait.done)
-        *phase = USB_TRANSFER_PHASE_COMPLETE;
-    *status = c.status; *actual = c.actual;
-    *completion_rc = c.wait.done ? c.rc : -1;
-    usb_wait_destroy(&c.wait);
-    return rc;
-}
-static int bulk_transfer(struct usbd_urb* urb, struct usbd_pipe* pipe, unsigned char* buffer,
-                         unsigned size, int input, _Uint32t* status, _Uint32t* actual) {
-    int completion_rc;
-    int rc = bulk_transfer_t(urb, pipe, buffer, size, input, status, actual, &completion_rc, 2000, 0, 0, 0, 0);
-    return rc == EOK ? completion_rc : rc;
-}
 static void* signal_test_completion(void* context) {
-    struct completion* c = (struct completion*)context;
+    struct usb_wait* wait = (struct usb_wait*)context;
     usleep(10000);
-    usb_wait_signal(&c->wait);
+    usb_wait_signal(wait);
     return NULL;
 }
 #ifdef NBT_AA_CAPTURE
-struct capture_usb {
-    struct usbd_urb* urb[2];
-    struct usbd_pipe* pipe[2];
-    unsigned char* dma[2];
-    unsigned capacity[2];
-    unsigned out_max_packet;
-    struct usb_transfer_lifecycle lifecycle;
-    pthread_mutex_t diagnostics_mutex;
-    int clean_shutdown;
-    struct usb_transfer_diag diagnostics[2];
-    struct usb_transfer_observation observation[2];
-};
-static void capture_callback_observed(void* context, int input) {
-    struct capture_usb* c = (struct capture_usb*)context;
-    pthread_mutex_lock(&c->diagnostics_mutex);
-    usb_observation_callback(&c->observation[input]);
-    pthread_mutex_unlock(&c->diagnostics_mutex);
-}
-static unsigned removal_snapshot(long long* at_ms) {
+static unsigned removal_snapshot(void* context, long long* at_ms) {
     unsigned seen;
+    (void)context;
     pthread_mutex_lock(&lock);
     seen = gone;
     *at_ms = removed_at_ms;
     pthread_mutex_unlock(&lock);
     return seen;
 }
-static int capture_transfer(void* context,int input,unsigned char* data,unsigned* size) {
-    struct capture_usb* c=(struct capture_usb*)context;
-    _Uint32t status=0,actual=0;int rc,completion_rc,interrupted,ok;
-    unsigned phase = USB_TRANSFER_PHASE_NONE;
-    unsigned requested = *size;
-    long long began_ms = monotonic_ms();
-    if (input < 0 || input > 1 || !*size || *size > c->capacity[input]) {
-        printf("AA_USB_CAPTURE_BAD_REQUEST direction=%d requested=%u\n", input, *size);
-        return 0;
-    }
-    if(!input)memcpy(c->dma[0],data,*size);
-    pthread_mutex_lock(&c->diagnostics_mutex);
-    usb_observation_begin(&c->observation[input], began_ms);
-    pthread_mutex_unlock(&c->diagnostics_mutex);
-    /* A 10 s IN wait tolerates brief pauses and leaves room below the supervisor's 15 s watchdog for
-     * the 1 s callback grace, 1 s abort grace and 2 s socket handoff. */
-    rc=bulk_transfer_t(c->urb[input],c->pipe[input],c->dma[input],*size,input,&status,&actual,
-                       &completion_rc,input?10000:2000,&c->lifecycle,&phase,capture_callback_observed,c);
-    {
-        const long long ended_ms = monotonic_ms();
-        const unsigned elapsed_ms = began_ms >= 0 && ended_ms >= began_ms ? (unsigned)(ended_ms - began_ms) : 0;
-        ok = rc == EOK && completion_rc == EOK &&
-             (status & USBD_URB_STATUS_MASK) == USBD_STATUS_CMP &&
-             actual <= requested && (input || actual == requested);
-        pthread_mutex_lock(&c->diagnostics_mutex);
-        interrupted = !ok && usb_observation_interrupted(&c->observation[input], c->clean_shutdown,
-                                                        rc, USB_TRANSFER_STOPPED, ECANCELED);
-        usb_transfer_diag_record(&c->diagnostics[input], ok || interrupted, phase, requested, actual,
-                                 elapsed_ms, rc, completion_rc, status);
-        if (interrupted)
-            c->diagnostics[input].interruptions = usb_diag_saturate_add(c->diagnostics[input].interruptions);
-        c->observation[input].in_flight = 0;
-        pthread_mutex_unlock(&c->diagnostics_mutex);
-    }
-    if(!ok){
-        const long long failed_at_ms = monotonic_ms();
-        long long removal_ms;
-        unsigned removal_seen = removal_snapshot(&removal_ms);
-        printf("AA_USB_%s_%s session=%s rc=%d status=%08x bytes=%u completion_rc=%d requested=%u "
-               "phase=%u submitted=%d callback=%d class=%s actual_valid=%d retry=0 "
-               "elapsed_ms=%lld uptime_ms=%lld removal_seen=%u removal_ms=%lld\n",
-               input?"IN":"OUT",interrupted?"INTERRUPTED_OUTCOME_UNKNOWN":"FAILED",
-               capture_session_id(),rc,(unsigned)status,(unsigned)actual,completion_rc,*size,phase,
-               phase >= USB_TRANSFER_PHASE_CALLBACK,completion_rc != -1,
-               usb_diag_status_class(completion_rc, status), completion_rc == EOK,
-               began_ms >= 0 && failed_at_ms >= began_ms ? failed_at_ms - began_ms : -1,
-               failed_at_ms,removal_seen,removal_ms);
-        return 0;
-    }
-    if(input)memcpy(data,c->dma[1],actual);
-    else if (usb_out_needs_zlp(actual, c->out_max_packet)) {
-        /* A packet-aligned bulk OUT transfer needs a ZLP so the phone's gadget read terminates. */
-        _Uint32t zlp_status = 0, zlp_actual = 0;
-        int zlp_completion_rc;
-        unsigned zlp_phase = USB_TRANSFER_PHASE_NONE;
-        pthread_mutex_lock(&c->diagnostics_mutex);
-        usb_observation_begin(&c->observation[0], monotonic_ms());
-        pthread_mutex_unlock(&c->diagnostics_mutex);
-        int zlp_rc = bulk_transfer_t(c->urb[0], c->pipe[0], c->dma[0], 0, 0,
-                                     &zlp_status, &zlp_actual, &zlp_completion_rc, 2000, &c->lifecycle, &zlp_phase,
-                                     capture_callback_observed, c);
-        const int zlp_ok = usb_zlp_succeeded(zlp_rc, zlp_completion_rc, zlp_status,
-                                             USBD_URB_STATUS_MASK, USBD_STATUS_CMP, zlp_actual);
-        pthread_mutex_lock(&c->diagnostics_mutex);
-        interrupted = !zlp_ok && usb_observation_interrupted(&c->observation[0], c->clean_shutdown,
-                                                            zlp_rc, USB_TRANSFER_STOPPED, ECANCELED);
-        usb_transfer_diag_zlp(&c->diagnostics[0], zlp_ok || interrupted);
-        if (interrupted)
-            c->diagnostics[0].interruptions = usb_diag_saturate_add(c->diagnostics[0].interruptions);
-        c->observation[0].in_flight = 0;
-        pthread_mutex_unlock(&c->diagnostics_mutex);
-        if (!zlp_ok) {
-            const long long failed_at_ms = monotonic_ms();
-            long long removal_ms;
-            unsigned removal_seen = removal_snapshot(&removal_ms);
-            printf("AA_USB_OUT_%s session=%s rc=%d status=%08x bytes=%u completion_rc=%d requested=0 "
-                   "phase=%u submitted=%d callback=%d class=%s actual_valid=%d retry=0 "
-                   "uptime_ms=%lld removal_seen=%u removal_ms=%lld\n",
-                   interrupted ? "INTERRUPTED_OUTCOME_UNKNOWN" : "FAILED",
-                   capture_session_id(),zlp_rc, (unsigned)zlp_status, (unsigned)zlp_actual, zlp_completion_rc,
-                   zlp_phase,zlp_phase >= USB_TRANSFER_PHASE_CALLBACK,zlp_completion_rc != -1,
-                   usb_diag_status_class(zlp_completion_rc, zlp_status), zlp_completion_rc == EOK,
-                   failed_at_ms, removal_seen, removal_ms);
-            return 0;
-        }
-    }
-    *size=actual;return 1;
-}
-static void capture_cancel(void* context, int clean_shutdown) {
-    struct capture_usb* c = (struct capture_usb*)context;
-    unsigned active;
-    int rc;
-    pthread_mutex_lock(&c->diagnostics_mutex);
-    c->clean_shutdown = clean_shutdown;
-    if (clean_shutdown) {
-        usb_observation_cancel(&c->observation[0]);
-        usb_observation_cancel(&c->observation[1]);
-    }
-    pthread_mutex_unlock(&c->diagnostics_mutex);
-    active = usb_transfer_cancel(&c->lifecycle);
-    pthread_mutex_lock(&c->diagnostics_mutex);
-    if (clean_shutdown && (active & 1))
-        usb_observation_cancel(&c->observation[0]);
-    if (clean_shutdown && (active & 2))
-        usb_observation_cancel(&c->observation[1]);
-    pthread_mutex_unlock(&c->diagnostics_mutex);
-    if (active & 1) {
-        rc = usbd_abort_pipe(c->pipe[0]);
-        printf("AA_USB_CANCEL direction=OUT initiator=shutdown rc=%d uptime_ms=%lld\n", rc, monotonic_ms());
-        if (rc != EOK) {
-            pthread_mutex_lock(&c->diagnostics_mutex);
-            c->diagnostics[0].abort_failures = usb_diag_saturate_add(c->diagnostics[0].abort_failures);
-            pthread_mutex_unlock(&c->diagnostics_mutex);
-        }
-    }
-    if (active & 2) {
-        rc = usbd_abort_pipe(c->pipe[1]);
-        printf("AA_USB_CANCEL direction=IN initiator=shutdown rc=%d uptime_ms=%lld\n", rc, monotonic_ms());
-        if (rc != EOK) {
-            pthread_mutex_lock(&c->diagnostics_mutex);
-            c->diagnostics[1].abort_failures = usb_diag_saturate_add(c->diagnostics[1].abort_failures);
-            pthread_mutex_unlock(&c->diagnostics_mutex);
-        }
-    }
-}
-static void capture_diagnostics(struct capture_usb* c, const char* kind) {
-    struct usb_transfer_diag diagnostics[2];
-    struct usb_transfer_observation observations[2];
-    const long long now = monotonic_ms();
-    int i;
-    pthread_mutex_lock(&c->diagnostics_mutex);
-    memcpy(diagnostics, c->diagnostics, sizeof(diagnostics));
-    memcpy(observations, c->observation, sizeof(observations));
-    pthread_mutex_unlock(&c->diagnostics_mutex);
-    for (i = 0; i < 2; ++i) {
-        const struct usb_transfer_diag* d = &diagnostics[i];
-        const long long in_flight_ms = observations[i].in_flight && observations[i].started_ms >= 0 &&
-                                      now >= observations[i].started_ms ? now - observations[i].started_ms : -1;
-        printf("AA_USB_TRANSPORT_%s session=%s direction=%s attempts=%llu bytes_requested=%llu bytes_actual=%llu "
-               "failures=%u interruptions=%u abort_failures=%u zlp_attempts=%u zlp_failures=%u max_request=%u max_actual=%u "
-               "max_elapsed_ms=%u in_flight_ms=%lld first_phase=%u first_rc=%d first_completion_rc=%d "
-               "first_status=%08x first_request=%u first_actual=%u first_elapsed_ms=%u\n",
-               kind, capture_session_id(), i ? "IN" : "OUT", d->attempts, d->bytes_requested, d->bytes_actual,
-               d->failures, d->interruptions, d->abort_failures, d->zlp_attempts, d->zlp_failures, d->max_request, d->max_actual,
-               d->max_elapsed_ms, in_flight_ms, d->first_failure, d->first_io_rc, d->first_completion_rc,
-               d->first_status, d->first_request, d->first_actual, d->first_elapsed_ms);
-    }
-}
-static void capture_snapshot(void* context) {
-    capture_diagnostics((struct capture_usb*)context, "SNAPSHOT");
-}
-static int capture_stop_requested(void* context) {
-    struct capture_usb* c = (struct capture_usb*)context;
-    long long removed_ms;
-    (void)c;
-    return removal_snapshot(&removed_ms) != 0;
-}
 #endif
 static int completion_selftest(void) {
-    struct completion c;
+    struct usb_wait wait;
     pthread_t thread;
     int ok;
-    memset(&c, 0, sizeof(c));
-    if (usb_wait_init(&c.wait)) return 0;
-    ok = !await_completion(&c, 5);
-    if (pthread_create(&thread, NULL, signal_test_completion, &c) != 0) {
-        usb_wait_destroy(&c.wait);
+    if (usb_wait_init(&wait)) return 0;
+    ok = !usb_wait_await(&wait, 5);
+    if (pthread_create(&thread, NULL, signal_test_completion, &wait) != 0) {
+        usb_wait_destroy(&wait);
         return 0;
     }
-    ok = await_completion(&c, 1000) == 1 && ok;
+    ok = usb_wait_await(&wait, 1000) == 1 && ok;
     pthread_join(thread, NULL);
-    ok = await_completion(&c, 5) == 1 && ok; /* Completion arrived before waiting. */
-    usb_wait_destroy(&c.wait);
+    ok = usb_wait_await(&wait, 5) == 1 && ok; /* Completion arrived before waiting. */
+    usb_wait_destroy(&wait);
     return ok;
 }
 #ifdef NBT_AA_TLS_HANDSHAKE
@@ -542,7 +244,7 @@ static int tls_transfer(void* context, int input, unsigned char* data, unsigned*
     int rc;
     if (*size > 65536) return 0;
     if (!input) memcpy(c->dma,data,*size);
-    rc=bulk_transfer(c->urb,input ? c->input : c->output,c->dma,*size,input,&status,&actual);
+    rc=usb_bulk_transfer(c->urb,input ? c->input : c->output,c->dma,*size,input,&status,&actual);
     printf("AA_TLS_USB direction=%s result=%d status=%08x bytes=%u\n",input ? "in" : "out",rc,(unsigned)status,(unsigned)actual);
     if (rc != EOK || (status & USBD_URB_STATUS_MASK) != USBD_STATUS_CMP || actual>*size) return 0;
     if (input) memcpy(data,c->dma,actual);
@@ -578,14 +280,14 @@ static int tls_inspect(struct usbd_urb* urb, struct usbd_pipe* input,
     buffer[2] = (hello_size + 2) >> 8; buffer[3] = (hello_size + 2) & 255;
     buffer[4] = 0; buffer[5] = 3;
     memcpy(buffer + 6, hello, hello_size);
-    rc = bulk_transfer(urb, output, buffer, hello_size + 6, 0, &status, &actual);
+    rc = usb_bulk_transfer(urb, output, buffer, hello_size + 6, 0, &status, &actual);
     printf("AA_TLS_HELLO_WRITE result=%d status=%08x bytes=%u\n", rc, (unsigned)status, (unsigned)actual);
     if (rc != EOK || (status & USBD_URB_STATUS_MASK) != USBD_STATUS_CMP || actual != hello_size + 6) return 3;
     /* Collect at most 64 KiB / eight transfers, with the existing two-second
        USB timeout and process alarm. A timeout after data ends capture only;
        it is not a successful handshake. Never resend the ClientHello. */
     for (n = 0; n < 8 && total < 65536; ++n) {
-        rc = bulk_transfer(urb, input, buffer, 65536 - total, 1, &status, &actual);
+        rc = usb_bulk_transfer(urb, input, buffer, 65536 - total, 1, &status, &actual);
         printf("AA_TLS_FLIGHT_READ result=%d status=%08x bytes=%u\n", rc, (unsigned)status, (unsigned)actual);
         if (rc != EOK || (status & USBD_URB_STATUS_MASK) != USBD_STATUS_CMP) break;
         if (!actual || actual > 65536 - total) break;
@@ -609,6 +311,27 @@ static int version_probe(struct usbd_device* device, const usbd_device_instance_
 #ifndef NBT_AA_CAPTURE
     (void)terminal;
     (void)stable_ready;
+#else
+    if (inspect_tls == 4) {
+        struct capture_usb c;
+        const char* small_rx = getenv("NBT_AA_USB_RX_16K");
+        unsigned read_size = small_rx && !strcmp(small_rx, "1") ? 16384U : NBT_CAPTURE_MAX_TRANSFER;
+        int opened = capture_usb_open(&c, device, instance, read_size, removal_snapshot, NULL);
+        if (opened == 1) {
+            long long removal_ms;
+            unsigned removal_seen;
+            result = nbt_video_capture_run(capture_transfer, capture_cancel, capture_stop_requested, capture_snapshot,
+                                           &c, getenv("NBT_AA_CAPTURE_PREFIX"), read_size, terminal, stable_ready);
+            capture_diagnostics(&c, "SUMMARY");
+            removal_seen = removal_snapshot(NULL, &removal_ms);
+            printf("AA_USB_CAPTURE_STOP uptime_ms=%lld removal_seen=%u removal_ms=%lld result=%d\n",
+                   monotonic_ms(), removal_seen, removal_ms, result);
+            capture_usb_close(&c);
+        } else if (!opened && terminal) {
+            *terminal = NBT_CAPTURE_END_TRANSPORT;
+        }
+        return result;
+    }
 #endif
     do {
         if (!usbd_interface_descriptor(device, instance->config, instance->iface, instance->alternate, &iface)) break;
@@ -619,72 +342,19 @@ static int version_probe(struct usbd_device* device, const usbd_device_instance_
         if (!bin || !bout) break;
         if (usbd_open_pipe(device, bin, &input) != EOK) {
             input = NULL;
-#ifdef NBT_AA_CAPTURE
-            if (inspect_tls == 4 && terminal) *terminal = NBT_CAPTURE_END_TRANSPORT;
-#endif
             break;
         }
         if (usbd_open_pipe(device, bout, &output) != EOK) {
             output = NULL;
-#ifdef NBT_AA_CAPTURE
-            if (inspect_tls == 4 && terminal) *terminal = NBT_CAPTURE_END_TRANSPORT;
-#endif
             break;
         }
-#ifdef NBT_AA_CAPTURE
-        if(inspect_tls==4) {
-            struct capture_usb c;
-            const char* small_rx = getenv("NBT_AA_USB_RX_16K");
-            memset(&c, 0, sizeof(c));
-            if (usb_transfer_lifecycle_init(&c.lifecycle)) {
-                puts("AA_USB_CAPTURE_START_FAILED cannot initialize transfer lifecycle");
-                break;
-            }
-            rc = pthread_mutex_init(&c.diagnostics_mutex, NULL);
-            if (rc) {
-                printf("AA_USB_CAPTURE_START_FAILED diagnostics_mutex_rc=%d\n", rc);
-                usb_transfer_lifecycle_destroy(&c.lifecycle);
-                break;
-            }
-            c.pipe[0] = output;
-            c.pipe[1] = input;
-            c.capacity[0] = NBT_CAPTURE_MAX_TRANSFER;
-            c.capacity[1] = small_rx && !strcmp(small_rx, "1") ? 16384U : NBT_CAPTURE_MAX_TRANSFER;
-            c.out_max_packet = usb_packet_size((unsigned)bout->endpoint.wMaxPacketSize);
-            for (i = 0; i < 2; ++i) {
-                c.urb[i] = usbd_alloc_urb(NULL);
-                c.dma[i] = (unsigned char*)usbd_alloc(c.capacity[i]);
-            }
-            if(c.out_max_packet && c.urb[0] && c.urb[1] && c.dma[0] && c.dma[1]) {
-                long long removal_ms;
-                unsigned removal_seen;
-                printf("AA_USB_CAPTURE_TARGET session=%s bus=%u device=%u generation=%u in=0x%02x out=0x%02x "
-                       "read_size=%u in_max_packet=%u out_max_packet=%u uptime_ms=%lld\n",
-                       capture_session_id(),(unsigned)instance->path,(unsigned)instance->devno,(unsigned)instance->generation,
-                       (unsigned)bin->endpoint.bEndpointAddress,(unsigned)bout->endpoint.bEndpointAddress,c.capacity[1],
-                       usb_packet_size((unsigned)bin->endpoint.wMaxPacketSize),c.out_max_packet,monotonic_ms());
-                result=nbt_video_capture_run(capture_transfer,capture_cancel,capture_stop_requested,capture_snapshot,
-                                             &c,getenv("NBT_AA_CAPTURE_PREFIX"),c.capacity[1],terminal,stable_ready);
-                capture_diagnostics(&c, "SUMMARY");
-                removal_seen = removal_snapshot(&removal_ms);
-                printf("AA_USB_CAPTURE_STOP uptime_ms=%lld removal_seen=%u removal_ms=%lld result=%d\n",
-                       monotonic_ms(),removal_seen,removal_ms,result);
-            } else {
-                puts("AA_USB_CAPTURE_START_FAILED cannot allocate transfer buffers or invalid OUT max packet size");
-            }
-            for(i=0;i<2;++i) {if(c.urb[i])usbd_free_urb(c.urb[i]);if(c.dma[i])usbd_free(c.dma[i]);}
-            pthread_mutex_destroy(&c.diagnostics_mutex);
-            usb_transfer_lifecycle_destroy(&c.lifecycle);
-            break;
-        }
-#endif
         urb = usbd_alloc_urb(NULL); buffer = (unsigned char*)usbd_alloc(65536);
         if (!urb || !buffer) break;
         memcpy(buffer, version, sizeof(version));
-        rc = bulk_transfer(urb, output, buffer, sizeof(version), 0, &status, &actual);
+        rc = usb_bulk_transfer(urb, output, buffer, sizeof(version), 0, &status, &actual);
         printf("AA_VERSION_WRITE result=%d status=%08x bytes=%u\n", rc, (unsigned)status, (unsigned)actual);
         if (rc != EOK || (status & USBD_URB_STATUS_MASK) != USBD_STATUS_CMP || actual != sizeof(version)) break;
-        rc = bulk_transfer(urb, input, buffer, 65536, 1, &status, &actual);
+        rc = usb_bulk_transfer(urb, input, buffer, 65536, 1, &status, &actual);
         printf("AA_VERSION_READ result=%d status=%08x bytes=%u\n", rc, (unsigned)status, (unsigned)actual);
         if (rc == EOK && (status & USBD_URB_STATUS_MASK) == USBD_STATUS_CMP && actual <= 65536 &&
             version_response(buffer, actual, 1)) {
