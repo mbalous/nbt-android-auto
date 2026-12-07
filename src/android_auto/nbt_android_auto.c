@@ -120,15 +120,29 @@ static int request(struct usbd_urb* urb, struct usbd_pipe* pipe, void* buffer,
                    _Uint32t* actual, _Uint32t* result_status) {
     _Uint32t status = 0;
     int rc, status_rc;
-    usbd_setup_vendor(urb, input ? URB_DIR_IN | URB_SHORT_XFER_OK : size ? URB_DIR_OUT : URB_DIR_NONE,
+    *actual = 0;
+    if (result_status) *result_status = 0;
+    rc = usbd_setup_vendor(urb, input ? URB_DIR_IN | URB_SHORT_XFER_OK : size ? URB_DIR_OUT : URB_DIR_NONE,
         request_id, USB_TYPE_VENDOR | USB_RECIPIENT_DEVICE |
         (input ? USB_DIRECTION_HOST : USB_DIRECTION_DEVICE), 0, index, size ? buffer : NULL, size);
+    if (rc != EOK) {
+        printf("AOA_REQUEST_SETUP_FAILED id=%u index=%u result=%d\n", request_id, index, rc);
+        return 0;
+    }
     rc = usbd_io(urb, pipe, NULL, NULL, 1000);
-    *actual = 0; status_rc = usbd_urb_status(urb, &status, actual);
+    status_rc = usbd_urb_status(urb, &status, actual);
     if (result_status) *result_status = rc == EOK && status_rc == EOK ? status : 0;
     printf("AOA_REQUEST id=%u index=%u result=%d status=%08x bytes=%u\n",
            request_id, index, rc, (unsigned)status, (unsigned)*actual);
     return rc == EOK && status_rc == EOK && (status & USBD_URB_STATUS_MASK) == USBD_STATUS_CMP;
+}
+static int identity_request(struct usbd_urb* urb, struct usbd_pipe* pipe, void* buffer,
+                            unsigned index, unsigned size) {
+    _Uint32t actual;
+    if (request(urb, pipe, buffer, 52, index, size, 0, &actual, NULL) && actual == size)
+        return 1;
+    printf("AOA_IDENTITY_WRITE_FAILED index=%u expected=%u actual=%u\n", index, size, (unsigned)actual);
+    return 0;
 }
 static int version_response(const unsigned char* b, unsigned n, int verbose) {
     unsigned size, major, minor, status;
@@ -742,7 +756,7 @@ int main(int argc, char** argv) {
         for (i = 0; i < 6; ++i) {
             size_t size = strlen(identity[i]) + 1;
             memcpy(buffer, identity[i], size);
-            if (!request(urb, pipe, buffer, 52, i, size, 0, &actual, NULL)) break;
+            if (!identity_request(urb, pipe, buffer, i, size)) break;
         }
         if (i != 6) break;
         /* START can cause immediate re-enumeration. Never retry an ambiguous result. */

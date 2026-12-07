@@ -1324,6 +1324,7 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
         return 3;
     }
     nbt::AASession session;
+    session.setSetupTimeoutMs(30000u);
     session.setVideoFrameCallback(video, &c);
     session.setCodecConfigCallback(config, &c);
     session.setReadyCallback(session_ready, &c);

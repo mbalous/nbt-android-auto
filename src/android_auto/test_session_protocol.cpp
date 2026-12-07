@@ -367,6 +367,16 @@ int main() {
         send_frame(fd, 0, 3, bad);
         expect_closed(session, fd);
     }
+    {
+        nbt::AASession bounded;
+        bounded.setSetupTimeoutMs(750);
+        fd = begin(bounded);
+        send_frame(fd, 0, 3, version());
+        require(message(receive_frame(fd).data) == 3, "ClientHello before setup deadline");
+        const uint8_t partial[] = {0, 3};
+        send_bytes(fd, Bytes(partial, partial + sizeof(partial)));
+        expect_closed(bounded, fd);
+    }
     puts("AA_PROTOCOL_NEGATIVE_OK cases=12");
 
     // Reuse the SAME session object after both failed and fully authenticated sessions.

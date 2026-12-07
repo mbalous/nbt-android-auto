@@ -18,6 +18,7 @@ public:
     std::vector<uint64_t> consumed;
     std::vector<bool> videoFocus;
     void setVideoAckGate(bool) { abort(); }
+    void setSetupTimeoutMs(uint32_t) { abort(); }
     uint64_t currentVideoToken() const { return token; }
     void postVideoConsumed(uint64_t value) {
         pthread_mutex_lock(&mutex);

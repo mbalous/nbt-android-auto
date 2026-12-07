@@ -32,10 +32,10 @@ static inline int aoa_reenumeration_action(int stopping, int phone_type, int acc
 {
     if (stopping)
         return AOA_REENUMERATION_STOPPED;
-    if (phone_type == accessory_type)
-        return AOA_REENUMERATION_READY;
     if (now_ms >= deadline_ms)
         return AOA_REENUMERATION_FAILED;
+    if (phone_type == accessory_type)
+        return AOA_REENUMERATION_READY;
     return AOA_REENUMERATION_WAIT;
 }
 

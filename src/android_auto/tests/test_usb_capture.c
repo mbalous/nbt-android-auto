@@ -14,7 +14,7 @@ struct usbd_pipe { int unused; };
 
 static pthread_mutex_t fake_mutex = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t fake_condition = PTHREAD_COND_INITIALIZER;
-static int fake_submit_rc, fake_completion_rc, fake_pending, fake_submitted, fake_io_calls, fake_aborts;
+static int fake_setup_rc, fake_submit_rc, fake_completion_rc, fake_pending, fake_submitted, fake_io_calls, fake_aborts;
 static int fake_zlp_failure, fake_abort_no_callback, fake_keep_status_on_abort;
 static uint32_t fake_read_pause_ms;
 static _Uint32t fake_status, fake_actual;
@@ -32,7 +32,7 @@ int usbd_setup_vendor(struct usbd_urb* urb, uint32_t flags, uint16_t request_id,
                       uint16_t value, uint16_t index, void* buffer, uint32_t size)
 {
     (void)urb; (void)flags; (void)request_id; (void)type; (void)value; (void)index; (void)buffer; (void)size;
-    return EOK;
+    return fake_setup_rc;
 }
 
 int usbd_io(struct usbd_urb* urb, struct usbd_pipe* pipe,
@@ -105,7 +105,7 @@ static void require_test(int ok, const char* message)
 
 static void reset_fake(void)
 {
-    fake_submit_rc = fake_completion_rc = fake_pending = fake_submitted = fake_io_calls = fake_aborts = 0;
+    fake_setup_rc = fake_submit_rc = fake_completion_rc = fake_pending = fake_submitted = fake_io_calls = fake_aborts = 0;
     fake_zlp_failure = fake_abort_no_callback = fake_keep_status_on_abort = 0;
     fake_read_pause_ms = 0;
     fake_status = USBD_STATUS_CMP;
@@ -137,6 +137,16 @@ int main(void)
     fake_actual = 2;
     require_test(request(&urb, &pipe, dma, 51, 0, 2, 1, &actual, &request_status) &&
                  actual == 2 && request_status == USBD_STATUS_CMP, "AOA protocol request completes");
+    reset_fake();
+    fake_actual = 3;
+    require_test(!identity_request(&urb, &pipe, dma, 0, 4), "short AOA identity write fails before START");
+    reset_fake();
+    fake_actual = 4;
+    require_test(identity_request(&urb, &pipe, dma, 0, 4), "complete AOA identity write succeeds");
+    reset_fake();
+    fake_setup_rc = EIO;
+    require_test(!identity_request(&urb, &pipe, dma, 0, 4) && fake_io_calls == 0,
+                 "failed AOA setup is never submitted");
     reset_fake();
     fake_status = 0x02000004U;
     require_test(!request(&urb, &pipe, dma, 51, 0, 2, 1, &actual, &request_status) &&

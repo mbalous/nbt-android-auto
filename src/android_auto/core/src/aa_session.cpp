@@ -60,6 +60,7 @@ AASession::AASession()
       ready_cb_(NULL),
       ready_user_data_(NULL),
       output_bytes_(0),
+      setup_timeout_ms_(0),
       video_cb_(NULL),
       video_user_data_(NULL),
       config_cb_(NULL),
@@ -156,6 +157,11 @@ AASession::~AASession() {
 void AASession::setDisconnectCallback(SessionEndedCallback cb, void* user_data) {
     disconnect_cb_ = cb;
     disconnect_user_data_ = user_data;
+}
+
+void AASession::setSetupTimeoutMs(uint32_t timeout_ms) {
+    // Signed deadline comparisons require a duration below half the clock range.
+    setup_timeout_ms_ = timeout_ms <= 0x7fffffffu ? timeout_ms : 0x7fffffffu;
 }
 
 void AASession::setReadyCallback(SessionReadyCallback cb, void* user_data) {
@@ -1401,6 +1407,8 @@ void AASession::sessionLoop() {
     bool discovery_complete = false;
     uint32_t version_deadline = monoMs() + 10000u;
     if (!version_deadline) version_deadline = 1;
+    uint32_t setup_deadline = setup_timeout_ms_ ? monoMs() + setup_timeout_ms_ : 0;
+    if (setup_timeout_ms_ && !setup_deadline) setup_deadline = 1;
     unsigned stale_frames = 0;
     size_t stale_bytes = 0;
 #ifdef NBT_CLUSTER_VIDEO
@@ -1444,7 +1452,10 @@ void AASession::sessionLoop() {
         // Forced acks are due on time even while video keeps select() from ever timing out.
         drainPeriodic();
         uint8_t header[4];
-        const uint32_t deadline = phase == AwaitVersion ? version_deadline : 0;
+        uint32_t deadline = phase == AwaitVersion ? version_deadline : 0;
+        if (!discovery_complete && setup_deadline &&
+            (!deadline || static_cast<int32_t>(setup_deadline - deadline) < 0))
+            deadline = setup_deadline;
         if (!readExact(header, 4, deadline)) {
             if (isRunning()) {
                 printf("[AASession] Phone closed socket or read error.\n");

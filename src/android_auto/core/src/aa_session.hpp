@@ -52,6 +52,8 @@ public:
     bool start(int client_fd);
     void stop();
     void setDisconnectCallback(SessionEndedCallback cb, void* user_data = NULL);
+    // Configure before start(); zero preserves the existing unrestricted setup.
+    void setSetupTimeoutMs(uint32_t timeout_ms);
     // Called on the session thread after the discovery response is queued.
     // output_bytes identifies the end of that response in the output byte stream.
     void setReadyCallback(SessionReadyCallback cb, void* user_data = NULL);
@@ -272,6 +274,7 @@ private:
     SessionReadyCallback ready_cb_;
     void* ready_user_data_;
     uint64_t output_bytes_;
+    uint32_t setup_timeout_ms_;
     VideoFrameCallback video_cb_;
     void* video_user_data_;
     CodecConfigCallback config_cb_;
