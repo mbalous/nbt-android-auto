@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
 #include <sys/wait.h>
 #include <time.h>
 
@@ -222,13 +223,35 @@ static void reset_fake(void)
 
 int nbt_video_capture_stopped(void) { return fake_signal; }
 
+struct event_receiver { int fd; char events[16]; size_t count; int failed; };
+
+static void* receive_events(void* context)
+{
+    struct event_receiver* receiver = (struct event_receiver*)context;
+    char event, ack = 'A';
+    ssize_t n;
+    while ((n = read(receiver->fd, &event, 1)) == 1) {
+        if (receiver->count == sizeof(receiver->events)) {
+            receiver->failed = 1;
+            break;
+        }
+        receiver->events[receiver->count++] = event;
+        if (event == NBT_CAPTURE_PREPARE && write(receiver->fd, &ack, 1) != 1) {
+            receiver->failed = 1;
+            break;
+        }
+    }
+    if (n < 0) receiver->failed = 1;
+    return NULL;
+}
+
 static void test_owned_recovery(void)
 {
     struct usbd_device device;
     usbd_device_instance_t instance;
     int p[2], scenario;
-    char fd_text[24], events[16];
-    static const char* const expected[] = {"RSRB", "RSRSD", "RSD", "F", "U", "SRB"};
+    char fd_text[24];
+    static const char* const expected[] = {"RSNRB", "RSNRSD", "RSD", "F", "U", "SNRB"};
     memset(&instance, 0, sizeof(instance));
     memset(&fake_in_desc, 0, sizeof(fake_in_desc));
     memset(&fake_out_desc, 0, sizeof(fake_out_desc));
@@ -237,7 +260,8 @@ static void test_owned_recovery(void)
     fake_out_desc.endpoint.bEndpointAddress = 0x02;
     fake_in_desc.endpoint.wMaxPacketSize = fake_out_desc.endpoint.wMaxPacketSize = 512;
     for (scenario = 0; scenario < 6; ++scenario) {
-        ssize_t n;
+        struct event_receiver receiver;
+        pthread_t thread;
         reset_fake();
         found = 1; gone = 0;
         fake_aoa = 1;
@@ -254,14 +278,18 @@ static void test_owned_recovery(void)
         fake_capture_events[1] = scenario == 1 ? NBT_CAPTURE_END_TLS : NBT_CAPTURE_END_PEER_EXIT;
         fake_capture_ready[1] = 1;
         if (scenario == 2) fake_remove_at_identity = 2;
-        require_test(!pipe(p), "create recovery event pipe");
+        require_test(!socketpair(AF_UNIX, SOCK_STREAM, 0, p), "create recovery event channel");
+        memset(&receiver, 0, sizeof(receiver));
+        receiver.fd = p[0];
+        require_test(!pthread_create(&thread, NULL, receive_events, &receiver), "start event receiver");
         snprintf(fd_text, sizeof(fd_text), "%d", p[1]);
         require_test(!setenv("NBT_AA_READY_FD", fd_text, 1) && !setenv("NBT_AA_LIVE_FIFO", "fake", 1),
                      "configure fake live capture");
         require_test(wired_capture(&device, &instance) == (scenario == 0 || scenario == 5 ? 0 : 3),
                      "capture outcome");
-        n = read(p[0], events, sizeof(events));
-        require_test(n == (ssize_t)strlen(expected[scenario]) && !memcmp(events, expected[scenario], n),
+        require_test(!pthread_join(thread, NULL), "join event receiver");
+        require_test(!receiver.failed && receiver.count == strlen(expected[scenario]) &&
+                     !memcmp(receiver.events, expected[scenario], receiver.count),
                      "capture readiness and terminal events");
         close(p[0]);
         require_test(fake_pipe_opens == fake_pipe_closes, "all opened pipes closed before returning");
@@ -286,6 +314,30 @@ static void test_owned_recovery(void)
     }
     unsetenv("NBT_AA_READY_FD");
     unsetenv("NBT_AA_LIVE_FIFO");
+    fake_clock_enabled = 0;
+    found = gone = 0;
+}
+
+static void test_prepare_failures(void)
+{
+    struct wired_session session;
+    int p[2];
+    char reply = 'X', event;
+    memset(&session, 0, sizeof(session));
+    reset_fake();
+    found = 1; gone = 0;
+    fake_clock_enabled = 1; fake_clock_seconds = 100;
+    require_test(!socketpair(AF_UNIX, SOCK_STREAM, 0, p), "create preparation channel");
+    session.event_fd = p[1];
+    require_test(write(p[0], &reply, 1) == 1 && wired_prepare(&session) == NBT_CAPTURE_END_UNKNOWN,
+                 "invalid acknowledgement stops recovery");
+    require_test(read(p[0], &event, 1) == 1 && event == NBT_CAPTURE_PREPARE, "preparation request sent");
+    fake_clock_seconds = 100;
+    require_test(wired_prepare(&session) == NBT_CAPTURE_END_UNKNOWN, "missing acknowledgement times out");
+    close(p[0]);
+    require_test(wired_prepare(&session) == NBT_CAPTURE_END_UNKNOWN, "closed channel stops recovery");
+    close(p[1]);
+    session.event_fd = -1;
     fake_clock_enabled = 0;
     found = gone = 0;
 }
@@ -474,6 +526,7 @@ int main(void)
     require_test(waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 6,
                  "unconfirmed abort exits without releasing the callback context");
     test_owned_recovery();
+    test_prepare_failures();
     puts("USB_CAPTURE_FAILURES_OK");
     return 0;
 }

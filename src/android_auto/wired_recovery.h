@@ -9,6 +9,7 @@ struct wired_recovery_ops {
     char (*guard)(void*);
     char (*observe)(void*);
     int (*notify)(void*, char);
+    char (*prepare)(void*);
 };
 
 static inline int wired_recoverable(char event)
@@ -43,6 +44,11 @@ static inline int wired_recovery_run(const struct wired_recovery_ops* ops, void*
             break;
         }
         interrupted = ops->observe(context);
+        if (interrupted) {
+            *terminal = interrupted;
+            break;
+        }
+        interrupted = ops->prepare(context);
         if (interrupted) {
             *terminal = interrupted;
             break;

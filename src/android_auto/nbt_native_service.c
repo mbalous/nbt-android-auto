@@ -31,6 +31,7 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <sys/select.h>
+#include <sys/socket.h>
 #include <fcntl.h>
 #include <unistd.h>
 #include <signal.h>
@@ -675,6 +676,8 @@ static int read_capture_events(int fd, int* ready, char* terminal)
             } else if (event == NBT_CAPTURE_RECOVERING && !*terminal) {
                 *ready = 0;
                 result = (result & ~1) | 4;
+            } else if (event == NBT_CAPTURE_PREPARE && !*ready && !*terminal && !(result & 8)) {
+                result |= 8;
             } else if (event && !*terminal && strchr("UCDTOPVLFB", event)) {
                 *terminal = event;
             } else {
@@ -1110,6 +1113,26 @@ static int recover_video_chain(Child* http, Child* decoder, Child* hwv, Child* c
     return video_recovery_failed(token, generation, opened ? "await_idr" : "await_open", 0);
 }
 
+static int prepare_video_chain(Child* http, Child* decoder, Child* hwv, Child* capture,
+                               int center, int ana, int right, int res720, unsigned session,
+                               unsigned* generation, int restart)
+{
+    int fifo;
+    if (unlink(NBT_VIDEO_CONTROL) && errno != ENOENT) return 0;
+    if (unlink(NBT_VIDEO_STATUS) && errno != ENOENT) return 0;
+    if (!restart) return 1;
+    end(hwv);
+    end(http);
+    end(decoder);
+    if (center) hmi_visible();
+    fifo = open("annexb.fifo", O_RDONLY | O_NONBLOCK);
+    if (fifo < 0) return 0;
+    drain(fifo);
+    close(fifo);
+    return alive(capture) && !stopping &&
+           start_video_chain(http, decoder, hwv, capture, center, ana, right, res720, session, ++*generation);
+}
+
 /* ---- main ------------------------------------------------------------------------------------------------------------ */
 
 int main(int argc, char** argv)
@@ -1414,7 +1437,7 @@ int main(int argc, char** argv)
                     /* /opt/sys/lib last: liba2i_client.so (A2I audio output) and what it links */
                     setenv("LD_LIBRARY_PATH", CINEMO_LIBRARY_PATH ":/opt/sys/lib", 1);
                     unlink("/fs/ram3/nbt-aa-media"); /* the phone's media state, written anew by this session */
-                    if (pipe(ready_pipe) || ready_pipe[0] < 3 || ready_pipe[1] < 3 ||
+                    if (socketpair(AF_UNIX, SOCK_STREAM, 0, ready_pipe) || ready_pipe[0] < 3 || ready_pipe[1] < 3 ||
                         fcntl(ready_pipe[0], F_SETFD, FD_CLOEXEC) < 0 ||
                         fcntl(ready_pipe[0], F_SETFL, O_NONBLOCK) < 0) {
                         perror("native_service: cannot create readiness pipe");
@@ -1442,7 +1465,7 @@ int main(int argc, char** argv)
                     unsigned hwv_restarts = 0;
                     unsigned video_generation = 0;
                     long long last_video_recovery = 0;
-                    int recovery_failed = 0, session_ready = 0, readiness_failed = 0;
+                    int recovery_failed = 0, session_ready = 0, readiness_failed = 0, usb_recovering = 0;
                     char terminal_event = 0;
                     const Child* ended = NULL;
                     const char* phone = getenv("NBT_PHONE_ID");
@@ -1460,7 +1483,60 @@ int main(int argc, char** argv)
                             ended = &http;
                         else if (!alive(&decoder))
                             ended = &decoder;
-                        if (ended != &lease && alive(&capture)) {
+                        if (ready_pipe[0] >= 0) {
+                            int events = read_capture_events(ready_pipe[0], &session_ready, &terminal_event);
+                            if (events < 0 || ((events & 2) && !terminal_event &&
+                                               ended != &lease && ended != &capture)) {
+                                fprintf(stderr, "native_service: capture event channel failed\n");
+                                readiness_failed = 1;
+                                break;
+                            }
+                            if ((events & 1) && !terminal_event && ended != &lease && ended != &capture) {
+                                retry = 0;
+                                usb_recovering = 0;
+                                if (!ended) {
+                                    report("running", session);
+                                    plog_line("session running (%s)", detail, session);
+                                }
+                            }
+                            if ((events & 4) && ended != &lease && ended != &capture) {
+                                retry = 1;
+                                usb_recovering = 1;
+                                setup_started = ms();
+                                report("connecting", session);
+                            }
+                            if ((events & 8) && !(events & 2) && !terminal_event &&
+                                ended != &lease && ended != &capture) {
+                                unsigned seen;
+                                char state[32], ack = 'A';
+                                ssize_t n;
+                                int fault = video_recovery_read(NBT_VIDEO_STATUS, video_token, &seen, state,
+                                                                sizeof(state)) &&
+                                            seen == video_generation && !strcmp(state, "fault");
+                                if (!usb_recovering ||
+                                    !prepare_video_chain(&http, &decoder, &hwv, &capture, center, ana, right, res720,
+                                                         session, &video_generation, ended != NULL || fault)) {
+                                    fprintf(stderr, "native_service: cannot prepare video for USB recovery\n");
+                                    recovery_failed = 1;
+                                    break;
+                                }
+                                ended = NULL;
+                                do { n = write(ready_pipe[0], &ack, 1); } while (n < 0 && errno == EINTR);
+                                if (n != 1) {
+                                    perror("native_service: cannot acknowledge USB recovery");
+                                    readiness_failed = 1;
+                                    break;
+                                }
+                                setup_started = ms();
+                            }
+                            if (events & 2) {
+                                close(ready_pipe[0]);
+                                ready_pipe[0] = -1;
+                            }
+                        }
+                        if (usb_recovering && ended && ended != &capture && ended != &lease)
+                            ended = NULL;
+                        if (!usb_recovering && ended != &lease && alive(&capture)) {
                             unsigned seen;
                             char state[32];
                             int writer_fault = video_recovery_read(NBT_VIDEO_STATUS, video_token, &seen, state,
@@ -1479,29 +1555,8 @@ int main(int argc, char** argv)
                                 }
                                 last_video_recovery = ms();
                                 ended = NULL;
+                                if (session_ready) report("running", session);
                                 continue;
-                            }
-                        }
-                        if (ready_pipe[0] >= 0) {
-                            int events = read_capture_events(ready_pipe[0], &session_ready, &terminal_event);
-                            if (events < 0 || ((events & 2) && !terminal_event && !ended)) {
-                                fprintf(stderr, "native_service: capture event channel failed\n");
-                                readiness_failed = 1;
-                                break;
-                            }
-                            if ((events & 1) && !terminal_event && !ended) {
-                                retry = 0;
-                                report("running", session);
-                                plog_line("session running (%s)", detail, session);
-                            }
-                            if ((events & 4) && !ended) {
-                                retry = 1;
-                                setup_started = ms();
-                                report("connecting", session);
-                            }
-                            if (events & 2) {
-                                close(ready_pipe[0]);
-                                ready_pipe[0] = -1;
                             }
                         }
                         if (ended)

@@ -498,6 +498,11 @@ bool setup_timed_out(long long start, long long now, bool ready)
     return !ready && (now < 0 || now < start || now - start >= 35000);
 }
 
+bool session_stable(long long ready_at, long long now, bool ready)
+{
+    return ready && ready_at >= 0 && now >= ready_at && now - ready_at >= 30000;
+}
+
 char capture_end_event(bool cancelled, bool removed, bool pump_error, bool setup_timeout,
                        nbt::AASession::EndReason reason)
 {
@@ -1712,7 +1717,7 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
                                            session.endReason());
     if (stable_ready) {
         const long long now = now_ms();
-        *stable_ready = ready_published && ready_at >= 0 && now >= ready_at && now - ready_at >= 30000;
+        *stable_ready = session_stable(ready_at, now, ready_published);
     }
     aa_audio::shutdown(); // after the session thread ended: no more frames come in
     if (c.live) {

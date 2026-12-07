@@ -89,6 +89,9 @@ void test_session_readiness()
     require(setup_timed_out(1000, 36000, false), "setup fails after its deadline");
     require(!setup_timed_out(1000, 36000, true), "established sessions are not setup limited");
     require(setup_timed_out(1000, -1, false), "clock failure cannot leave setup unbounded");
+    require(!session_stable(1000, 30999, true) && session_stable(1000, 31000, true) &&
+            !session_stable(1000, 31000, false) && !session_stable(1000, -1, true),
+            "only a sustained authenticated session resets recovery budget");
     require(capture_end_event(false, true, true, false, nbt::AASession::kEndCancelled) ==
             NBT_CAPTURE_END_REMOVED, "USB removal is distinct from cancellation");
     require(capture_end_event(true, false, true, false, nbt::AASession::kEndTransport) ==
