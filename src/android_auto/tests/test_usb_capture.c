@@ -329,6 +329,13 @@ static void test_prepare_failures(void)
     fake_clock_enabled = 1; fake_clock_seconds = 100;
     require_test(!socketpair(AF_UNIX, SOCK_STREAM, 0, p), "create preparation channel");
     session.event_fd = p[1];
+    fake_signal = 1;
+    require_test(wired_prepare(&session) == NBT_CAPTURE_END_CANCELLED, "cancelled recovery does not prepare");
+    fake_signal = 0; gone = 1;
+    require_test(wired_prepare(&session) == NBT_CAPTURE_END_REMOVED, "removed device does not prepare");
+    gone = 0;
+    require_test(recv(p[0], &event, 1, MSG_DONTWAIT) < 0 && (errno == EAGAIN || errno == EWOULDBLOCK),
+                 "interrupted recovery sends no preparation request");
     require_test(write(p[0], &reply, 1) == 1 && wired_prepare(&session) == NBT_CAPTURE_END_UNKNOWN,
                  "invalid acknowledgement stops recovery");
     require_test(read(p[0], &event, 1) == 1 && event == NBT_CAPTURE_PREPARE, "preparation request sent");
