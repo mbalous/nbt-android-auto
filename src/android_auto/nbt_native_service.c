@@ -952,12 +952,19 @@ static int wait_for_accessory(int* bus, int* device, unsigned session)
 {
     const long long start = ms();
     const long long deadline = start < 0 ? -1 : start + 5000;
+    const int original_bus = *bus, original_device = *device;
+    const unsigned original_vendor = found_v, original_product = found_p;
     for (;;) {
         const int inventory_type = find_phone(bus, device);
+        int ambiguous;
         if (inventory_type == PHONE_INVENTORY_ERROR)
             return -2;
+        ambiguous = (inventory_type == PHONE_NONE && g_phone_present) ||
+                    (inventory_type == PHONE_NORMAL &&
+                     (*bus != original_bus || *device != original_device ||
+                      found_v != original_vendor || found_p != original_product));
         const int action = aoa_reenumeration_action(stopping, inventory_type, PHONE_ACCESSORY,
-                                                     inventory_type == PHONE_NONE && g_phone_present, ms(), deadline);
+                                                     ambiguous, ms(), deadline);
         if (action == AOA_REENUMERATION_READY)
             return 1;
         if (action == AOA_REENUMERATION_STOPPED)
@@ -1487,7 +1494,7 @@ int main(int argc, char** argv)
                                 report("running", session);
                                 plog_line("session running (%s)", detail, session);
                             }
-                            if ((events & 4) && !terminal_event && !ended) {
+                            if ((events & 4) && !ended) {
                                 retry = 1;
                                 setup_started = ms();
                                 report("connecting", session);
