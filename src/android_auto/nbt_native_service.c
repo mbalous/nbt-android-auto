@@ -671,7 +671,10 @@ static int read_capture_events(int fd, int* ready, char* terminal)
         if (n == 1) {
             if (event == NBT_CAPTURE_READY && !*ready && !*terminal) {
                 *ready = 1;
-                result |= 1;
+                result = (result & ~4) | 1;
+            } else if (event == NBT_CAPTURE_RECOVERING && !*terminal) {
+                *ready = 0;
+                result = (result & ~1) | 4;
             } else if (event && !*terminal && strchr("UCDTOPVLFB", event)) {
                 *terminal = event;
             } else {
@@ -1478,6 +1481,10 @@ int main(int argc, char** argv)
                                 retry = 0;
                                 report("running", session);
                                 plog_line("session running (%s)", detail, session);
+                            }
+                            if ((events & 4) && !terminal_event && !ended) {
+                                retry = 1;
+                                report("connecting", session);
                             }
                             if (events & 2) {
                                 close(ready_pipe[0]);

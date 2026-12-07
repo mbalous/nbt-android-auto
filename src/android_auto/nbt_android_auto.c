@@ -31,6 +31,7 @@
 #include "aoa_reenumeration.h"
 #ifdef NBT_AA_CAPTURE
 #include "aa_video_capture.h"
+#include "wired_recovery.h"
 #endif
 #ifdef NBT_AA_TLS_HANDSHAKE
 #include "tls_usb_probe.h"
@@ -63,6 +64,9 @@ static usbd_device_instance_t selected;
 static unsigned target_bus, target_device, found, gone;
 static long long removed_at_ms = -1;
 static unsigned target_vendor = 0x22d9, target_product = 0x2764;
+static const char* const identity[] = {
+    "Android", "Android Auto", "Android Auto", "2.0.1", "", "NBT-AA-TEST"
+};
 static long long monotonic_ms(void) {
     struct timespec t;
     if (clock_gettime(CLOCK_MONOTONIC, &t) != EOK) return -1;
@@ -90,6 +94,13 @@ static void removed(struct usbd_connection* c, usbd_device_instance_t* d) {
         removed_at_ms = monotonic_ms();
     }
     pthread_mutex_unlock(&lock);
+}
+static int target_available(void) {
+    int available;
+    pthread_mutex_lock(&lock);
+    available = found == 1 && !gone;
+    pthread_mutex_unlock(&lock);
+    return available;
 }
 static int removal_selftest(void) {
     usbd_device_instance_t first, replacement;
@@ -143,6 +154,44 @@ static int identity_request(struct usbd_urb* urb, struct usbd_pipe* pipe, void* 
         return 1;
     printf("AOA_IDENTITY_WRITE_FAILED index=%u expected=%u actual=%u\n", index, size, (unsigned)actual);
     return 0;
+}
+static int aoa_start(struct usbd_urb* urb, struct usbd_pipe* pipe, unsigned char* buffer, int recovery) {
+    _Uint32t actual, request_status;
+    unsigned protocol, i;
+    int result = 3;
+    if (!target_available()) return result;
+    if (!request(urb, pipe, buffer, 51, 0, 2, 1, &actual, &request_status) || actual != 2) {
+        if (request_status == 0x02000004U ||
+            ((request_status & USBD_URB_STATUS_MASK) == USBD_STATUS_CMP && actual != 2))
+            result = AOA_EXIT_UNSUPPORTED;
+        return result;
+    }
+    protocol = buffer[0] | (buffer[1] << 8);
+    if (protocol != 1 && protocol != 2) {
+        puts("AOA_PROTOCOL_UNSUPPORTED");
+        return AOA_EXIT_UNSUPPORTED;
+    }
+    printf("AOA_PROTOCOL_OK version=%u identity=%04x:%04x bus=%u device=%u\n", protocol, target_vendor, target_product,
+           target_bus, target_device);
+    for (i = 0; i < 6; ++i) {
+        size_t size = strlen(identity[i]) + 1;
+#ifdef NBT_AA_CAPTURE
+        if (recovery && nbt_video_capture_stopped()) return 3;
+#else
+        (void)recovery;
+#endif
+        if (!target_available()) return 3;
+        memcpy(buffer, identity[i], size);
+        if (!identity_request(urb, pipe, buffer, i, size)) return 3;
+    }
+#ifdef NBT_AA_CAPTURE
+    if (recovery && nbt_video_capture_stopped()) return 3;
+#endif
+    if (!target_available()) return 3;
+    result = request(urb, pipe, buffer, 53, 0, 0, 0, &actual, NULL)
+        ? AOA_EXIT_STARTED : AOA_EXIT_START_UNKNOWN;
+    puts(result ? "AOA_START_OUTCOME_UNKNOWN_INSPECT_USB_NO_RETRY" : "AOA_START_SENT_INSPECT_USB");
+    return result;
 }
 static int version_response(const unsigned char* b, unsigned n, int verbose) {
     unsigned size, major, minor, status;
@@ -539,7 +588,8 @@ static int tls_inspect(struct usbd_urb* urb, struct usbd_pipe* input,
     printf("AA_TLS_CAPTURE_END bytes=%u authenticated=0 no_auth_complete=1 no_projection=1\n", total);
     return total ? 0 : 3;
 }
-static int version_probe(struct usbd_device* device, const usbd_device_instance_t* instance, int inspect_tls) {
+static int version_probe(struct usbd_device* device, const usbd_device_instance_t* instance, int inspect_tls,
+                         char* terminal, int* stable_ready) {
     struct usbd_desc_node *iface = NULL, *ep = NULL;
     usbd_descriptors_t *ed, *bin = NULL, *bout = NULL;
     struct usbd_pipe *input = NULL, *output = NULL;
@@ -548,6 +598,10 @@ static int version_probe(struct usbd_device* device, const usbd_device_instance_
     const unsigned char version[] = {0, 3, 0, 8, 0, 1, 0, 1, 0, 7, 0, 0};
     _Uint32t status, actual;
     int i, rc, result = 3;
+#ifndef NBT_AA_CAPTURE
+    (void)terminal;
+    (void)stable_ready;
+#endif
     do {
         if (!usbd_interface_descriptor(device, instance->config, instance->iface, instance->alternate, &iface)) break;
         for (i = 0; (ed = usbd_parse_descriptors(device, iface, USB_DESC_ENDPOINT, i, &ep)); ++i) {
@@ -590,7 +644,7 @@ static int version_probe(struct usbd_device* device, const usbd_device_instance_
                        (unsigned)bin->endpoint.bEndpointAddress,(unsigned)bout->endpoint.bEndpointAddress,c.capacity[1],
                        usb_packet_size((unsigned)bin->endpoint.wMaxPacketSize),c.out_max_packet,monotonic_ms());
                 result=nbt_video_capture_run(capture_transfer,capture_cancel,capture_stop_requested,capture_snapshot,
-                                             &c,getenv("NBT_AA_CAPTURE_PREFIX"),c.capacity[1]);
+                                             &c,getenv("NBT_AA_CAPTURE_PREFIX"),c.capacity[1],terminal,stable_ready);
                 capture_diagnostics(&c, "SUMMARY");
                 removal_seen = removal_snapshot(&removal_ms);
                 printf("AA_USB_CAPTURE_STOP uptime_ms=%lld removal_seen=%u removal_ms=%lld result=%d\n",
@@ -631,6 +685,131 @@ static int version_probe(struct usbd_device* device, const usbd_device_instance_
     if (output) usbd_close_pipe(output);
     return result;
 }
+
+#ifdef NBT_AA_CAPTURE
+struct wired_session {
+    struct usbd_device* device;
+    const usbd_device_instance_t* instance;
+    int event_fd;
+};
+
+static char wired_guard(void* context) {
+    int removed, ambiguous;
+    (void)context;
+    if (nbt_video_capture_stopped()) return NBT_CAPTURE_END_CANCELLED;
+    pthread_mutex_lock(&lock);
+    removed = gone;
+    ambiguous = found != 1;
+    pthread_mutex_unlock(&lock);
+    if (removed) return NBT_CAPTURE_END_REMOVED;
+    return ambiguous ? NBT_CAPTURE_END_UNKNOWN : 0;
+}
+
+static int wired_notify(void* context, char event) {
+    struct wired_session* s = (struct wired_session*)context;
+    ssize_t n;
+    if (s->event_fd < 0) return 1;
+    do { n = write(s->event_fd, &event, 1); } while (n < 0 && errno == EINTR);
+    if (n == 1) return 1;
+    printf("AA_CAPTURE_EVENT_ERROR event=%c errno=%d\n", event, errno);
+    return 0;
+}
+
+static int wired_session_run(void* context, char* terminal, int* stable_ready) {
+    struct wired_session* s = (struct wired_session*)context;
+    *terminal = wired_guard(context);
+    if (*terminal) return 3;
+    return version_probe(s->device, s->instance, 4, terminal, stable_ready);
+}
+
+static int wired_action(void* context, int step) {
+    struct wired_session* s = (struct wired_session*)context;
+    if (wired_guard(context)) return 0;
+    if (step == 0) {
+        struct usbd_desc_node* node = NULL;
+        usbd_descriptors_t* descriptor = usbd_parse_descriptors(s->device, NULL, USB_DESC_DEVICE, 0, &node);
+        struct usbd_pipe* pipe = NULL;
+        struct usbd_urb* urb = NULL;
+        unsigned char* buffer = NULL;
+        int outcome = 3;
+        int rc = descriptor ? usbd_open_pipe(s->device, descriptor, &pipe) : -1;
+        if (rc == EOK) {
+            urb = usbd_alloc_urb(NULL);
+            buffer = (unsigned char*)usbd_alloc(256);
+            if (urb && buffer && !wired_guard(context))
+                outcome = aoa_start(urb, pipe, buffer, 1);
+        } else pipe = NULL;
+        if (urb) usbd_free_urb(urb);
+        if (buffer) usbd_free(buffer);
+        if (pipe) usbd_close_pipe(pipe);
+        printf("AA_USB_RECOVERY step=reswitch outcome=%d\n", outcome);
+        return 1;
+    } else {
+        void* self = dlopen(NULL, RTLD_NOW);
+        int (*reset_device)(struct usbd_device*) =
+            self ? (int (*)(struct usbd_device*))dlsym(self, "usbd_reset_device") : NULL;
+        int rc;
+        if (!reset_device) {
+            puts("AA_USB_RECOVERY step=reset unavailable");
+            if (self) dlclose(self);
+            return 0;
+        }
+        if (wired_guard(context)) {
+            if (self) dlclose(self);
+            return 0;
+        }
+        rc = reset_device(s->device);
+        printf("AA_USB_RECOVERY step=reset rc=%d\n", rc);
+        if (self) dlclose(self);
+        return 1;
+    }
+}
+
+static char wired_observe(void* context) {
+    const long long start = monotonic_ms();
+    if (start < 0) return NBT_CAPTURE_END_UNKNOWN;
+    for (;;) {
+        const char interrupted = wired_guard(context);
+        const long long now = monotonic_ms();
+        if (interrupted) return interrupted;
+        if (now < start) return NBT_CAPTURE_END_UNKNOWN;
+        if (now - start >= 5000) return 0;
+        usleep(50000);
+    }
+}
+
+static int wired_capture(struct usbd_device* device, const usbd_device_instance_t* instance) {
+    static const struct wired_recovery_ops ops = {
+        wired_session_run, wired_action, wired_guard, wired_observe, wired_notify
+    };
+    struct wired_session session;
+    const char* text = getenv("NBT_AA_READY_FD");
+    char* end = NULL;
+    char terminal = NBT_CAPTURE_END_UNKNOWN;
+    long fd = -1;
+    int result;
+    if (text) {
+        errno = 0;
+        fd = strtol(text, &end, 10);
+        if (errno || !*text || *end || fd < 3 || fd > 0x7fffffffL || fcntl((int)fd, F_GETFD) < 0)
+            return 3;
+    }
+    session.device = device;
+    session.instance = instance;
+    session.event_fd = (int)fd;
+    signal(SIGPIPE, SIG_IGN);
+    if (getenv("NBT_AA_LIVE_FIFO"))
+        result = wired_recovery_run(&ops, &session, &terminal);
+    else {
+        int stable = 0;
+        result = wired_session_run(&session, &terminal, &stable);
+    }
+    if (!wired_notify(&session, terminal)) result = 3;
+    if (session.event_fd >= 0) close(session.event_fd);
+    return result;
+}
+#endif
+
 int main(int argc, char** argv) {
     usbd_connect_parm_t params;
     usbd_funcs_t callbacks;
@@ -645,10 +824,7 @@ int main(int argc, char** argv) {
     usbd_device_instance_t instance;
     _Uint32t actual, request_status;
     int bus, dev, switching, versioning = 0, inspecting = 0, resetting = 0, rc, result = 3;
-    unsigned matches, removed_already, protocol, i;
-    static const char* const identity[] = {
-        "Android", "Android Auto", "Android Auto", "2.0.1", "", "NBT-AA-TEST"
-    };
+    unsigned matches, removed_already, protocol;
 #ifdef NBT_AA_TLS_HANDSHAKE
     if (argc == 2 && !strcmp(argv[1], "--tls-preflight")) {
         alarm(20);
@@ -725,7 +901,16 @@ int main(int argc, char** argv) {
         }
         rc = usbd_attach(connection, &instance, 0, &device);
         if (rc != EOK) { device = NULL; printf("AOA_ATTACH_FAILED code=%d\n", rc); break; }
-        if (versioning || inspecting) { result = version_probe(device, &instance, inspecting); break; }
+        if (versioning || inspecting) {
+#ifdef NBT_AA_CAPTURE
+            if (inspecting == 4) {
+                result = wired_capture(device, &instance);
+                break;
+            }
+#endif
+            result = version_probe(device, &instance, inspecting, NULL, NULL);
+            break;
+        }
         if (resetting) {
             void* self = dlopen(NULL, RTLD_NOW);
             int (*reset_device)(struct usbd_device*) =
@@ -740,6 +925,10 @@ int main(int argc, char** argv) {
         if (!descriptor || usbd_open_pipe(device, descriptor, &pipe) != EOK) { pipe = NULL; break; }
         urb = usbd_alloc_urb(NULL); buffer = (unsigned char*)usbd_alloc(256);
         if (!urb || !buffer) break;
+        if (switching) {
+            result = aoa_start(urb, pipe, buffer, 0);
+            break;
+        }
         if (!request(urb, pipe, buffer, 51, 0, 2, 1, &actual, &request_status) || actual != 2) {
             if (request_status == 0x02000004U ||
                 ((request_status & USBD_URB_STATUS_MASK) == USBD_STATUS_CMP && actual != 2))
@@ -752,17 +941,7 @@ int main(int argc, char** argv) {
         }
         printf("AOA_PROTOCOL_OK version=%u identity=%04x:%04x bus=%u device=%u\n", protocol, target_vendor, target_product,
                target_bus, target_device);
-        if (!switching) { result = 0; break; }
-        for (i = 0; i < 6; ++i) {
-            size_t size = strlen(identity[i]) + 1;
-            memcpy(buffer, identity[i], size);
-            if (!identity_request(urb, pipe, buffer, i, size)) break;
-        }
-        if (i != 6) break;
-        /* START can cause immediate re-enumeration. Never retry an ambiguous result. */
-        result = request(urb, pipe, buffer, 53, 0, 0, 0, &actual, NULL)
-            ? AOA_EXIT_STARTED : AOA_EXIT_START_UNKNOWN;
-        puts(result ? "AOA_START_OUTCOME_UNKNOWN_INSPECT_USB_NO_RETRY" : "AOA_START_SENT_INSPECT_USB");
+        result = 0;
     } while (0);
 #ifdef NBT_AA_TLS_HANDSHAKE
     nbt_tls_probe_free();

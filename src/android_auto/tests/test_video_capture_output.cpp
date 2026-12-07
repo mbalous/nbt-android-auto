@@ -97,6 +97,8 @@ void test_session_readiness()
             NBT_CAPTURE_END_TLS, "TLS failure remains distinct");
     require(capture_end_event(false, false, false, false, nbt::AASession::kEndPeerVerification) ==
             NBT_CAPTURE_END_PEER_VERIFICATION, "peer verification failure remains distinct");
+    require(capture_end_event(false, false, true, false, nbt::AASession::kEndPeerVerification) ==
+            NBT_CAPTURE_END_PEER_VERIFICATION, "verification failure is never recovered as a transport failure");
 }
 
 void expect_live_output(Capture& c, const std::vector<uint8_t>& expected)

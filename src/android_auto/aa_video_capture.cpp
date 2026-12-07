@@ -503,6 +503,7 @@ char capture_end_event(bool cancelled, bool removed, bool pump_error, bool setup
 {
     if (cancelled) return NBT_CAPTURE_END_CANCELLED;
     if (removed) return NBT_CAPTURE_END_REMOVED;
+    if (reason == nbt::AASession::kEndPeerVerification) return NBT_CAPTURE_END_PEER_VERIFICATION;
     if (setup_timeout) return NBT_CAPTURE_END_TIMEOUT;
     if (pump_error) return NBT_CAPTURE_END_TRANSPORT;
     switch (reason) {
@@ -512,7 +513,6 @@ char capture_end_event(bool cancelled, bool removed, bool pump_error, bool setup
     case nbt::AASession::kEndProtocol: return NBT_CAPTURE_END_PROTOCOL;
     case nbt::AASession::kEndVersionRefused: return NBT_CAPTURE_END_VERSION;
     case nbt::AASession::kEndTls: return NBT_CAPTURE_END_TLS;
-    case nbt::AASession::kEndPeerVerification: return NBT_CAPTURE_END_PEER_VERIFICATION;
     case nbt::AASession::kEndPeerExit: return NBT_CAPTURE_END_PEER_EXIT;
     default: return NBT_CAPTURE_END_UNKNOWN;
     }
@@ -1276,8 +1276,11 @@ void handle_input(int fd, InputLines& in, nbt::AASession& session)
 // 3 = failure.
 extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_cancel cancel,
                                      nbt_capture_stop_requested stop_requested, nbt_capture_snapshot snapshot,
-                                     void* context, const char* prefix, unsigned read_size)
+                                     void* context, const char* prefix, unsigned read_size, char* terminal_event,
+                                     int* stable_ready)
 {
+    if (terminal_event) *terminal_event = NBT_CAPTURE_END_UNKNOWN;
+    if (stable_ready) *stable_ready = 0;
     if (!transfer || !prefix || !*prefix || strlen(prefix) > 200 || !read_size || read_size > NBT_CAPTURE_MAX_TRANSFER)
         return 2;
     if (geteuid() == 0 && strncmp(prefix, "/fs/ram3/nbt-aa-", sizeof("/fs/ram3/nbt-aa-") - 1))
@@ -1328,7 +1331,6 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
             c.video_token = video_token;
         c.frame_limit = ~0u;
         seconds = 0;
-        live_stop = 0;
         signal(SIGTERM, stop_live);
         signal(SIGINT, stop_live);
     } else
@@ -1479,6 +1481,7 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
     bool usb_removed = false, setup_timeout = false;
     uint64_t delivered = 0;
     bool ready_published = false;
+    long long ready_at = -1;
     int ready_fd = -1;
     const char* ready_text = getenv("NBT_AA_READY_FD");
     if (ready_text) {
@@ -1530,6 +1533,7 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
                 }
             }
             ready_published = true;
+            ready_at = now_ms();
             printf("AA_SESSION_READY discovery_response_delivered=1\n");
         }
         if (!bye_until) {
@@ -1697,11 +1701,12 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
         cancel(context, clean_shutdown);
     nbt::mediaout::stop();   // before the session: its writer reports consumed audio to the session
     session.stop();
-    if (ready_fd >= 0) {
-        const char event = capture_end_event(live_stop != 0, usb_removed, pump_error, setup_timeout,
-                                             session.endReason());
-        notify_capture_event(ready_fd, event);
-        close(ready_fd);
+    if (terminal_event)
+        *terminal_event = capture_end_event(live_stop != 0, usb_removed, pump_error, setup_timeout,
+                                           session.endReason());
+    if (stable_ready) {
+        const long long now = now_ms();
+        *stable_ready = ready_published && ready_at >= 0 && now >= ready_at && now - ready_at >= 30000;
     }
     aa_audio::shutdown(); // after the session thread ended: no more frames come in
     if (c.live) {
@@ -1728,4 +1733,9 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
     printf("AA_VIDEO_CAPTURE_END frames=%u configs=%u bytes=%llu invalid=%d no_display=1 result=%d\n", c.frames,
            c.configs, (unsigned long long)c.bytes, c.error, result);
     return result;
+}
+
+extern "C" int nbt_video_capture_stopped(void)
+{
+    return live_stop != 0;
 }

@@ -6,6 +6,7 @@ extern "C" {
 #define NBT_CAPTURE_MAX_TRANSFER 65536U
 enum nbt_capture_event {
     NBT_CAPTURE_READY = 'R',
+    NBT_CAPTURE_RECOVERING = 'S',
     NBT_CAPTURE_END_UNKNOWN = 'U',
     NBT_CAPTURE_END_CANCELLED = 'C',
     NBT_CAPTURE_END_REMOVED = 'D',
@@ -26,7 +27,8 @@ typedef int (*nbt_capture_stop_requested)(void*);
 typedef void (*nbt_capture_snapshot)(void*);
 int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_cancel cancel,
                           nbt_capture_stop_requested stop_requested, nbt_capture_snapshot snapshot, void* context,
-                          const char* prefix, unsigned read_size);
+                          const char* prefix, unsigned read_size, char* terminal_event, int* stable_ready);
+int nbt_video_capture_stopped(void);
 #ifdef __cplusplus
 }
 #endif
