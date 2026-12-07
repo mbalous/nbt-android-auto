@@ -28,7 +28,7 @@ static int fake_transfer(void* v,int input,unsigned char* p,unsigned* size) {
 }
 static void* capture_thread(void* p) {
     FakeUsb* f=(FakeUsb*)p;
-    f->result=nbt_video_capture_run(fake_transfer,fake_cancel,fake_stop_requested,0,f,f->prefix,f->read_size);
+    f->result=nbt_video_capture_run(fake_transfer,fake_cancel,fake_stop_requested,0,f,f->prefix,f->read_size,0,0);
     return 0;
 }
 static Bytes read_file(const char* p) {

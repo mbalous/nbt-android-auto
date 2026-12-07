@@ -113,6 +113,8 @@ static void test_readiness_channel(void)
     if (pipe(p) || fcntl(p[0], F_SETFL, O_NONBLOCK) < 0 ||
         read_capture_events(p[0], &ready, &terminal) != 0 || write(p[1], "R", 1) != 1 ||
         read_capture_events(p[0], &ready, &terminal) != 1 || !ready || terminal ||
+        write(p[1], "S", 1) != 1 || read_capture_events(p[0], &ready, &terminal) != 4 || ready ||
+        write(p[1], "R", 1) != 1 || read_capture_events(p[0], &ready, &terminal) != 1 || !ready ||
         write(p[1], "T", 1) != 1 || read_capture_events(p[0], &ready, &terminal) != 0 ||
         terminal != NBT_CAPTURE_END_TRANSPORT) {
         fprintf(stderr, "unexpected readiness channel result\n");
@@ -124,6 +126,16 @@ static void test_readiness_channel(void)
         exit(1);
     }
     close(p[0]);
+    ready = 0;
+    terminal = 0;
+    if (pipe(p) || fcntl(p[0], F_SETFL, O_NONBLOCK) < 0 ||
+        write(p[1], "RS", 2) != 2 || read_capture_events(p[0], &ready, &terminal) != 4 || ready ||
+        write(p[1], "SR", 2) != 2 || read_capture_events(p[0], &ready, &terminal) != 1 || !ready) {
+        fprintf(stderr, "coalesced recovery events must retain the latest state\n");
+        exit(1);
+    }
+    close(p[0]);
+    close(p[1]);
     ready = 0;
     terminal = 0;
     if (pipe(p) || fcntl(p[0], F_SETFL, O_NONBLOCK) < 0 ||

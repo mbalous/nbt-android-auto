@@ -32,6 +32,7 @@ def main():
              ["-pthread", "-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections",
               "-DEOK=0", "-idirafter", str(ROOT / "toolchain/sysroot/usr/include")]),
             ("src/android_auto/tests/test_aoa_reenumeration.cpp", [], []),
+            ("src/android_auto/tests/test_wired_recovery.c", [], []),
             ("src/android_auto/tests/test_native_switch.c", [], []),
             ("src/android_auto/tests/test_usb_transport_diag.cpp", [], []),
             ("src/android_auto/test_h264_annexb.cpp", [str(h264), str(work / "normalized.h264")], []),

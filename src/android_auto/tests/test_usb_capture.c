@@ -16,6 +16,8 @@ static pthread_mutex_t fake_mutex = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t fake_condition = PTHREAD_COND_INITIALIZER;
 static int fake_setup_rc, fake_submit_rc, fake_completion_rc, fake_pending, fake_submitted, fake_io_calls, fake_aborts;
 static int fake_zlp_failure, fake_abort_no_callback, fake_keep_status_on_abort;
+static int fake_aoa, fake_request_id, fake_request_index, fake_request_size, fake_start_count;
+static int fake_remove_at_identity, fake_signal;
 static uint32_t fake_read_pause_ms;
 static _Uint32t fake_status, fake_actual;
 static void (*fake_callback)(struct usbd_urb*, struct usbd_pipe*, void*);
@@ -31,7 +33,14 @@ int usbd_setup_bulk(struct usbd_urb* urb, uint32_t flags, void* buffer, uint32_t
 int usbd_setup_vendor(struct usbd_urb* urb, uint32_t flags, uint16_t request_id, uint16_t type,
                       uint16_t value, uint16_t index, void* buffer, uint32_t size)
 {
-    (void)urb; (void)flags; (void)request_id; (void)type; (void)value; (void)index; (void)buffer; (void)size;
+    (void)urb; (void)flags; (void)type; (void)value;
+    fake_request_id = request_id;
+    fake_request_index = index;
+    fake_request_size = size;
+    if (fake_aoa && request_id == 51 && size == 2) {
+        ((unsigned char*)buffer)[0] = 2;
+        ((unsigned char*)buffer)[1] = 0;
+    }
     return fake_setup_rc;
 }
 
@@ -41,6 +50,9 @@ int usbd_io(struct usbd_urb* urb, struct usbd_pipe* pipe,
     int rc, pending;
     pthread_mutex_lock(&fake_mutex);
     ++fake_io_calls;
+    if (fake_aoa && fake_request_id == 53) ++fake_start_count;
+    if (fake_aoa && fake_request_id == 52 && fake_request_index == fake_remove_at_identity)
+        gone = 1;
     rc = fake_submit_rc;
     pending = fake_pending;
     if (fake_read_pause_ms >= timeout && fake_read_pause_ms) {
@@ -67,6 +79,7 @@ int usbd_urb_status(struct usbd_urb* urb, uint32_t* status, uint32_t* actual)
     pthread_mutex_lock(&fake_mutex);
     *status = fake_status;
     *actual = fake_actual;
+    if (fake_aoa) *actual = fake_request_size;
     rc = fake_completion_rc;
     if (fake_zlp_failure && fake_io_calls == 2) {
         *status = 0x02000005U;
@@ -107,10 +120,14 @@ static void reset_fake(void)
 {
     fake_setup_rc = fake_submit_rc = fake_completion_rc = fake_pending = fake_submitted = fake_io_calls = fake_aborts = 0;
     fake_zlp_failure = fake_abort_no_callback = fake_keep_status_on_abort = 0;
+    fake_aoa = fake_request_id = fake_request_index = fake_request_size = fake_start_count = fake_signal = 0;
+    fake_remove_at_identity = -1;
     fake_read_pause_ms = 0;
     fake_status = USBD_STATUS_CMP;
     fake_actual = 0;
 }
+
+int nbt_video_capture_stopped(void) { return fake_signal; }
 
 struct transfer_args { struct capture_usb* capture; unsigned char data[8192]; unsigned size; int result; };
 static void* read_transfer(void* context)
@@ -161,6 +178,19 @@ int main(void)
     fake_submit_rc = EIO;
     require_test(!request(&urb, &pipe, dma, 51, 0, 2, 1, &actual, &request_status) &&
                  request_status == 0, "failed submission cannot classify a stale result");
+    reset_fake();
+    found = 1; gone = 0; fake_aoa = 1;
+    require_test(aoa_start(&urb, &pipe, dma, 1) == AOA_EXIT_STARTED &&
+                 fake_start_count == 1 && fake_io_calls == 8, "reswitch sends one START");
+    reset_fake();
+    found = 1; gone = 0; fake_aoa = 1; fake_remove_at_identity = 2;
+    require_test(aoa_start(&urb, &pipe, dma, 1) == 3 && !fake_start_count,
+                 "removal stops identity writes before START");
+    reset_fake();
+    found = 1; gone = 0; fake_aoa = 1; fake_signal = 1;
+    require_test(aoa_start(&urb, &pipe, dma, 1) == 3 && !fake_start_count,
+                 "cancellation forbids START");
+    found = gone = 0;
     memset(&c, 0, sizeof(c));
     c.urb[1] = &urb;
     c.pipe[1] = &pipe;
