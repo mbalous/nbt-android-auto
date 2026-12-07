@@ -21,6 +21,15 @@ static void test_retry_admission(void)
     check_blocked(&failed, PHONE_INVENTORY_ERROR, 0, 1, "inventory error is not an unplug");
     check_blocked(&failed, PHONE_NONE, 0, 0, "observed empty inventory retires the failed attempt");
     check_blocked(&failed, PHONE_ACCESSORY, 1, 0, "new attempt after unplug");
+    if (!usb_session_failed(1, NBT_CAPTURE_END_TRANSPORT) ||
+        !usb_session_failed(1, NBT_CAPTURE_END_PEER_VERIFICATION) ||
+        !usb_session_failed(0, NBT_CAPTURE_END_REMOVED) ||
+        usb_session_failed(1, NBT_CAPTURE_END_REMOVED) ||
+        usb_session_failed(1, NBT_CAPTURE_END_CANCELLED) ||
+        usb_session_failed(1, NBT_CAPTURE_END_PEER_EXIT)) {
+        fprintf(stderr, "unexpected USB session outcome\n");
+        exit(1);
+    }
 }
 
 static void test_inventory_failure(void)
