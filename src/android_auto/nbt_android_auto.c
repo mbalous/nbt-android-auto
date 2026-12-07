@@ -802,6 +802,8 @@ static char wired_observe(void* context) {
 static char wired_prepare(void* context) {
     struct wired_session* s = (struct wired_session*)context;
     long long start;
+    char interrupted = wired_guard(context);
+    if (interrupted) return interrupted;
     if (s->event_fd < 0) return 0;
     if (s->event_fd >= FD_SETSIZE || !wired_notify(context, NBT_CAPTURE_PREPARE))
         return NBT_CAPTURE_END_UNKNOWN;
@@ -810,7 +812,7 @@ static char wired_prepare(void* context) {
     for (;;) {
         fd_set readfds;
         struct timeval timeout = {0, 200000};
-        const char interrupted = wired_guard(context);
+        interrupted = wired_guard(context);
         const long long now = monotonic_ms();
         int rc;
         char reply;
@@ -824,7 +826,8 @@ static char wired_prepare(void* context) {
         if (rc < 0) return NBT_CAPTURE_END_UNKNOWN;
         if (!rc) continue;
         do { n = read(s->event_fd, &reply, 1); } while (n < 0 && errno == EINTR);
-        return n == 1 && reply == 'A' ? 0 : NBT_CAPTURE_END_UNKNOWN;
+        if (n != 1 || reply != 'A') return NBT_CAPTURE_END_UNKNOWN;
+        return wired_guard(context);
     }
 }
 
