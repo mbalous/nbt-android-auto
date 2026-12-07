@@ -7,6 +7,7 @@ extern "C" {
 enum nbt_capture_event {
     NBT_CAPTURE_READY = 'R',
     NBT_CAPTURE_RECOVERING = 'S',
+    NBT_CAPTURE_PREPARE = 'N',
     NBT_CAPTURE_END_UNKNOWN = 'U',
     NBT_CAPTURE_END_CANCELLED = 'C',
     NBT_CAPTURE_END_REMOVED = 'D',

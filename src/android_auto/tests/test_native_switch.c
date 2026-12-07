@@ -138,7 +138,8 @@ static void test_readiness_channel(void)
     terminal = 0;
     if (pipe(p) || fcntl(p[0], F_SETFL, O_NONBLOCK) < 0 ||
         write(p[1], "RS", 2) != 2 || read_capture_events(p[0], &ready, &terminal) != 4 || ready ||
-        write(p[1], "SR", 2) != 2 || read_capture_events(p[0], &ready, &terminal) != 1 || !ready) {
+        write(p[1], "SR", 2) != 2 || read_capture_events(p[0], &ready, &terminal) != 1 || !ready ||
+        write(p[1], "SN", 2) != 2 || read_capture_events(p[0], &ready, &terminal) != 12 || ready) {
         fprintf(stderr, "coalesced recovery events must retain the latest state\n");
         exit(1);
     }

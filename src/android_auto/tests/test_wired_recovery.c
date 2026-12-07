@@ -5,7 +5,8 @@
 
 struct fixture {
     char events[8], guards[8], observations[8], notifications[8];
-    int stable[8], actions[8], sessions, guard_count, observation_count, action_count, notify_count;
+    int stable[8], actions[8], sessions, guard_count, observation_count, action_count, notify_count, prepare_count;
+    char prepare_result;
     int unavailable_step;
 };
 
@@ -52,6 +53,13 @@ static int notify(void* context, char event)
     return 1;
 }
 
+static char prepare(void* context)
+{
+    struct fixture* f = (struct fixture*)context;
+    ++f->prepare_count;
+    return f->prepare_result;
+}
+
 static struct fixture fixture(void)
 {
     struct fixture f;
@@ -62,7 +70,7 @@ static struct fixture fixture(void)
 
 int main(void)
 {
-    const struct wired_recovery_ops ops = {run_session, action, guard, observe, notify};
+    const struct wired_recovery_ops ops = {run_session, action, guard, observe, notify, prepare};
     struct fixture f = fixture();
     char terminal;
     f.events[0] = NBT_CAPTURE_END_TRANSPORT;
@@ -108,6 +116,13 @@ int main(void)
     wired_recovery_run(&ops, &f, &terminal);
     require_test(f.sessions == 2 && f.action_count == 2 && f.observation_count == 1,
                  "unavailable reset stops the episode");
+
+    f = fixture();
+    f.events[0] = NBT_CAPTURE_END_TRANSPORT;
+    f.prepare_result = NBT_CAPTURE_END_UNKNOWN;
+    wired_recovery_run(&ops, &f, &terminal);
+    require_test(f.sessions == 1 && f.prepare_count == 1 && terminal == NBT_CAPTURE_END_UNKNOWN,
+                 "failed supervisor preparation prevents another session");
 
     f = fixture();
     f.events[0] = f.events[1] = NBT_CAPTURE_END_TRANSPORT;

@@ -58,6 +58,7 @@ int main(int argc, char** argv)
     pthread_t writer;
     int ok, passed, i;
     pid_t capture_pid, old_http;
+    unsigned generation = 3;
     ssize_t length;
     void* thread_result;
     struct writer_args writer_args = {1, "running", 0};
@@ -104,6 +105,14 @@ int main(int argc, char** argv)
     ok = recover_video_chain(&http, &decoder, &hwv, &capture, 0, 0, 0, 0, 1, 2, "session");
     require_test(pthread_join(writer, &thread_result) == 0, "join failed recovery writer");
     passed = passed && !ok && !thread_result && alive(&capture) && capture.pid == capture_pid;
+    old_http = http.pid;
+    end(&http);
+    require_test(video_recovery_publish(test_control, "session", generation, "pause") &&
+                 video_recovery_publish(test_status, "session", generation, "fault"), "publish stale video state");
+    ok = prepare_video_chain(&http, &decoder, &hwv, &capture, 0, 0, 0, 0, 1, &generation, 1);
+    passed = passed && ok && generation == 4 && alive(&capture) && capture.pid == capture_pid &&
+             alive(&http) && http.pid != old_http && alive(&decoder) &&
+             access(test_control, F_OK) && access(test_status, F_OK);
     writer_args.generation = 3;
     writer_args.kill_pid = capture_pid;
     require_test(pthread_create(&writer, NULL, fake_writer, &writer_args) == 0, "start USB loss simulation");
@@ -127,6 +136,9 @@ int main(int argc, char** argv)
     unlink("fifo-http-1.2.log");
     unlink("decoder-1.2.log");
     unlink("hwvideo-1.2.log");
+    unlink("fifo-http-1.4.log");
+    unlink("decoder-1.4.log");
+    unlink("hwvideo-1.4.log");
     for (i = 0; i < 4; ++i)
         unlink(names[i]);
     require_test(chdir("/") == 0 && rmdir(directory) == 0, "remove private test directory");

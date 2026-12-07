@@ -15,6 +15,7 @@
  * NBT_RESET_AOA=1. usbd_reset_device is looked up at run time, so an io-usb without it only fails the reset.
  */
 #include <sys/usbdi.h>
+#include <sys/select.h>
 #include <pthread.h>
 #include <unistd.h>
 #include <stdio.h>
@@ -798,9 +799,38 @@ static char wired_observe(void* context) {
     }
 }
 
+static char wired_prepare(void* context) {
+    struct wired_session* s = (struct wired_session*)context;
+    long long start;
+    if (s->event_fd < 0) return 0;
+    if (s->event_fd >= FD_SETSIZE || !wired_notify(context, NBT_CAPTURE_PREPARE))
+        return NBT_CAPTURE_END_UNKNOWN;
+    start = monotonic_ms();
+    if (start < 0) return NBT_CAPTURE_END_UNKNOWN;
+    for (;;) {
+        fd_set readfds;
+        struct timeval timeout = {0, 200000};
+        const char interrupted = wired_guard(context);
+        const long long now = monotonic_ms();
+        int rc;
+        char reply;
+        ssize_t n;
+        if (interrupted) return interrupted;
+        if (now < start || now - start >= 30000) return NBT_CAPTURE_END_UNKNOWN;
+        FD_ZERO(&readfds);
+        FD_SET(s->event_fd, &readfds);
+        rc = select(s->event_fd + 1, &readfds, NULL, NULL, &timeout);
+        if (rc < 0 && errno == EINTR) continue;
+        if (rc < 0) return NBT_CAPTURE_END_UNKNOWN;
+        if (!rc) continue;
+        do { n = read(s->event_fd, &reply, 1); } while (n < 0 && errno == EINTR);
+        return n == 1 && reply == 'A' ? 0 : NBT_CAPTURE_END_UNKNOWN;
+    }
+}
+
 static int wired_capture(struct usbd_device* device, const usbd_device_instance_t* instance) {
     static const struct wired_recovery_ops ops = {
-        wired_session_run, wired_action, wired_guard, wired_observe, wired_notify
+        wired_session_run, wired_action, wired_guard, wired_observe, wired_notify, wired_prepare
     };
     struct wired_session session;
     const char* text = getenv("NBT_AA_READY_FD");
