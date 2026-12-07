@@ -42,6 +42,7 @@
 #include "service_lock.h"
 #include "aoa_reenumeration.h"
 #include "video_recovery.h"
+#include "aa_video_capture.h"
 
 #ifndef RUNTIME_DIR
 #define RUNTIME_DIR "/fs/ram3/nbt-aa-native"
@@ -659,15 +660,31 @@ static void keep_reported(unsigned session)
         report(g_last_state, session);
 }
 
-static int read_session_ready(int fd)
+static int read_capture_events(int fd, int* ready, char* terminal)
 {
     char event;
-    ssize_t n = read(fd, &event, 1);
-    if (n == 1)
-        return event == 'R' ? 1 : -1;
-    if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR))
-        return 0;
-    return -1;
+    int result = 0;
+    for (;;) {
+        ssize_t n = read(fd, &event, 1);
+        if (n == 1) {
+            if (event == NBT_CAPTURE_READY && !*ready && !*terminal) {
+                *ready = 1;
+                result |= 1;
+            } else if (event && !*terminal && strchr("UCDTOPVLB", event)) {
+                *terminal = event;
+            } else {
+                return -1;
+            }
+        } else if (!n) {
+            return result | 2;
+        } else if (errno == EINTR) {
+            continue;
+        } else if (errno == EAGAIN || errno == EWOULDBLOCK) {
+            return result;
+        } else {
+            return -1;
+        }
+    }
 }
 
 /* ---- phone detection --------------------------------------------------------------------------------------------- */
@@ -1318,6 +1335,7 @@ int main(int argc, char** argv)
                     unsigned video_generation = 0;
                     long long last_video_recovery = 0;
                     int recovery_failed = 0, session_ready = 0, readiness_failed = 0;
+                    char terminal_event = 0;
                     const Child* ended = NULL;
                     const char* phone = getenv("NBT_PHONE_ID");
                     char detail[112];
@@ -1356,23 +1374,25 @@ int main(int argc, char** argv)
                                 continue;
                             }
                         }
-                        if (ended)
-                            break;
-                        if (!session_ready && ready_pipe[0] >= 0) {
-                            int ready = read_session_ready(ready_pipe[0]);
-                            if (ready == 1) {
-                                session_ready = 1;
-                                retry = 0;
-                                report("running", session);
-                                plog_line("session running (%s)", detail, session);
-                                close(ready_pipe[0]);
-                                ready_pipe[0] = -1;
-                            } else if (ready < 0) {
-                                fprintf(stderr, "native_service: readiness channel failed\n");
+                        if (ready_pipe[0] >= 0) {
+                            int events = read_capture_events(ready_pipe[0], &session_ready, &terminal_event);
+                            if (events < 0 || ((events & 2) && !terminal_event && !ended)) {
+                                fprintf(stderr, "native_service: capture event channel failed\n");
                                 readiness_failed = 1;
                                 break;
                             }
+                            if ((events & 1) && !terminal_event && !ended) {
+                                retry = 0;
+                                report("running", session);
+                                plog_line("session running (%s)", detail, session);
+                            }
+                            if (events & 2) {
+                                close(ready_pipe[0]);
+                                ready_pipe[0] = -1;
+                            }
                         }
+                        if (ended)
+                            break;
                         usleep(200000);
                         keep_reported(session);
                         /* "connected, but no picture": nbt_hwvideo gives up (exit 5) when VideoApp never acknowledged the
@@ -1414,6 +1434,12 @@ int main(int argc, char** argv)
                             outcome = "signal";
                             code = WTERMSIG(ended->status);
                         }
+                        if (ended == &capture && (terminal_event == NBT_CAPTURE_END_CANCELLED ||
+                                                  terminal_event == NBT_CAPTURE_END_REMOVED ||
+                                                  terminal_event == NBT_CAPTURE_END_PEER_EXIT))
+                            retry = 0;
+                        if (terminal_event)
+                            printf("AA_CAPTURE_OUTCOME event=%c authenticated=%d\n", terminal_event, session_ready);
                         snprintf(detail, sizeof(detail), "%s ended after %llds, pid=%ld %s=%d",
                                  ended->name ? ended->name : "unknown child", (ms() - began) / 1000,
                                  (long)ended->started_pid, outcome, code);

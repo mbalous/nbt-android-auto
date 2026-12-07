@@ -48,19 +48,31 @@ static void test_inventory_failure(void)
 static void test_readiness_channel(void)
 {
     int p[2];
+    int ready = 0;
+    char terminal = 0;
     if (pipe(p) || fcntl(p[0], F_SETFL, O_NONBLOCK) < 0 ||
-        read_session_ready(p[0]) != 0 || write(p[1], "R", 1) != 1 ||
-        read_session_ready(p[0]) != 1 || write(p[1], "X", 1) != 1 ||
-        read_session_ready(p[0]) != -1) {
+        read_capture_events(p[0], &ready, &terminal) != 0 || write(p[1], "R", 1) != 1 ||
+        read_capture_events(p[0], &ready, &terminal) != 1 || !ready || terminal ||
+        write(p[1], "T", 1) != 1 || read_capture_events(p[0], &ready, &terminal) != 0 ||
+        terminal != NBT_CAPTURE_END_TRANSPORT) {
         fprintf(stderr, "unexpected readiness channel result\n");
         exit(1);
     }
     close(p[1]);
-    if (read_session_ready(p[0]) != -1) {
-        fprintf(stderr, "closed readiness channel must fail\n");
+    if (read_capture_events(p[0], &ready, &terminal) != 2) {
+        fprintf(stderr, "closed event channel must report EOF\n");
         exit(1);
     }
     close(p[0]);
+    ready = 0;
+    terminal = 0;
+    if (pipe(p) || fcntl(p[0], F_SETFL, O_NONBLOCK) < 0 ||
+        write(p[1], "X", 1) != 1 || read_capture_events(p[0], &ready, &terminal) != -1) {
+        fprintf(stderr, "invalid event must be rejected\n");
+        exit(1);
+    }
+    close(p[0]);
+    close(p[1]);
 }
 
 int main(void)
