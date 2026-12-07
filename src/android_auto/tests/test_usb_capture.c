@@ -58,6 +58,7 @@ static int fake_aoa, fake_request_id, fake_request_index, fake_request_size, fak
 static int fake_remove_at_identity, fake_signal;
 static int fake_transition, fake_attach_count, fake_detach_count;
 static int fake_connect_count, fake_disconnect_count;
+static int fake_connect_extra, fake_bad_filter;
 static uint32_t fake_read_pause_ms;
 static int fake_pipe_opens, fake_pipe_closes, fake_reset_count, fake_capture_count, fake_missing_endpoints;
 static int fake_open_failure;
@@ -79,8 +80,17 @@ static usbd_interface_descriptor_t fake_interface_desc;
 int usbd_connect(usbd_connect_parm_t* params, struct usbd_connection** connection)
 {
     ++fake_connect_count;
+    if (params->ident->vendor != USBD_CONNECT_WILDCARD || params->ident->device != USBD_CONNECT_WILDCARD)
+        fake_bad_filter = 1;
     *connection = &fake_connection;
     params->funcs->insertion(*connection, &fake_enumerated);
+    if (fake_connect_extra) {
+        usbd_device_instance_t other = fake_enumerated;
+        other.devno = 8;
+        other.ident.vendor = 0x9876;
+        other.ident.device = 0x5432;
+        params->funcs->insertion(*connection, &other);
+    }
     return EOK;
 }
 
@@ -231,7 +241,7 @@ int usbd_io(struct usbd_urb* urb, struct usbd_pipe* pipe,
     if (fake_aoa && fake_request_id == 53 && fake_transition) {
         usbd_device_instance_t replacement = selected;
         if (fake_transition != 4) removed(NULL, &selected);
-        replacement.devno = 4;
+        replacement.devno = fake_transition == 6 ? selected.devno : 4;
         replacement.generation = 2;
         replacement.ident.vendor = 0x18d1;
         replacement.ident.device = 0x2d01;
@@ -300,6 +310,7 @@ static void reset_fake(void)
     fake_read_pause_ms = 0;
     fake_transition = fake_attach_count = fake_detach_count = 0;
     fake_connect_count = fake_disconnect_count = 0;
+    fake_connect_extra = fake_bad_filter = 0;
     fake_alloc_call = fake_alloc_failure = fake_allocated = fake_freed = 0;
     fake_status = USBD_STATUS_CMP;
     fake_actual = 0;
@@ -307,7 +318,7 @@ static void reset_fake(void)
 
 int nbt_video_capture_stopped(void) { return fake_signal; }
 
-static void test_competing_accessory(void)
+static void test_competing_device(void)
 {
     usbd_device_instance_t original, competitor;
     memset(&original, 0, sizeof(original));
@@ -319,7 +330,7 @@ static void test_competing_accessory(void)
     competitor = original;
     competitor.devno = 4;
     competitor.ident.device = 0x2d01;
-    found = gone = competing_accessory = 0;
+    found = gone = competing_device = 0;
     observe_accessories = 1;
     inserted(NULL, &original);
     require_test(target_available(), "one observed accessory is available");
@@ -328,7 +339,13 @@ static void test_competing_accessory(void)
                  "second accessory blocks recovery");
     removed(NULL, &competitor);
     require_test(!target_available(), "competing accessory remains ambiguous after removal");
-    found = gone = competing_accessory = observe_accessories = 0;
+    competing_device = 0;
+    competitor.ident.vendor = 0x1234;
+    competitor.ident.device = 0x5678;
+    inserted(NULL, &competitor);
+    require_test(!target_available() && wired_guard(NULL) == NBT_CAPTURE_END_UNKNOWN,
+                 "second normal-mode candidate blocks recovery");
+    found = gone = competing_device = observe_accessories = 0;
 }
 
 static void test_transport_open_cleanup(void)
@@ -367,7 +384,7 @@ static void test_owned_switch(void)
     struct usbd_device* device;
     usbd_device_instance_t instance;
     int scenario;
-    for (scenario = 1; scenario <= 8; ++scenario) {
+    for (scenario = 1; scenario <= 9; ++scenario) {
         char result;
         reset_fake();
         memset(&instance, 0, sizeof(instance));
@@ -376,7 +393,7 @@ static void test_owned_switch(void)
         target_vendor = instance.ident.vendor = 0x1234;
         target_product = instance.ident.device = 0x5678;
         instance.generation = 1;
-        found = gone = competing_accessory = 0;
+        found = gone = competing_device = 0;
         transition_armed = transition_seen = transition_present = 0;
         observe_accessories = normal_transition = 1;
         initial_stop = 0;
@@ -388,13 +405,15 @@ static void test_owned_switch(void)
         if (scenario == 6) fake_signal = 1;
         if (scenario == 7) fake_remove_at_identity = 2;
         if (scenario == 8) fake_transition = 5;
+        if (scenario == 9) fake_transition = 6;
         inserted(NULL, &instance);
         device = &fake_device;
         result = wired_switch_and_attach(NULL, &device, &instance);
-        if (scenario == 1 || scenario == 2) {
+        if (scenario == 1 || scenario == 2 || scenario == 9) {
             require_test(!result && fake_attach_count == 1 && fake_detach_count == 1 &&
                          instance.ident.vendor == 0x18d1 && instance.ident.device == 0x2d01 &&
-                         instance.devno == 4 && fake_start_count == 1,
+                         instance.devno == (scenario == 9 ? 3 : 4) && instance.generation == 2 &&
+                         fake_start_count == 1,
                          "START success or unknown outcome observes one fresh accessory on the same connection");
         } else if (scenario == 3) {
             require_test(result == NBT_CAPTURE_END_UNKNOWN && !fake_attach_count,
@@ -417,7 +436,7 @@ static void test_owned_switch(void)
         }
         require_test(fake_allocated == fake_freed, "initial switch releases control resources");
     }
-    found = gone = competing_accessory = observe_accessories = normal_transition = 0;
+    found = gone = competing_device = observe_accessories = normal_transition = 0;
     initial_stop = fake_signal = fake_clock_enabled = 0;
 }
 
@@ -445,15 +464,16 @@ static void* receive_events(void* context)
 
 static void test_owner_entrypoint(void)
 {
-    int accessory;
-    for (accessory = 0; accessory <= 1; ++accessory) {
+    int scenario;
+    for (scenario = 0; scenario <= 2; ++scenario) {
+        int accessory = scenario == 1;
         int p[2], result;
         char fd_text[24];
         char *argv[] = {"nbt_android_auto", accessory ? "--capture-video" : "--connect-wired", "1", "3", NULL};
         struct event_receiver receiver;
         pthread_t thread;
         reset_fake();
-        found = gone = competing_accessory = observe_accessories = normal_transition = 0;
+        found = gone = competing_device = observe_accessories = normal_transition = 0;
         transition_armed = transition_seen = transition_present = 0;
         initial_stop = 0;
         removed_at_ms = -1;
@@ -473,6 +493,7 @@ static void test_owner_entrypoint(void)
         fake_enumerated.ident.device = accessory ? 0x2d01 : 0x5678;
         fake_aoa = !accessory;
         fake_transition = accessory ? 0 : 1;
+        fake_connect_extra = scenario == 2;
         fake_clock_enabled = 1;
         fake_clock_seconds = 100;
         memset(fake_capture_events, 0, sizeof(fake_capture_events));
@@ -491,19 +512,26 @@ static void test_owner_entrypoint(void)
         close(p[1]);
         require_test(!pthread_join(thread, NULL), "join entrypoint supervisor");
         close(p[0]);
-        require_test(result == 0 && !receiver.failed && receiver.count == 4 &&
-                     !memcmp(receiver.events, "SNRB", 4), "entrypoint prepares before capture and reports readiness");
-        require_test(fake_connect_count == 1 && fake_disconnect_count == 1 &&
-                     fake_attach_count == (accessory ? 1 : 2) && fake_detach_count == fake_attach_count &&
-                     fake_pipe_opens == fake_pipe_closes,
-                     "one observer owns initial admission through session teardown");
+        if (scenario == 2) {
+            require_test(result == 3 && !receiver.failed && receiver.count == 2 &&
+                         !memcmp(receiver.events, "SU", 2) && !fake_attach_count && !fake_io_calls,
+                         "multiple initial candidates are rejected before attaching");
+        } else {
+            require_test(result == 0 && !receiver.failed && receiver.count == 4 &&
+                         !memcmp(receiver.events, "SNRB", 4),
+                         "entrypoint prepares before capture and reports readiness");
+            require_test(fake_attach_count == (accessory ? 1 : 2) && fake_detach_count == fake_attach_count &&
+                         fake_pipe_opens == fake_pipe_closes, "entrypoint releases attached resources");
+        }
+        require_test(fake_connect_count == 1 && fake_disconnect_count == 1 && !fake_bad_filter,
+                     "one wildcard observer owns admission through teardown");
     }
     unsetenv("NBT_AA_READY_FD");
     unsetenv("NBT_AA_LIVE_FIFO");
     unsetenv("NBT_PHONE_ID");
     unsetenv("NBT_AOA_PRODUCT");
     fake_clock_enabled = 0;
-    found = gone = competing_accessory = observe_accessories = normal_transition = 0;
+    found = gone = competing_device = observe_accessories = normal_transition = 0;
     alarm(15);
 }
 
@@ -662,15 +690,15 @@ int main(void)
                  request_status == 0, "failed submission cannot classify a stale result");
     reset_fake();
     found = 1; gone = 0; fake_aoa = 1;
-    require_test(aoa_start(&urb, &pipe, dma, 1) == AOA_EXIT_STARTED &&
+    require_test(aoa_start(&urb, &pipe, dma, AOA_RECOVERY) == AOA_EXIT_STARTED &&
                  fake_start_count == 1 && fake_io_calls == 8, "reswitch sends one START");
     reset_fake();
     found = 1; gone = 0; fake_aoa = 1; fake_remove_at_identity = 2;
-    require_test(aoa_start(&urb, &pipe, dma, 1) == 3 && !fake_start_count,
+    require_test(aoa_start(&urb, &pipe, dma, AOA_RECOVERY) == 3 && !fake_start_count,
                  "removal stops identity writes before START");
     reset_fake();
     found = 1; gone = 0; fake_aoa = 1; fake_signal = 1;
-    require_test(aoa_start(&urb, &pipe, dma, 1) == 3 && !fake_start_count,
+    require_test(aoa_start(&urb, &pipe, dma, AOA_RECOVERY) == 3 && !fake_start_count,
                  "cancellation forbids START");
     found = gone = 0;
     memset(&c, 0, sizeof(c));
@@ -797,7 +825,7 @@ int main(void)
                  "unconfirmed abort exits without releasing the callback context");
     test_transport_open_cleanup();
     test_owned_switch();
-    test_competing_accessory();
+    test_competing_device();
     test_owner_entrypoint();
     test_owned_recovery();
     test_prepare_failures();
