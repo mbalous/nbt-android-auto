@@ -3,14 +3,32 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
+#include <time.h>
+
+static int fake_clock_enabled;
+static time_t fake_clock_seconds;
+static int fake_clock_gettime(clockid_t id, struct timespec* value)
+{
+    if (fake_clock_enabled && id == CLOCK_MONOTONIC) {
+        value->tv_sec = fake_clock_seconds;
+        value->tv_nsec = 0;
+        fake_clock_seconds += 6;
+        return 0;
+    }
+    return clock_gettime(id, value);
+}
 
 #define NBT_AA_CAPTURE
+#define clock_gettime fake_clock_gettime
 #define main nbt_android_auto_main
 #include "../nbt_android_auto.c"
 #undef main
+#undef clock_gettime
 
 struct usbd_urb { int unused; };
 struct usbd_pipe { int unused; };
+struct usbd_device { int unused; };
+struct usbd_desc_node { int unused; };
 
 static pthread_mutex_t fake_mutex = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t fake_condition = PTHREAD_COND_INITIALIZER;
@@ -19,10 +37,82 @@ static int fake_zlp_failure, fake_abort_no_callback, fake_keep_status_on_abort;
 static int fake_aoa, fake_request_id, fake_request_index, fake_request_size, fake_start_count;
 static int fake_remove_at_identity, fake_signal;
 static uint32_t fake_read_pause_ms;
+static int fake_pipe_opens, fake_pipe_closes, fake_reset_count, fake_capture_count;
+static char fake_capture_events[3];
+static int fake_capture_ready[3];
 static _Uint32t fake_status, fake_actual;
 static void (*fake_callback)(struct usbd_urb*, struct usbd_pipe*, void*);
 static struct usbd_urb* fake_urb;
 static void* fake_context;
+static struct usbd_pipe fake_pipe;
+static struct usbd_desc_node fake_node;
+static usbd_descriptors_t fake_device_desc, fake_in_desc, fake_out_desc;
+static usbd_interface_descriptor_t fake_interface_desc;
+
+usbd_interface_descriptor_t* usbd_interface_descriptor(struct usbd_device* device, uint8_t config, uint8_t iface,
+                                                        uint8_t alternate, struct usbd_desc_node** node)
+{
+    (void)device; (void)config; (void)iface; (void)alternate;
+    *node = &fake_node;
+    return &fake_interface_desc;
+}
+
+usbd_descriptors_t* usbd_parse_descriptors(struct usbd_device* device, struct usbd_desc_node* parent,
+                                          uint8_t type, int index, struct usbd_desc_node** node)
+{
+    (void)device; (void)parent;
+    *node = &fake_node;
+    if (type == USB_DESC_DEVICE) return &fake_device_desc;
+    if (type == USB_DESC_ENDPOINT && index == 0) return &fake_in_desc;
+    if (type == USB_DESC_ENDPOINT && index == 1) return &fake_out_desc;
+    return NULL;
+}
+
+int usbd_open_pipe(struct usbd_device* device, usbd_descriptors_t* desc, struct usbd_pipe** pipe)
+{
+    (void)device; (void)desc;
+    ++fake_pipe_opens;
+    *pipe = &fake_pipe;
+    return EOK;
+}
+
+int usbd_close_pipe(struct usbd_pipe* pipe)
+{
+    (void)pipe;
+    ++fake_pipe_closes;
+    return EOK;
+}
+
+struct usbd_urb* usbd_alloc_urb(struct usbd_urb* unused)
+{
+    (void)unused;
+    return (struct usbd_urb*)malloc(sizeof(struct usbd_urb));
+}
+
+struct usbd_urb* usbd_free_urb(struct usbd_urb* urb) { free(urb); return NULL; }
+void* usbd_alloc(size_t size) { return malloc(size); }
+void usbd_free(void* memory) { free(memory); }
+
+int usbd_reset_device(struct usbd_device* device)
+{
+    (void)device;
+    ++fake_reset_count;
+    gone = 1;
+    return EOK;
+}
+
+int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_cancel cancel,
+                          nbt_capture_stop_requested stop_requested, nbt_capture_snapshot snapshot, void* context,
+                          const char* prefix, unsigned read_size, char* terminal, int* stable)
+{
+    const char* text = getenv("NBT_AA_READY_FD");
+    char ready = NBT_CAPTURE_READY;
+    (void)transfer; (void)cancel; (void)stop_requested; (void)snapshot; (void)context; (void)prefix; (void)read_size;
+    if (fake_capture_ready[fake_capture_count] && text && write(atoi(text), &ready, 1) != 1) return 3;
+    *terminal = fake_capture_events[fake_capture_count++];
+    *stable = 0;
+    return *terminal == NBT_CAPTURE_END_PEER_EXIT ? 0 : 3;
+}
 
 int usbd_setup_bulk(struct usbd_urb* urb, uint32_t flags, void* buffer, uint32_t size)
 {
@@ -128,6 +218,64 @@ static void reset_fake(void)
 }
 
 int nbt_video_capture_stopped(void) { return fake_signal; }
+
+static void test_owned_recovery(void)
+{
+    struct usbd_device device;
+    usbd_device_instance_t instance;
+    int p[2], scenario;
+    char fd_text[24], events[16];
+    static const char* const expected[] = {"RSRB", "RSRSD", "RSD", "F"};
+    memset(&instance, 0, sizeof(instance));
+    memset(&fake_in_desc, 0, sizeof(fake_in_desc));
+    memset(&fake_out_desc, 0, sizeof(fake_out_desc));
+    fake_in_desc.endpoint.bmAttributes = fake_out_desc.endpoint.bmAttributes = USB_ATTRIB_BULK;
+    fake_in_desc.endpoint.bEndpointAddress = 0x81;
+    fake_out_desc.endpoint.bEndpointAddress = 0x02;
+    fake_in_desc.endpoint.wMaxPacketSize = fake_out_desc.endpoint.wMaxPacketSize = 512;
+    for (scenario = 0; scenario < 4; ++scenario) {
+        ssize_t n;
+        reset_fake();
+        found = 1; gone = 0;
+        fake_aoa = 1;
+        fake_clock_enabled = 1;
+        fake_clock_seconds = 100;
+        fake_pipe_opens = fake_pipe_closes = fake_reset_count = fake_capture_count = 0;
+        memset(fake_capture_events, 0, sizeof(fake_capture_events));
+        memset(fake_capture_ready, 0, sizeof(fake_capture_ready));
+        fake_capture_events[0] = scenario == 3 ? NBT_CAPTURE_END_PEER_VERIFICATION : NBT_CAPTURE_END_TRANSPORT;
+        fake_capture_ready[0] = scenario != 3;
+        fake_capture_events[1] = scenario == 1 ? NBT_CAPTURE_END_TLS : NBT_CAPTURE_END_PEER_EXIT;
+        fake_capture_ready[1] = 1;
+        if (scenario == 2) fake_remove_at_identity = 2;
+        require_test(!pipe(p), "create recovery event pipe");
+        snprintf(fd_text, sizeof(fd_text), "%d", p[1]);
+        require_test(!setenv("NBT_AA_READY_FD", fd_text, 1) && !setenv("NBT_AA_LIVE_FIFO", "fake", 1),
+                     "configure fake live capture");
+        require_test(wired_capture(&device, &instance) == (scenario == 0 ? 0 : 3), "capture outcome");
+        n = read(p[0], events, sizeof(events));
+        require_test(n == (ssize_t)strlen(expected[scenario]) && !memcmp(events, expected[scenario], n),
+                     "capture readiness and terminal events");
+        close(p[0]);
+        require_test(fake_pipe_opens == fake_pipe_closes, "all opened pipes closed before returning");
+        if (scenario == 0)
+            require_test(fake_capture_count == 2 && fake_start_count == 1 && !fake_reset_count,
+                         "reswitch uses one attachment and starts a fresh session");
+        else if (scenario == 1)
+            require_test(fake_capture_count == 2 && fake_start_count == 1 && fake_reset_count == 1,
+                         "reset removal prevents another session on the old attachment");
+        else if (scenario == 2)
+            require_test(fake_capture_count == 1 && !fake_start_count && !fake_reset_count,
+                         "removal during reswitch forbids START and reset");
+        else
+            require_test(fake_capture_count == 1 && !fake_start_count && !fake_reset_count,
+                         "certificate failure never initiates recovery");
+    }
+    unsetenv("NBT_AA_READY_FD");
+    unsetenv("NBT_AA_LIVE_FIFO");
+    fake_clock_enabled = 0;
+    found = gone = 0;
+}
 
 struct transfer_args { struct capture_usb* capture; unsigned char data[8192]; unsigned size; int result; };
 static void* read_transfer(void* context)
@@ -312,6 +460,7 @@ int main(void)
     }
     require_test(waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 6,
                  "unconfirmed abort exits without releasing the callback context");
+    test_owned_recovery();
     puts("USB_CAPTURE_FAILURES_OK");
     return 0;
 }
