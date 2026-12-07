@@ -223,6 +223,30 @@ static void reset_fake(void)
 
 int nbt_video_capture_stopped(void) { return fake_signal; }
 
+static void test_competing_accessory(void)
+{
+    usbd_device_instance_t original, competitor;
+    memset(&original, 0, sizeof(original));
+    target_bus = original.path = 1;
+    target_device = original.devno = 3;
+    target_vendor = original.ident.vendor = 0x18d1;
+    target_product = original.ident.device = 0x2d00;
+    original.generation = 1;
+    competitor = original;
+    competitor.devno = 4;
+    competitor.ident.device = 0x2d01;
+    found = gone = competing_accessory = 0;
+    observe_accessories = 1;
+    inserted(NULL, &original);
+    require_test(target_available(), "one observed accessory is available");
+    inserted(NULL, &competitor);
+    require_test(!target_available() && wired_guard(NULL) == NBT_CAPTURE_END_UNKNOWN,
+                 "second accessory blocks recovery");
+    removed(NULL, &competitor);
+    require_test(!target_available(), "competing accessory remains ambiguous after removal");
+    found = gone = competing_accessory = observe_accessories = 0;
+}
+
 struct event_receiver { int fd; char events[16]; size_t count; int failed; };
 
 static void* receive_events(void* context)
@@ -532,6 +556,7 @@ int main(void)
     }
     require_test(waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 6,
                  "unconfirmed abort exits without releasing the callback context");
+    test_competing_accessory();
     test_owned_recovery();
     test_prepare_failures();
     puts("USB_CAPTURE_FAILURES_OK");
