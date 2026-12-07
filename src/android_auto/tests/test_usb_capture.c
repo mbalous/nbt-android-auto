@@ -1,8 +1,10 @@
 #include <pthread.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/types.h>
 #include <sys/wait.h>
 #include <time.h>
 
@@ -19,17 +21,31 @@ static int fake_clock_gettime(clockid_t id, struct timespec* value)
     return clock_gettime(id, value);
 }
 
+static int fake_window_open(const char* path, int flags, ...)
+{
+    (void)path; (void)flags;
+    errno = EACCES;
+    return -1;
+}
+
+static uid_t fake_uid(void) { return 0; }
+
 #define NBT_AA_CAPTURE
 #define clock_gettime fake_clock_gettime
+#define open fake_window_open
+#define geteuid fake_uid
 #define main nbt_android_auto_main
 #include "../nbt_android_auto.c"
 #undef main
+#undef open
+#undef geteuid
 #include "../usb_capture_transport.c"
 #undef clock_gettime
 
 struct usbd_urb { int unused; };
 struct usbd_pipe { int unused; };
 struct usbd_device { int unused; };
+struct usbd_connection { int unused; };
 struct usbd_desc_node { int unused; };
 
 static pthread_mutex_t fake_mutex = PTHREAD_MUTEX_INITIALIZER;
@@ -39,6 +55,7 @@ static int fake_zlp_failure, fake_abort_no_callback, fake_keep_status_on_abort;
 static int fake_aoa, fake_request_id, fake_request_index, fake_request_size, fake_start_count;
 static int fake_remove_at_identity, fake_signal;
 static int fake_transition, fake_attach_count, fake_detach_count;
+static int fake_connect_count, fake_disconnect_count;
 static uint32_t fake_read_pause_ms;
 static int fake_pipe_opens, fake_pipe_closes, fake_reset_count, fake_capture_count, fake_missing_endpoints;
 static int fake_open_failure;
@@ -51,9 +68,26 @@ static struct usbd_urb* fake_urb;
 static void* fake_context;
 static struct usbd_pipe fake_pipe;
 static struct usbd_device fake_device;
+static struct usbd_connection fake_connection;
+static usbd_device_instance_t fake_enumerated;
 static struct usbd_desc_node fake_node;
 static usbd_descriptors_t fake_device_desc, fake_in_desc, fake_out_desc;
 static usbd_interface_descriptor_t fake_interface_desc;
+
+int usbd_connect(usbd_connect_parm_t* params, struct usbd_connection** connection)
+{
+    ++fake_connect_count;
+    *connection = &fake_connection;
+    params->funcs->insertion(*connection, &fake_enumerated);
+    return EOK;
+}
+
+int usbd_disconnect(struct usbd_connection* connection)
+{
+    (void)connection;
+    ++fake_disconnect_count;
+    return EOK;
+}
 
 usbd_interface_descriptor_t* usbd_interface_descriptor(struct usbd_device* device, uint8_t config, uint8_t iface,
                                                         uint8_t alternate, struct usbd_desc_node** node)
@@ -263,6 +297,7 @@ static void reset_fake(void)
     fake_remove_at_identity = -1;
     fake_read_pause_ms = 0;
     fake_transition = fake_attach_count = fake_detach_count = 0;
+    fake_connect_count = fake_disconnect_count = 0;
     fake_alloc_call = fake_alloc_failure = fake_allocated = fake_freed = 0;
     fake_status = USBD_STATUS_CMP;
     fake_actual = 0;
@@ -404,6 +439,70 @@ static void* receive_events(void* context)
     }
     if (n < 0) receiver->failed = 1;
     return NULL;
+}
+
+static void test_owner_entrypoint(void)
+{
+    int accessory;
+    for (accessory = 0; accessory <= 1; ++accessory) {
+        int p[2], result;
+        char fd_text[24];
+        char *argv[] = {"nbt_android_auto", accessory ? "--capture-video" : "--connect-wired", "1", "3", NULL};
+        struct event_receiver receiver;
+        pthread_t thread;
+        reset_fake();
+        found = gone = competing_accessory = observe_accessories = normal_transition = 0;
+        transition_armed = transition_seen = transition_present = 0;
+        initial_stop = 0;
+        removed_at_ms = -1;
+        fake_pipe_opens = fake_pipe_closes = fake_capture_count = 0;
+        fake_missing_endpoints = fake_open_failure = 0;
+        memset(&fake_in_desc, 0, sizeof(fake_in_desc));
+        memset(&fake_out_desc, 0, sizeof(fake_out_desc));
+        fake_in_desc.endpoint.bmAttributes = fake_out_desc.endpoint.bmAttributes = USB_ATTRIB_BULK;
+        fake_in_desc.endpoint.bEndpointAddress = 0x81;
+        fake_out_desc.endpoint.bEndpointAddress = 0x02;
+        fake_in_desc.endpoint.wMaxPacketSize = fake_out_desc.endpoint.wMaxPacketSize = 512;
+        memset(&fake_enumerated, 0, sizeof(fake_enumerated));
+        fake_enumerated.path = 1;
+        fake_enumerated.devno = 3;
+        fake_enumerated.generation = 1;
+        fake_enumerated.ident.vendor = accessory ? 0x18d1 : 0x1234;
+        fake_enumerated.ident.device = accessory ? 0x2d01 : 0x5678;
+        fake_aoa = !accessory;
+        fake_transition = accessory ? 0 : 1;
+        fake_clock_enabled = 1;
+        fake_clock_seconds = 100;
+        memset(fake_capture_events, 0, sizeof(fake_capture_events));
+        memset(fake_capture_ready, 0, sizeof(fake_capture_ready));
+        fake_capture_events[0] = NBT_CAPTURE_END_PEER_EXIT;
+        fake_capture_ready[0] = 1;
+        require_test(!socketpair(AF_UNIX, SOCK_STREAM, 0, p), "create entrypoint event channel");
+        memset(&receiver, 0, sizeof(receiver));
+        receiver.fd = p[0];
+        require_test(!pthread_create(&thread, NULL, receive_events, &receiver), "start entrypoint supervisor");
+        snprintf(fd_text, sizeof(fd_text), "%d", p[1]);
+        require_test(!setenv("NBT_AA_READY_FD", fd_text, 1) && !setenv("NBT_AA_LIVE_FIFO", "fake", 1) &&
+                     !setenv("NBT_PHONE_ID", "1234:5678", 1) && !setenv("NBT_AOA_PRODUCT", "2d01", 1),
+                     "configure entrypoint");
+        result = nbt_android_auto_main(4, argv);
+        close(p[1]);
+        require_test(!pthread_join(thread, NULL), "join entrypoint supervisor");
+        close(p[0]);
+        require_test(result == 0 && !receiver.failed && receiver.count == 4 &&
+                     !memcmp(receiver.events, "SNRB", 4), "entrypoint prepares before capture and reports readiness");
+        require_test(fake_connect_count == 1 && fake_disconnect_count == 1 &&
+                     fake_attach_count == (accessory ? 1 : 2) && fake_detach_count == fake_attach_count &&
+                     fake_pipe_opens == fake_pipe_closes,
+                     "one observer owns initial admission through session teardown");
+    }
+    unsetenv("NBT_AA_READY_FD");
+    unsetenv("NBT_AA_LIVE_FIFO");
+    unsetenv("NBT_PHONE_ID");
+    unsetenv("NBT_AOA_PRODUCT");
+    fake_clock_enabled = 0;
+    found = gone = competing_accessory = observe_accessories = normal_transition = 0;
+    alarm(15);
 }
 
 static void test_owned_recovery(void)
@@ -697,6 +796,7 @@ int main(void)
     test_transport_open_cleanup();
     test_owned_switch();
     test_competing_accessory();
+    test_owner_entrypoint();
     test_owned_recovery();
     test_prepare_failures();
     puts("USB_CAPTURE_FAILURES_OK");

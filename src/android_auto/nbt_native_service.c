@@ -1395,7 +1395,7 @@ int main(int argc, char** argv)
                     unsigned hwv_restarts = 0;
                     unsigned video_generation = 0;
                     long long last_video_recovery = 0;
-                    int recovery_failed = 0, session_ready = 0, readiness_failed = 0, usb_recovering = 0;
+                    int recovery_failed = 0, session_ready = 0, readiness_failed = 0, usb_recovering = 1;
                     char terminal_event = 0;
                     const Child* ended = NULL;
                     const char* phone = getenv("NBT_PHONE_ID");

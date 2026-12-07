@@ -708,14 +708,19 @@ int main(int argc, char** argv) {
     }
     alarm(inspecting>=4 ? (getenv("NBT_AA_LIVE_FIFO") ? 0 : 75) : 20); setvbuf(stdout, NULL, _IOLBF, 0);
 #ifdef NBT_AA_CAPTURE
-    if (inspecting == 5) {
+    if (inspecting >= 4) {
+        struct wired_session pending;
         signal(SIGPIPE, SIG_IGN);
         signal(SIGTERM, stop_initial);
         signal(SIGINT, stop_initial);
-        if (wired_event_fd() == -2) {
+        pending.device = NULL;
+        pending.instance = NULL;
+        pending.event_fd = wired_event_fd();
+        if (pending.event_fd == -2) {
             fputs("AA_CAPTURE_EVENT_ERROR invalid descriptor\n", stderr);
             return 3;
         }
+        if (!wired_notify(&pending, NBT_CAPTURE_RECOVERING)) return 3;
     }
 #endif
     if ((switching || versioning || inspecting) && !window_active()) {
@@ -769,6 +774,16 @@ int main(int argc, char** argv) {
                 if (initial_terminal) break;
             }
             if (inspecting >= 4) {
+                struct wired_session pending;
+                pending.device = device;
+                pending.instance = &instance;
+                pending.event_fd = wired_event_fd();
+                if (pending.event_fd == -2) {
+                    initial_terminal = NBT_CAPTURE_END_UNKNOWN;
+                    break;
+                }
+                initial_terminal = wired_prepare(&pending);
+                if (initial_terminal) break;
                 capture_entered = 1;
                 result = wired_capture(device, &instance);
                 break;
@@ -818,7 +833,7 @@ int main(int argc, char** argv) {
     if (device) usbd_detach(device);
     if (connection) usbd_disconnect(connection);
 #ifdef NBT_AA_CAPTURE
-    if (inspecting == 5 && !capture_entered) {
+    if (inspecting >= 4 && !capture_entered) {
         struct wired_session session;
         session.device = NULL;
         session.instance = NULL;
