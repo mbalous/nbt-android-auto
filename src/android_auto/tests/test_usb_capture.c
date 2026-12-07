@@ -56,7 +56,7 @@ static int fake_setup_rc, fake_submit_rc, fake_completion_rc, fake_pending, fake
 static int fake_zlp_failure, fake_abort_no_callback, fake_keep_status_on_abort;
 static int fake_aoa, fake_request_id, fake_request_index, fake_request_size, fake_start_count;
 static int fake_remove_at_identity, fake_signal;
-static int fake_transition, fake_attach_count, fake_detach_count;
+static int fake_transition, fake_attach_count, fake_detach_count, fake_detach_rc;
 static int fake_connect_count, fake_disconnect_count;
 static int fake_connect_extra, fake_bad_filter;
 static uint32_t fake_read_pause_ms;
@@ -122,7 +122,7 @@ int usbd_detach(struct usbd_device* device)
 {
     (void)device;
     ++fake_detach_count;
-    return EOK;
+    return fake_detach_rc;
 }
 
 usbd_descriptors_t* usbd_parse_descriptors(struct usbd_device* device, struct usbd_desc_node* parent,
@@ -308,7 +308,7 @@ static void reset_fake(void)
     fake_aoa = fake_request_id = fake_request_index = fake_request_size = fake_start_count = fake_signal = 0;
     fake_remove_at_identity = -1;
     fake_read_pause_ms = 0;
-    fake_transition = fake_attach_count = fake_detach_count = 0;
+    fake_transition = fake_attach_count = fake_detach_count = fake_detach_rc = 0;
     fake_connect_count = fake_disconnect_count = 0;
     fake_connect_extra = fake_bad_filter = 0;
     fake_alloc_call = fake_alloc_failure = fake_allocated = fake_freed = 0;
@@ -384,7 +384,7 @@ static void test_owned_switch(void)
     struct usbd_device* device;
     usbd_device_instance_t instance;
     int scenario;
-    for (scenario = 1; scenario <= 9; ++scenario) {
+    for (scenario = 1; scenario <= 10; ++scenario) {
         char result;
         reset_fake();
         memset(&instance, 0, sizeof(instance));
@@ -406,6 +406,7 @@ static void test_owned_switch(void)
         if (scenario == 7) fake_remove_at_identity = 2;
         if (scenario == 8) fake_transition = 5;
         if (scenario == 9) fake_transition = 6;
+        if (scenario == 10) { fake_transition = 1; fake_detach_rc = EIO; }
         inserted(NULL, &instance);
         device = &fake_device;
         result = wired_switch_and_attach(NULL, &device, &instance);
@@ -430,9 +431,12 @@ static void test_owned_switch(void)
         } else if (scenario == 7) {
             require_test(result == NBT_CAPTURE_END_REMOVED && !fake_start_count && !fake_attach_count,
                          "normal-mode removal before START retires the attempt");
-        } else {
+        } else if (scenario == 8) {
             require_test(result == NBT_CAPTURE_END_REMOVED && fake_start_count == 1 && !fake_attach_count,
                          "observed removal without an accessory permits fresh admission");
+        } else {
+            require_test(result == NBT_CAPTURE_END_UNKNOWN && !device && fake_detach_count == 1 && !fake_attach_count,
+                         "uncertain detach is not repeated and cannot attach the new device");
         }
         require_test(fake_allocated == fake_freed, "initial switch releases control resources");
     }
