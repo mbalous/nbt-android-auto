@@ -720,6 +720,7 @@ static int wired_session_run(void* context, char* terminal, int* stable_ready) {
     struct wired_session* s = (struct wired_session*)context;
     *terminal = wired_guard(context);
     if (*terminal) return 3;
+    *terminal = NBT_CAPTURE_END_UNKNOWN;
     return version_probe(s->device, s->instance, 4, terminal, stable_ready);
 }
 

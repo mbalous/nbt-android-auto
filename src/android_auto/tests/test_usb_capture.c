@@ -37,7 +37,7 @@ static int fake_zlp_failure, fake_abort_no_callback, fake_keep_status_on_abort;
 static int fake_aoa, fake_request_id, fake_request_index, fake_request_size, fake_start_count;
 static int fake_remove_at_identity, fake_signal;
 static uint32_t fake_read_pause_ms;
-static int fake_pipe_opens, fake_pipe_closes, fake_reset_count, fake_capture_count;
+static int fake_pipe_opens, fake_pipe_closes, fake_reset_count, fake_capture_count, fake_missing_endpoints;
 static char fake_capture_events[3];
 static int fake_capture_ready[3];
 static _Uint32t fake_status, fake_actual;
@@ -63,6 +63,7 @@ usbd_descriptors_t* usbd_parse_descriptors(struct usbd_device* device, struct us
     (void)device; (void)parent;
     *node = &fake_node;
     if (type == USB_DESC_DEVICE) return &fake_device_desc;
+    if (type == USB_DESC_ENDPOINT && fake_missing_endpoints) return NULL;
     if (type == USB_DESC_ENDPOINT && index == 0) return &fake_in_desc;
     if (type == USB_DESC_ENDPOINT && index == 1) return &fake_out_desc;
     return NULL;
@@ -225,7 +226,7 @@ static void test_owned_recovery(void)
     usbd_device_instance_t instance;
     int p[2], scenario;
     char fd_text[24], events[16];
-    static const char* const expected[] = {"RSRB", "RSRSD", "RSD", "F"};
+    static const char* const expected[] = {"RSRB", "RSRSD", "RSD", "F", "U"};
     memset(&instance, 0, sizeof(instance));
     memset(&fake_in_desc, 0, sizeof(fake_in_desc));
     memset(&fake_out_desc, 0, sizeof(fake_out_desc));
@@ -233,7 +234,7 @@ static void test_owned_recovery(void)
     fake_in_desc.endpoint.bEndpointAddress = 0x81;
     fake_out_desc.endpoint.bEndpointAddress = 0x02;
     fake_in_desc.endpoint.wMaxPacketSize = fake_out_desc.endpoint.wMaxPacketSize = 512;
-    for (scenario = 0; scenario < 4; ++scenario) {
+    for (scenario = 0; scenario < 5; ++scenario) {
         ssize_t n;
         reset_fake();
         found = 1; gone = 0;
@@ -241,6 +242,7 @@ static void test_owned_recovery(void)
         fake_clock_enabled = 1;
         fake_clock_seconds = 100;
         fake_pipe_opens = fake_pipe_closes = fake_reset_count = fake_capture_count = 0;
+        fake_missing_endpoints = scenario == 4;
         memset(fake_capture_events, 0, sizeof(fake_capture_events));
         memset(fake_capture_ready, 0, sizeof(fake_capture_ready));
         fake_capture_events[0] = scenario == 3 ? NBT_CAPTURE_END_PEER_VERIFICATION : NBT_CAPTURE_END_TRANSPORT;
@@ -267,9 +269,12 @@ static void test_owned_recovery(void)
         else if (scenario == 2)
             require_test(fake_capture_count == 1 && !fake_start_count && !fake_reset_count,
                          "removal during reswitch forbids START and reset");
-        else
+        else if (scenario == 3)
             require_test(fake_capture_count == 1 && !fake_start_count && !fake_reset_count,
                          "certificate failure never initiates recovery");
+        else
+            require_test(!fake_capture_count && !fake_start_count && !fake_reset_count,
+                         "missing endpoints report an unknown terminal event");
     }
     unsetenv("NBT_AA_READY_FD");
     unsetenv("NBT_AA_LIVE_FIFO");
