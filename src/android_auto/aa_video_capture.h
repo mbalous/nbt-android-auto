@@ -4,6 +4,18 @@
 extern "C" {
 #endif
 #define NBT_CAPTURE_MAX_TRANSFER 65536U
+enum nbt_capture_event {
+    NBT_CAPTURE_READY = 'R',
+    NBT_CAPTURE_END_UNKNOWN = 'U',
+    NBT_CAPTURE_END_CANCELLED = 'C',
+    NBT_CAPTURE_END_REMOVED = 'D',
+    NBT_CAPTURE_END_TRANSPORT = 'T',
+    NBT_CAPTURE_END_TIMEOUT = 'O',
+    NBT_CAPTURE_END_PROTOCOL = 'P',
+    NBT_CAPTURE_END_VERSION = 'V',
+    NBT_CAPTURE_END_TLS = 'L',
+    NBT_CAPTURE_END_PEER_EXIT = 'B'
+};
 /* One reader and one writer run concurrently. Transfer must bound its waits
  * and use separate buffers/URBs for each direction. Returns 1 on success
  * and updates the size; a successful IN may return zero bytes. */

@@ -11,6 +11,10 @@ namespace nbt {
 // Host capture tests feed the media callbacks directly; the session must not run.
 class AASession {
 public:
+    enum EndReason {
+        kEndUnknown, kEndCancelled, kEndTransport, kEndTimeout,
+        kEndProtocol, kEndVersionRefused, kEndTls, kEndPeerExit
+    };
     AASession() : token(0) { pthread_mutex_init(&mutex, 0); }
     ~AASession() { pthread_mutex_destroy(&mutex); }
     uint64_t token;
@@ -37,6 +41,7 @@ public:
     bool start(int) { abort(); }
     void stop() { abort(); }
     bool isActive() const { abort(); }
+    EndReason endReason() const { abort(); }
     bool byeAndWait(uint32_t) { abort(); }
     void postVideoFocus(bool projected) { videoFocus.push_back(projected); }
     void postAudioConsumed(uint8_t, size_t) { abort(); }

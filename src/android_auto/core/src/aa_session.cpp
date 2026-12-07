@@ -46,11 +46,6 @@ static uint32_t monoMs() {
     return (uint32_t)ts.tv_sec * 1000u + (uint32_t)(ts.tv_nsec / 1000000);
 }
 
-// Under a second of video from a phone in an earlier session. A few are let through in case the first frames of a
-// session are ever not application data. The same count ends a session that was up: once one TLS record is lost or
-// damaged none of the following decrypt, so that many in a row means the stream will not recover.
-static const uint32_t kMaxUndecrypted = 16;
-
 AASession::AASession()
     : client_fd_(-1),
       running_(0),
@@ -61,6 +56,7 @@ AASession::AASession()
       ready_user_data_(NULL),
       output_bytes_(0),
       setup_timeout_ms_(0),
+      end_reason_(kEndUnknown),
       video_cb_(NULL),
       video_user_data_(NULL),
       config_cb_(NULL),
@@ -73,8 +69,6 @@ AASession::AASession()
       rx_seq_next_(0),
       rx_seq_known_(false),
       rx_records_(0),
-      decrypted_any_(false),
-      undecrypted_(0),
       rx_note_count_(0),
       rx_start_s_(0) {
     pthread_mutex_init(&lifecycle_mutex_, NULL);
@@ -517,6 +511,7 @@ bool AASession::start(int client_fd) {
     reassembly_total_.clear();
     reassembly_wire_.clear();
     output_bytes_ = 0;
+    end_reason_ = kEndUnknown;
     sps_pps_cache_.clear();
     pthread_mutex_lock(&touch_mutex_);
     input_ready_ = false;
@@ -554,8 +549,6 @@ bool AASession::start(int client_fd) {
     rx_seq_next_ = 0;
     rx_seq_known_ = false;
     rx_records_ = 0;
-    decrypted_any_ = false;
-    undecrypted_ = 0;
     rx_note_count_ = 0;
     rx_start_s_ = monoS();
     memset(av_session_, 0, sizeof(av_session_));
@@ -698,8 +691,11 @@ bool AASession::readExact(uint8_t* buffer, size_t length, uint32_t deadline_ms) 
     const bool need_select = (limit_ms != 0) || have_wake || deadline_ms;
     while (total < length && isRunning()) {
         int fd = client_fd_;
-        if (fd < 0) return false;
-        if (deadline_ms && static_cast<int32_t>(deadline_ms - monoMs()) <= 0) return false;
+        if (fd < 0) { end_reason_ = kEndTransport; return false; }
+        if (deadline_ms && static_cast<int32_t>(deadline_ms - monoMs()) <= 0) {
+            end_reason_ = kEndTimeout;
+            return false;
+        }
         if (need_select) {
             fd_set rf;
             FD_ZERO(&rf);
@@ -712,7 +708,7 @@ bool AASession::readExact(uint8_t* buffer, size_t length, uint32_t deadline_ms) 
             uint32_t tick_ms = periodicTickMs();
             if (deadline_ms) {
                 const int32_t remaining = static_cast<int32_t>(deadline_ms - monoMs());
-                if (remaining <= 0) return false;
+                if (remaining <= 0) { end_reason_ = kEndTimeout; return false; }
                 if (static_cast<uint32_t>(remaining) < tick_ms) tick_ms = remaining;
             }
             struct timeval tv;
@@ -721,6 +717,7 @@ bool AASession::readExact(uint8_t* buffer, size_t length, uint32_t deadline_ms) 
             int r = select(maxfd + 1, &rf, NULL, NULL, &tv);
             if (r < 0) {
                 if (errno == EINTR) continue;
+                end_reason_ = isRunning() ? kEndTransport : kEndCancelled;
                 return false;
             }
             const bool readable = r > 0 && FD_ISSET(fd, &rf);
@@ -733,6 +730,7 @@ bool AASession::readExact(uint8_t* buffer, size_t length, uint32_t deadline_ms) 
                     printf("[AASession] No data from phone for %u s: treating session as dead.\n",
                            (unsigned)(silent_ms / 1000));
                     dumpRxNotes();
+                    end_reason_ = kEndTimeout;
                     return false;
                 }
             }
@@ -747,11 +745,13 @@ bool AASession::readExact(uint8_t* buffer, size_t length, uint32_t deadline_ms) 
         ssize_t n = recv(fd, buffer + total, length - total, 0);
         if (n < 0 && errno == EINTR) continue;
         if (n <= 0) {
+            end_reason_ = isRunning() ? kEndTransport : kEndCancelled;
             return false;
         }
         total += static_cast<size_t>(n);
         last_rx_ms_ = monoMs();
     }
+    if (total != length) end_reason_ = kEndCancelled;
     return total == length;
 }
 
@@ -1402,6 +1402,7 @@ void AASession::clusterAck(void* s,unsigned ch) { static_cast<AASession*>(s)->se
 void AASession::sessionLoop() {
     // The session thread owns TLS. A reconnect must not inherit old keys/state.
     cryptor_.cleanup();
+    end_reason_ = kEndProtocol;
     enum Phase { AwaitVersion, Handshaking, Ready };
     Phase phase = AwaitVersion;
     bool discovery_complete = false;
@@ -1435,6 +1436,7 @@ void AASession::sessionLoop() {
     printf("[AASession] Sending VersionRequest (v1.%u%s)...\n", req_minor, req_minor == 6 ? "" : ", NBT_AA_MINOR");
     if (!sendFrame(0x00, 0x03, version_req, sizeof(version_req))) {
         printf("[AASession] Error: Failed to send VersionRequest.\n");
+        end_reason_ = isRunning() ? kEndTransport : kEndCancelled;
         finishSession();
         return;
     }
@@ -1533,11 +1535,10 @@ void AASession::sessionLoop() {
                 if (!cryptor_.decrypt(&payload[0], payload.size(), decrypted_chunk)) {
                     // WANT_READ is not a TLS failure. Preserve any AA fragments.
                     if (cryptor_.isHandshakeComplete()) continue;
+                    end_reason_ = kEndTls;
                     printf("[AASession] Terminal TLS read error: %s\n", cryptor_.lastError());
                     break;
                 }
-                decrypted_any_ = true;
-                undecrypted_ = 0;
             } else {
                 decrypted_chunk.swap(payload);  // this input buffer is no longer needed separately
             }
@@ -1922,15 +1923,20 @@ void AASession::sessionLoop() {
                         uint16_t status = (frame_data[6] << 8) | frame_data[7];
                         if (status != 0 || major != 1) {
                             printf("[AASession] Protocol refused: %u.%u status=%u\n", major, minor, status);
+                            end_reason_ = kEndVersionRefused;
                             break;
                         }
                         printf("[Feature] aa_version: asked 1.%u, phone %u.%u, status %u\n", aa_minor_, major, minor,
                                status);
 
                         std::vector<uint8_t> tls_client_hello;
-                        if (!cryptor_.init() || !cryptor_.startHandshake(tls_client_hello) ||
-                            !sendSslHandshake(tls_client_hello)) {
+                        if (!cryptor_.init() || !cryptor_.startHandshake(tls_client_hello)) {
                             printf("[AASession] TLS initialization failed: %s\n", cryptor_.lastError());
+                            end_reason_ = kEndTls;
+                            break;
+                        }
+                        if (!sendSslHandshake(tls_client_hello)) {
+                            end_reason_ = isRunning() ? kEndTransport : kEndCancelled;
                             break;
                         }
                         phase = Handshaking;
@@ -1946,24 +1952,28 @@ void AASession::sessionLoop() {
                     std::vector<uint8_t> tls_out;
                     if (!cryptor_.processHandshakeData(&frame_data[2], frame_data.size() - 2, tls_out)) {
                         printf("[AASession] TLS handshake failed: %s\n", cryptor_.lastError());
+                        end_reason_ = kEndTls;
                         break;
                     }
 
                     if (!tls_out.empty()) {
-                        if (!sendSslHandshake(tls_out)) break;
+                        if (!sendSslHandshake(tls_out)) {
+                            end_reason_ = isRunning() ? kEndTransport : kEndCancelled;
+                            break;
+                        }
                         printf("[AASession] Sent TLS Handshake response (%u bytes).\n",
                                static_cast<unsigned int>(tls_out.size()));
                     }
 
                     if (cryptor_.isHandshakeComplete()) {
                         printf("[AASession] >>> TLS Handshake Complete! Sending AuthCompleteNotification...\n");
-                        if (!sendAuthComplete()) break;
+                        if (!sendAuthComplete()) { end_reason_ = kEndUnknown; break; }
                         phase = Ready;
                         printf("[AASession] >>> Awaiting ServiceDiscoveryRequest from phone...\n");
                     }
                 } else if (msg_id == 5) { // ServiceDiscoveryRequest
                     printf("[AASession] >>> Received ServiceDiscoveryRequest from phone! Sending ServiceDiscoveryResponse...\n");
-                    if (!sendServiceDiscoveryResponse()) break;
+                    if (!sendServiceDiscoveryResponse()) { end_reason_ = kEndUnknown; break; }
                     if (!discovery_complete) {
                         discovery_complete = true;
                         if (ready_cb_) ready_cb_(output_bytes_, ready_user_data_);
@@ -2003,9 +2013,11 @@ void AASession::sessionLoop() {
                            "ByeByeResponse %s, ending the session\n",
                            reason == 0xFFFFFFFFu ? -1 : (int)reason, reason == 1 ? " = quit" : "",
                            (unsigned)media_frames_, ok ? "sent" : "SEND FAILED");
+                    end_reason_ = ok ? kEndPeerExit : kEndTransport;
                     break;
                 } else if (msg_id == 0x0010) { // ByeByeResponse: the phone has ended the session we asked it to
                     printf("[AASession] >>> ByeByeResponse from the phone: ending the session\n");
+                    end_reason_ = kEndPeerExit;
                     break;
                 } else if (msg_id == 11) { // PingRequest
                     if (nbt::logVerbose()) printf("[AASession] >>> Received PingRequest. Replying with PingResponse...\n");
@@ -2027,7 +2039,8 @@ void AASession::sessionLoop() {
     }
 
     cryptor_.cleanup();
-    printf("[AASession] Session loop terminated.\n");
+    if (!isRunning()) end_reason_ = kEndCancelled;
+    printf("[AASession] Session loop terminated reason=%d.\n", (int)end_reason_);
     acks_.logSessionEnd(audio_frames_[0] || audio_frames_[1] || audio_frames_[2]);
     g_crumb_stage = 0;
     finishSession();

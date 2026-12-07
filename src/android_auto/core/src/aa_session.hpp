@@ -46,6 +46,10 @@ typedef void (*PhoneCallCallback)(bool inCall, void* user_data);
 
 class AASession {
 public:
+    enum EndReason {
+        kEndUnknown, kEndCancelled, kEndTransport, kEndTimeout,
+        kEndProtocol, kEndVersionRefused, kEndTls, kEndPeerExit
+    };
     AASession();
     ~AASession();
 
@@ -67,13 +71,8 @@ public:
     void setMediaStatusCallback(MediaStatusCallback cb, void* user_data = NULL);
     void setPhoneCallCallback(PhoneCallCallback cb, void* user_data = NULL);
     bool isActive() const { return isRunning(); }   // true from start() until the session ended or stop()
-    // How the phone behaved in the session. Written by the session thread: read it in the session-ended callback.
-    enum Outcome {
-        kEstablished,   // a frame from the phone was decrypted
-        kNoAnswer,      // nothing decrypted, and no encrypted frame either: silent, or the handshake never finished
-        kStale          // only encrypted frames we can't decrypt: the phone is still in an earlier session
-    };
-    Outcome outcome() const { return decrypted_any_ ? kEstablished : undecrypted_ ? kStale : kNoAnswer; }
+    // Read after stop() has joined the session thread, or from the disconnect callback.
+    EndReason endReason() const { return end_reason_; }
     // The daemon is stopping: asks the phone to end the session (ByeByeRequest, sent by the session thread) and waits
     // up to wait_ms for its answer, which ends the session. true: the session has ended. Thread-safe. Call it while
     // the connection is still up. Before the TLS handshake has finished nothing can be sent, and it just waits.
@@ -275,6 +274,7 @@ private:
     void* ready_user_data_;
     uint64_t output_bytes_;
     uint32_t setup_timeout_ms_;
+    EndReason end_reason_;
     VideoFrameCallback video_cb_;
     void* video_user_data_;
     CodecConfigCallback config_cb_;
@@ -330,8 +330,6 @@ private:
     uint64_t rx_seq_next_;
     bool rx_seq_known_;
     uint32_t rx_records_;
-    bool decrypted_any_;       // session thread: see outcome()
-    uint32_t undecrypted_;     // session thread: frames in a row that failed to decrypt (0 again after one that did)
 
     // The last frames from the phone (session thread), printed when the phone goes silent.
     struct RxNote { double t; uint8_t channel; uint8_t flags; uint16_t length; uint16_t msg_id; };

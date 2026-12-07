@@ -493,6 +493,41 @@ bool session_ready_delivered(Capture* c, uint64_t delivered)
     return ready;
 }
 
+bool setup_timed_out(long long start, long long now, bool ready)
+{
+    return !ready && (now < 0 || now < start || now - start >= 35000);
+}
+
+char capture_end_event(bool cancelled, bool removed, bool pump_error, bool setup_timeout,
+                       nbt::AASession::EndReason reason)
+{
+    if (cancelled) return NBT_CAPTURE_END_CANCELLED;
+    if (removed) return NBT_CAPTURE_END_REMOVED;
+    if (setup_timeout) return NBT_CAPTURE_END_TIMEOUT;
+    if (pump_error) return NBT_CAPTURE_END_TRANSPORT;
+    switch (reason) {
+    case nbt::AASession::kEndCancelled: return NBT_CAPTURE_END_CANCELLED;
+    case nbt::AASession::kEndTransport: return NBT_CAPTURE_END_TRANSPORT;
+    case nbt::AASession::kEndTimeout: return NBT_CAPTURE_END_TIMEOUT;
+    case nbt::AASession::kEndProtocol: return NBT_CAPTURE_END_PROTOCOL;
+    case nbt::AASession::kEndVersionRefused: return NBT_CAPTURE_END_VERSION;
+    case nbt::AASession::kEndTls: return NBT_CAPTURE_END_TLS;
+    case nbt::AASession::kEndPeerExit: return NBT_CAPTURE_END_PEER_EXIT;
+    default: return NBT_CAPTURE_END_UNKNOWN;
+    }
+}
+
+bool notify_capture_event(int fd, char event)
+{
+    ssize_t n;
+    do {
+        n = write(fd, &event, 1);
+    } while (n < 0 && errno == EINTR);
+    if (n == 1) return true;
+    printf("AA_CAPTURE_EVENT_ERROR event=%c errno=%d\n", event, errno);
+    return false;
+}
+
 // Annex-B access unit contains an IDR slice (NAL type 5)?
 bool has_nal(const uint8_t* p, size_t n, unsigned type)
 {
@@ -1440,6 +1475,7 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
     const char* bye_reason = 0;
     const char* stop_reason = start < 0 ? "clock_error" : "session_inactive";
     bool pump_error = start < 0;
+    bool usb_removed = false, setup_timeout = false;
     uint64_t delivered = 0;
     bool ready_published = false;
     int ready_fd = -1;
@@ -1472,25 +1508,25 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
         pthread_mutex_unlock(&c.mutex);
         if (stop_requested && stop_requested(context)) {
             stop_reason = "usb_removed";
+            usb_removed = true;
+            pump_error = true;
+            break;
+        }
+        if (!live_stop && !bye_until && setup_timed_out(start, now_ms(), ready_published)) {
+            printf("AA_CAPTURE_PUMP_ERROR operation=setup_timeout\n");
+            stop_reason = "setup_timeout";
+            setup_timeout = true;
             pump_error = true;
             break;
         }
         if (!ready_published && !live_stop && !bye_until && !output_error && !frame_limit &&
             session_ready_delivered(&c, delivered)) {
             if (ready_fd >= 0) {
-                char event = 'R';
-                ssize_t n;
-                do {
-                    n = write(ready_fd, &event, 1);
-                } while (n < 0 && errno == EINTR);
-                if (n != 1) {
-                    printf("AA_READY_ERROR operation=notify errno=%d\n", errno);
+                if (!notify_capture_event(ready_fd, NBT_CAPTURE_READY)) {
                     stop_reason = "ready_notify";
                     pump_error = true;
                     break;
                 }
-                close(ready_fd);
-                ready_fd = -1;
             }
             ready_published = true;
             printf("AA_SESSION_READY discovery_response_delivered=1\n");
@@ -1642,8 +1678,6 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
     }
 
     // ---- shutdown ----
-    if (ready_fd >= 0)
-        close(ready_fd);
     if (input >= 0)
         close(input);
     pthread_mutex_lock(&c.mutex);
@@ -1662,6 +1696,12 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
         cancel(context, clean_shutdown);
     nbt::mediaout::stop();   // before the session: its writer reports consumed audio to the session
     session.stop();
+    if (ready_fd >= 0) {
+        const char event = capture_end_event(live_stop != 0, usb_removed, pump_error, setup_timeout,
+                                             session.endReason());
+        notify_capture_event(ready_fd, event);
+        close(ready_fd);
+    }
     aa_audio::shutdown(); // after the session thread ended: no more frames come in
     if (c.live) {
         unlink("/fs/ram3/nbt-aa-native/nav.state");

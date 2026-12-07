@@ -85,6 +85,16 @@ void test_session_readiness()
     session_ready(100, &c);
     require(!session_ready_delivered(&c, 99), "partial USB output is not readiness");
     require(session_ready_delivered(&c, 100), "discovery response delivered before readiness");
+    require(!setup_timed_out(1000, 35999, false), "setup is allowed before its deadline");
+    require(setup_timed_out(1000, 36000, false), "setup fails after its deadline");
+    require(!setup_timed_out(1000, 36000, true), "established sessions are not setup limited");
+    require(setup_timed_out(1000, -1, false), "clock failure cannot leave setup unbounded");
+    require(capture_end_event(false, true, true, false, nbt::AASession::kEndCancelled) ==
+            NBT_CAPTURE_END_REMOVED, "USB removal is distinct from cancellation");
+    require(capture_end_event(true, false, true, false, nbt::AASession::kEndTransport) ==
+            NBT_CAPTURE_END_CANCELLED, "local cancellation does not trigger stale recovery");
+    require(capture_end_event(false, false, false, false, nbt::AASession::kEndTls) ==
+            NBT_CAPTURE_END_TLS, "TLS failure remains distinct");
 }
 
 void expect_live_output(Capture& c, const std::vector<uint8_t>& expected)

@@ -330,6 +330,9 @@ int main() {
         case 6: send_frame(fd, 32, 3, msg(0x8001)); break;
         }
         expect_closed(session, fd);
+        require(session.endReason() == (scenario < 2 ? nbt::AASession::kEndVersionRefused :
+                                                       nbt::AASession::kEndProtocol),
+                "version refusal and protocol rejection have distinct outcomes");
         require(ready.get() == 0, "failed setup does not report readiness");
     }
     int fd = begin(session);
@@ -353,6 +356,7 @@ int main() {
     fd = begin(session);
     unsetenv("NBT_AA_TLS_CERT");
     send_frame(fd, 0, 3, version()); expect_closed(session, fd);
+    require(session.endReason() == nbt::AASession::kEndTls, "TLS setup failure is distinct");
     configure_identity();
     fd = begin(session);
     send_frame(fd, 0, 3, version());
@@ -376,6 +380,14 @@ int main() {
         const uint8_t partial[] = {0, 3};
         send_bytes(fd, Bytes(partial, partial + sizeof(partial)));
         expect_closed(bounded, fd);
+        require(bounded.endReason() == nbt::AASession::kEndTimeout, "setup deadline reports timeout");
+    }
+    {
+        nbt::AASession cancelled;
+        fd = begin(cancelled);
+        cancelled.stop();
+        close(fd);
+        require(cancelled.endReason() == nbt::AASession::kEndCancelled, "local stop is distinct from failure");
     }
     puts("AA_PROTOCOL_NEGATIVE_OK cases=12");
 
@@ -422,6 +434,8 @@ int main() {
             send_frame(fd, 0, 3, msg(5)); // Applications require authenticated encryption.
         }
         expect_closed(session, fd);
+        if (scenario == 0)
+            require(session.endReason() == nbt::AASession::kEndPeerExit, "phone ByeBye is a normal exit");
         release(server); free(carrier);
     }
     require(audio_calls == 1, "only authenticated PCM delivered");
