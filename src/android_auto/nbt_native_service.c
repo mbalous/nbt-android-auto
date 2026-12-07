@@ -659,6 +659,17 @@ static void keep_reported(unsigned session)
         report(g_last_state, session);
 }
 
+static int read_session_ready(int fd)
+{
+    char event;
+    ssize_t n = read(fd, &event, 1);
+    if (n == 1)
+        return event == 'R' ? 1 : -1;
+    if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR))
+        return 0;
+    return -1;
+}
+
 /* ---- phone detection --------------------------------------------------------------------------------------------- */
 
 /* Generic phone detection (any Android phone, no list): every USB device except
@@ -1295,6 +1306,9 @@ int main(int argc, char** argv)
             if (!stopping && video_started) {
                 char* args[] = {"./nbt_android_auto", "--capture-video", bus_text, device_text, 0};
                 int previous_knob_mode = audio_knob_mode;
+                int ready_pipe[2] = {-1, -1};
+                Child empty_capture = {0, -1, 0, 0};
+                capture = empty_capture;
                 set_audio_mode(); /* again per session: a failed audio route falls back to Bluetooth */
                 if (previous_knob_mode != audio_knob_mode && knob.pid) {
                     char* knob_args[] = {"./nbt_knob", 0};
@@ -1309,6 +1323,7 @@ int main(int argc, char** argv)
                 snprintf(device_text, sizeof(device_text), "%d", device);
                 {
                     char capname[40];
+                    char ready_fd[24];
                     snprintf(capname, sizeof(capname), "capture-%u.log", session);
                     if (!access(PERSIST_DIR "/incident-logging", F_OK) &&
                         unlink(capname) && errno != ENOENT) {
@@ -1318,24 +1333,39 @@ int main(int argc, char** argv)
                     /* /opt/sys/lib last: liba2i_client.so (A2I audio output) and what it links */
                     setenv("LD_LIBRARY_PATH", CINEMO_LIBRARY_PATH ":/opt/sys/lib", 1);
                     unlink("/fs/ram3/nbt-aa-media"); /* the phone's media state, written anew by this session */
-                    capture = spawn(args, 0, capname);
+                    if (pipe(ready_pipe) || ready_pipe[0] < 3 || ready_pipe[1] < 3 ||
+                        fcntl(ready_pipe[0], F_SETFD, FD_CLOEXEC) < 0 ||
+                        fcntl(ready_pipe[0], F_SETFL, O_NONBLOCK) < 0) {
+                        perror("native_service: cannot create readiness pipe");
+                    } else {
+                        snprintf(ready_fd, sizeof(ready_fd), "%d", ready_pipe[1]);
+                        if (setenv("NBT_AA_READY_FD", ready_fd, 1))
+                            perror("native_service: cannot set readiness descriptor");
+                        else
+                            capture = spawn(args, 0, capname);
+                    }
+                    unsetenv("NBT_AA_READY_FD");
+                    if (ready_pipe[1] >= 0) {
+                        close(ready_pipe[1]);
+                        ready_pipe[1] = -1;
+                    }
                     if (capture.started_pid > 0)
                         capture_state = capture_evidence_safe ? SUMMARY_CAPTURE_CANDIDATE : SUMMARY_CAPTURE_UNAVAILABLE;
                     setenv("LD_LIBRARY_PATH", CINEMO_LIBRARY_PATH, 1);
                 }
-                report("running", session);
+                report("connecting", session);
                 {
                     long long began = ms(), last_hwv = ms(), last_persist = ms();
                     unsigned hwv_restarts = 0;
                     unsigned video_generation = 0;
                     long long last_video_recovery = 0;
-                    int recovery_failed = 0;
+                    int recovery_failed = 0, session_ready = 0, readiness_failed = 0;
                     const Child* ended = NULL;
                     const char* phone = getenv("NBT_PHONE_ID");
                     char detail[112];
                     snprintf(detail, sizeof(detail), "phone=%s capture_pid=%ld http_pid=%ld decoder_pid=%ld",
                              phone ? phone : "unknown", (long)capture.started_pid, (long)http.started_pid, (long)decoder.pid);
-                    plog_line("session running (%s)", detail, session);
+                    plog_line("session starting (%s)", detail, session);
                     while (!stopping) {
                         if (!alive(&lease)) {
                             ended = &lease;
@@ -1370,6 +1400,20 @@ int main(int argc, char** argv)
                         }
                         if (ended)
                             break;
+                        if (!session_ready && ready_pipe[0] >= 0) {
+                            int ready = read_session_ready(ready_pipe[0]);
+                            if (ready == 1) {
+                                session_ready = 1;
+                                report("running", session);
+                                plog_line("session running (%s)", detail, session);
+                                close(ready_pipe[0]);
+                                ready_pipe[0] = -1;
+                            } else if (ready < 0) {
+                                fprintf(stderr, "native_service: readiness channel failed\n");
+                                readiness_failed = 1;
+                                break;
+                            }
+                        }
                         usleep(200000);
                         keep_reported(session);
                         /* "connected, but no picture": nbt_hwvideo gives up (exit 5) when VideoApp never acknowledged the
@@ -1392,13 +1436,15 @@ int main(int argc, char** argv)
                             plog_line("FREEZE no video for 15 s while Android Auto was on screen%s", 0, session);
                             incident("freeze", "no video frame for 15 s while the Android Auto page was on screen", 300000);
                         }
-                        if (ms() - last_persist >= 300000) {
+                        if (session_ready && ms() - last_persist >= 300000) {
                             last_persist = ms();
                             plog_line("session still running%s", 0, session);
                         }
                     }
                     if (recovery_failed) {
                         snprintf(detail, sizeof(detail), "video recovery failed generation=%u", video_generation);
+                    } else if (readiness_failed) {
+                        snprintf(detail, sizeof(detail), "readiness channel failed");
                     } else if (ended) {
                         const char* outcome = "status unavailable";
                         int code = -1;
@@ -1422,10 +1468,12 @@ int main(int argc, char** argv)
                     /* a session that ran for a minute was a good one: its end is not a failed attempt (review 2026-11-09:
                      * the counter was only reset by unplugging, so the third normal session end of a drive showed
                      * "replug the phone") */
-                    if (ms() - began >= 60000) {
+                    if (session_ready && ms() - began >= 60000) {
                         retry.type = PHONE_NONE;
                         resets = 0;
                     }
+                    if (ready_pipe[0] >= 0)
+                        close(ready_pipe[0]);
                 }
             }
 

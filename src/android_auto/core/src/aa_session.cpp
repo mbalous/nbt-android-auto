@@ -59,6 +59,7 @@ AASession::AASession()
       disconnect_user_data_(NULL),
       ready_cb_(NULL),
       ready_user_data_(NULL),
+      output_bytes_(0),
       video_cb_(NULL),
       video_user_data_(NULL),
       config_cb_(NULL),
@@ -157,7 +158,7 @@ void AASession::setDisconnectCallback(SessionEndedCallback cb, void* user_data) 
     disconnect_user_data_ = user_data;
 }
 
-void AASession::setReadyCallback(SessionEndedCallback cb, void* user_data) {
+void AASession::setReadyCallback(SessionReadyCallback cb, void* user_data) {
     ready_cb_ = cb;
     ready_user_data_ = user_data;
 }
@@ -509,6 +510,7 @@ bool AASession::start(int client_fd) {
     reassembly_.clear();
     reassembly_total_.clear();
     reassembly_wire_.clear();
+    output_bytes_ = 0;
     sps_pps_cache_.clear();
     pthread_mutex_lock(&touch_mutex_);
     input_ready_ = false;
@@ -942,6 +944,7 @@ bool AASession::sendAll(const uint8_t* data, size_t length) {
         }
         if (n == 0) return false;
         total += static_cast<size_t>(n);
+        output_bytes_ += static_cast<uint64_t>(n);
     }
     return total == length;
 }
@@ -1952,7 +1955,7 @@ void AASession::sessionLoop() {
                     if (!sendServiceDiscoveryResponse()) break;
                     if (!discovery_complete) {
                         discovery_complete = true;
-                        if (ready_cb_) ready_cb_(ready_user_data_);
+                        if (ready_cb_) ready_cb_(output_bytes_, ready_user_data_);
                     }
                 } else if (msg_id == 0x0012) { // AudioFocusRequest
                     const uint32_t focus_field = pbFirstVarint(frame_data, 2, 1);   // AudioFocusRequest {type=1}
