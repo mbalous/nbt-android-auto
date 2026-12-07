@@ -57,6 +57,8 @@ AASession::AASession()
       thread_(0),
       disconnect_cb_(NULL),
       disconnect_user_data_(NULL),
+      ready_cb_(NULL),
+      ready_user_data_(NULL),
       video_cb_(NULL),
       video_user_data_(NULL),
       config_cb_(NULL),
@@ -153,6 +155,11 @@ AASession::~AASession() {
 void AASession::setDisconnectCallback(SessionEndedCallback cb, void* user_data) {
     disconnect_cb_ = cb;
     disconnect_user_data_ = user_data;
+}
+
+void AASession::setReadyCallback(SessionEndedCallback cb, void* user_data) {
+    ready_cb_ = cb;
+    ready_user_data_ = user_data;
 }
 
 void AASession::setVideoFrameCallback(VideoFrameCallback cb, void* user_data) {
@@ -1388,6 +1395,7 @@ void AASession::sessionLoop() {
     cryptor_.cleanup();
     enum Phase { AwaitVersion, Handshaking, Ready };
     Phase phase = AwaitVersion;
+    bool discovery_complete = false;
     uint32_t version_deadline = monoMs() + 10000u;
     if (!version_deadline) version_deadline = 1;
     unsigned stale_frames = 0;
@@ -1942,6 +1950,10 @@ void AASession::sessionLoop() {
                 } else if (msg_id == 5) { // ServiceDiscoveryRequest
                     printf("[AASession] >>> Received ServiceDiscoveryRequest from phone! Sending ServiceDiscoveryResponse...\n");
                     if (!sendServiceDiscoveryResponse()) break;
+                    if (!discovery_complete) {
+                        discovery_complete = true;
+                        if (ready_cb_) ready_cb_(ready_user_data_);
+                    }
                 } else if (msg_id == 0x0012) { // AudioFocusRequest
                     const uint32_t focus_field = pbFirstVarint(frame_data, 2, 1);   // AudioFocusRequest {type=1}
                     uint8_t requested_focus = focus_field == 0xFFFFFFFFu ? 0 : (uint8_t)focus_field;

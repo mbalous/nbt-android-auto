@@ -51,6 +51,7 @@ public:
     bool start(int client_fd);
     void stop();
     void setDisconnectCallback(SessionEndedCallback cb, void* user_data = NULL);
+    void setReadyCallback(SessionEndedCallback cb, void* user_data = NULL);
     void setVideoFrameCallback(VideoFrameCallback cb, void* user_data = NULL);
     void setCodecConfigCallback(CodecConfigCallback cb, void* user_data = NULL);
     void setAudioFrameCallback(AudioFrameCallback cb, void* user_data = NULL);
@@ -265,6 +266,8 @@ private:
     AACryptor cryptor_;
     SessionEndedCallback disconnect_cb_;
     void* disconnect_user_data_;
+    SessionEndedCallback ready_cb_;
+    void* ready_user_data_;
     VideoFrameCallback video_cb_;
     void* video_user_data_;
     CodecConfigCallback config_cb_;

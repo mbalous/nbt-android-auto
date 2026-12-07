@@ -140,6 +140,28 @@ static void on_audio(uint8_t channel, const uint8_t* pcm, size_t size, uint64_t 
             "PCM callback preserves channel/payload/timestamp");
     ++*(unsigned*)ctx;
 }
+struct ReadyEvents {
+    pthread_mutex_t mutex;
+    unsigned count;
+    ReadyEvents() : count(0) { pthread_mutex_init(&mutex, NULL); }
+    ~ReadyEvents() { pthread_mutex_destroy(&mutex); }
+    unsigned get() {
+        pthread_mutex_lock(&mutex);
+        unsigned value = count;
+        pthread_mutex_unlock(&mutex);
+        return value;
+    }
+};
+static void on_ready(void* ctx) {
+    ReadyEvents* events = static_cast<ReadyEvents*>(ctx);
+    pthread_mutex_lock(&events->mutex);
+    ++events->count;
+    pthread_mutex_unlock(&events->mutex);
+}
+static void wait_ready(ReadyEvents& events, unsigned count) {
+    for (unsigned i = 0; i < 200 && events.get() < count; ++i) usleep(10000);
+    require(events.get() == count, "one readiness event after service discovery");
+}
 struct PhoneCalls {
     pthread_mutex_t mutex;
     unsigned count;
@@ -290,7 +312,9 @@ int main() {
     setenv("NBT_RX_TIMEOUT_S", "10", 1);
     nbt::AASession session;
     unsigned audio_calls = 0;
+    ReadyEvents ready;
     PhoneCalls phone_calls;
+    session.setReadyCallback(on_ready, &ready);
     session.setAudioFrameCallback(on_audio, &audio_calls);
     session.setPhoneCallCallback(on_phone, &phone_calls);
     for (unsigned scenario = 0; scenario < 7; ++scenario) {
@@ -305,6 +329,7 @@ int main() {
         case 6: send_frame(fd, 32, 3, msg(0x8001)); break;
         }
         expect_closed(session, fd);
+        require(ready.get() == 0, "failed setup does not report readiness");
     }
     int fd = begin(session);
     send_frame(fd, 6, 0x0b, msg(5));
@@ -350,10 +375,14 @@ int main() {
         require(server && carrier, "allocate phone");
         server->other = carrier; initialize(server, 1, NULL);
         fd = begin(session); negotiate(fd, server, carrier);
+        require(ready.get() == scenario, "TLS alone does not report readiness");
         send_encrypted(fd, server, carrier, 0, msg(5));
         Bytes discovery = receive_encrypted(fd, server, 0);
         require(message(discovery) == 6 && discovery.size() > 100, "encrypted service discovery body");
+        wait_ready(ready, scenario + 1);
         if (scenario == 0) {
+            send_encrypted(fd, server, carrier, 0, msg(5));
+            require(message(receive_encrypted(fd, server, 0)) == 6, "duplicate discovery response");
             Bytes pcm = msg(0); pcm.resize(10, 0); pcm[9] = 42;
             pcm.push_back(0x12); pcm.push_back(0x34); pcm.push_back(0x56); pcm.push_back(0x78);
             send_encrypted(fd, server, carrier, 9, pcm);
@@ -367,6 +396,7 @@ int main() {
             send_frame(fd, 0, 3, ping);
             Frame pong = receive_frame(fd); ping[1] = 12;
             require(pong.channel == 0 && pong.flags == 3 && pong.data == ping, "ping timestamp echo");
+            require(ready.get() == 1, "duplicate discovery reports readiness once");
             pthread_mutex_lock(&phone_calls.mutex);
             require(phone_calls.count == 2 && phone_calls.active == 1 && !phone_calls.in_call,
                     "phone status dispatched without AV response");
