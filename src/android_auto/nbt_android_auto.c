@@ -66,7 +66,7 @@ static unsigned observe_accessories, competing_device;
 static unsigned normal_transition, transition_armed, transition_seen, transition_present;
 static usbd_device_instance_t transition_device;
 static volatile sig_atomic_t initial_stop;
-static void stop_initial(int sig) { initial_stop = sig; }
+static void stop_initial(int sig) { initial_stop = sig; nbt_video_capture_request_stop(); }
 static int capture_cancelled(void) { return initial_stop || nbt_video_capture_stopped(); }
 #endif
 static long long removed_at_ms = -1;

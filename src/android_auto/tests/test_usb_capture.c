@@ -317,6 +317,7 @@ static void reset_fake(void)
 }
 
 int nbt_video_capture_stopped(void) { return fake_signal; }
+void nbt_video_capture_request_stop(void) { fake_signal = 1; }
 
 static void test_competing_device(void)
 {
@@ -619,6 +620,9 @@ static void test_prepare_failures(void)
     char reply = 'X', event;
     memset(&session, 0, sizeof(session));
     reset_fake();
+    stop_initial(SIGTERM);
+    require_test(initial_stop && fake_signal, "initial cancellation is propagated to the capture bridge");
+    initial_stop = fake_signal = 0;
     found = 1; gone = 0;
     fake_clock_enabled = 1; fake_clock_seconds = 100;
     require_test(!socketpair(AF_UNIX, SOCK_STREAM, 0, p), "create preparation channel");
