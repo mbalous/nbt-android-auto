@@ -64,6 +64,7 @@ static int window_active(void) {
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static usbd_device_instance_t selected;
 static unsigned target_bus, target_device, found, gone;
+static unsigned observe_accessories, competing_accessory;
 static long long removed_at_ms = -1;
 static unsigned target_vendor = 0x22d9, target_product = 0x2764;
 static const char* const identity[] = {
@@ -80,11 +81,16 @@ static const char* capture_session_id(void) {
 }
 static void inserted(struct usbd_connection* c, usbd_device_instance_t* d) {
     (void)c;
-    if (d->path != target_bus || d->devno != target_device ||
-        d->ident.vendor != target_vendor || d->ident.device != target_product || d->iface != 0) return;
+    if (d->iface != 0) return;
     pthread_mutex_lock(&lock);
-    if (!found) selected = *d;
-    ++found;
+    if (d->path == target_bus && d->devno == target_device &&
+        d->ident.vendor == target_vendor && d->ident.device == target_product) {
+        if (!found) selected = *d;
+        ++found;
+    } else if (observe_accessories && d->ident.vendor == 0x18d1 &&
+               (d->ident.device == 0x2d00 || d->ident.device == 0x2d01)) {
+        competing_accessory = 1;
+    }
     pthread_mutex_unlock(&lock);
 }
 static void removed(struct usbd_connection* c, usbd_device_instance_t* d) {
@@ -100,7 +106,7 @@ static void removed(struct usbd_connection* c, usbd_device_instance_t* d) {
 static int target_available(void) {
     int available;
     pthread_mutex_lock(&lock);
-    available = found == 1 && !gone;
+    available = found == 1 && !gone && !competing_accessory;
     pthread_mutex_unlock(&lock);
     return available;
 }
@@ -713,7 +719,7 @@ static char wired_guard(void* context) {
     if (nbt_video_capture_stopped()) return NBT_CAPTURE_END_CANCELLED;
     pthread_mutex_lock(&lock);
     removed = gone;
-    ambiguous = found != 1;
+    ambiguous = found != 1 || competing_accessory;
     pthread_mutex_unlock(&lock);
     if (removed) return NBT_CAPTURE_END_REMOVED;
     return ambiguous ? NBT_CAPTURE_END_UNKNOWN : 0;
@@ -877,7 +883,7 @@ int main(int argc, char** argv) {
     usbd_device_instance_t instance;
     _Uint32t actual, request_status;
     int bus, dev, switching, versioning = 0, inspecting = 0, resetting = 0, rc, result = 3;
-    unsigned matches, removed_already, protocol;
+    unsigned matches, removed_already, ambiguous, protocol;
 #ifdef NBT_AA_TLS_HANDSHAKE
     if (argc == 2 && !strcmp(argv[1], "--tls-preflight")) {
         alarm(20);
@@ -937,6 +943,10 @@ int main(int argc, char** argv) {
     }
     memset(&params, 0, sizeof(params)); memset(&callbacks, 0, sizeof(callbacks));
     ident.vendor = target_vendor; ident.device = target_product;
+#ifdef NBT_AA_CAPTURE
+    observe_accessories = inspecting == 4;
+    if (observe_accessories) ident.device = USBD_CONNECT_WILDCARD;
+#endif
     ident.dclass = ident.subclass = ident.protocol = USBD_CONNECT_WILDCARD;
     callbacks.nentries = _USBDI_NFUNCS; callbacks.insertion = inserted; callbacks.removal = removed;
     params.vusb = USB_VERSION; params.vusbd = USBD_VERSION; params.ident = &ident;
@@ -946,11 +956,11 @@ int main(int argc, char** argv) {
         if (rc != EOK) { printf("AOA_CONNECT_FAILED code=%d\n", rc); break; }
         sleep(1);
         pthread_mutex_lock(&lock);
-        matches = found; removed_already = gone; instance = selected;
+        matches = found; removed_already = gone; ambiguous = competing_accessory; instance = selected;
         pthread_mutex_unlock(&lock);
-        if (matches != 1 || removed_already) {
-            printf("AOA_TARGET_REFUSED matches=%u removed=%u expected=%04x:%04x bus=%u device=%u\n",
-                   matches, removed_already, target_vendor, target_product, target_bus, target_device); break;
+        if (matches != 1 || removed_already || ambiguous) {
+            printf("AOA_TARGET_REFUSED matches=%u removed=%u competing=%u expected=%04x:%04x bus=%u device=%u\n",
+                   matches, removed_already, ambiguous, target_vendor, target_product, target_bus, target_device); break;
         }
         rc = usbd_attach(connection, &instance, 0, &device);
         if (rc != EOK) { device = NULL; printf("AOA_ATTACH_FAILED code=%d\n", rc); break; }
