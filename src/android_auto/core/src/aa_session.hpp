@@ -21,6 +21,7 @@ namespace nbt {
 class RadioTap;
 
 typedef void (*SessionEndedCallback)(void* user_data);
+typedef void (*SessionReadyCallback)(uint64_t output_bytes, void* user_data);
 typedef void (*VideoFrameCallback)(uint32_t frame_index, std::vector<uint8_t>& frame_data, size_t data_offset,
                                    size_t data_len, uint64_t pts, void* user_data);
 typedef void (*CodecConfigCallback)(const uint8_t* config_data, size_t config_len, void* user_data);
@@ -51,7 +52,9 @@ public:
     bool start(int client_fd);
     void stop();
     void setDisconnectCallback(SessionEndedCallback cb, void* user_data = NULL);
-    void setReadyCallback(SessionEndedCallback cb, void* user_data = NULL);
+    // Called on the session thread after the discovery response is queued.
+    // output_bytes identifies the end of that response in the output byte stream.
+    void setReadyCallback(SessionReadyCallback cb, void* user_data = NULL);
     void setVideoFrameCallback(VideoFrameCallback cb, void* user_data = NULL);
     void setCodecConfigCallback(CodecConfigCallback cb, void* user_data = NULL);
     void setAudioFrameCallback(AudioFrameCallback cb, void* user_data = NULL);
@@ -266,8 +269,9 @@ private:
     AACryptor cryptor_;
     SessionEndedCallback disconnect_cb_;
     void* disconnect_user_data_;
-    SessionEndedCallback ready_cb_;
+    SessionReadyCallback ready_cb_;
     void* ready_user_data_;
+    uint64_t output_bytes_;
     VideoFrameCallback video_cb_;
     void* video_user_data_;
     CodecConfigCallback config_cb_;

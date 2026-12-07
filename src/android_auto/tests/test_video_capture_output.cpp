@@ -78,6 +78,15 @@ void test_diagnostic_capture()
     expect_end(index[0]);
 }
 
+void test_session_readiness()
+{
+    Capture c;
+    require(!session_ready_delivered(&c, 100), "USB output alone is not session readiness");
+    session_ready(100, &c);
+    require(!session_ready_delivered(&c, 99), "partial USB output is not readiness");
+    require(session_ready_delivered(&c, 100), "discovery response delivered before readiness");
+}
+
 void expect_live_output(Capture& c, const std::vector<uint8_t>& expected)
 {
     int data[2];
@@ -548,6 +557,7 @@ int main()
     alarm(25);
     signal(SIGPIPE, SIG_IGN);
     require(setenv("NBT_AA_PAD", "24", 1) == 0, "set test padding");
+    test_session_readiness();
     test_diagnostic_capture();
     test_live_stream();
     test_trailing_delimiter();

@@ -152,8 +152,9 @@ struct ReadyEvents {
         return value;
     }
 };
-static void on_ready(void* ctx) {
+static void on_ready(uint64_t output_bytes, void* ctx) {
     ReadyEvents* events = static_cast<ReadyEvents*>(ctx);
+    require(output_bytes > 0, "readiness identifies the discovery response boundary");
     pthread_mutex_lock(&events->mutex);
     ++events->count;
     pthread_mutex_unlock(&events->mutex);

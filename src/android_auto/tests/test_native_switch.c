@@ -31,8 +31,27 @@ static void test_reset_target(void)
     check_reset(accessory, usb_retry_target(PHONE_ACCESSORY, 0, 3), 0, "different accessory product at same address");
 }
 
+static void test_readiness_channel(void)
+{
+    int p[2];
+    if (pipe(p) || fcntl(p[0], F_SETFL, O_NONBLOCK) < 0 ||
+        read_session_ready(p[0]) != 0 || write(p[1], "R", 1) != 1 ||
+        read_session_ready(p[0]) != 1 || write(p[1], "X", 1) != 1 ||
+        read_session_ready(p[0]) != -1) {
+        fprintf(stderr, "unexpected readiness channel result\n");
+        exit(1);
+    }
+    close(p[1]);
+    if (read_session_ready(p[0]) != -1) {
+        fprintf(stderr, "closed readiness channel must fail\n");
+        exit(1);
+    }
+    close(p[0]);
+}
+
 int main(void)
 {
     test_reset_target();
+    test_readiness_channel();
     return 0;
 }

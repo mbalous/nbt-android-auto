@@ -455,6 +455,8 @@ struct Capture {
     long long max_usb_in_ms, max_usb_to_socket_ms, max_usb_out_ms;
     long long usb_in_started, usb_to_socket_started, usb_out_started;
     bool live, native_focus_pending, trailing_aud;
+    uint64_t ready_offset;
+    bool ready_pending;
     std::string video_token;
     const char* video_control;
     const char* video_status;
@@ -465,13 +467,31 @@ struct Capture {
                 read_size(NBT_CAPTURE_MAX_TRANSFER), bytes(0), frames(0), configs(0), frame_limit(300), received(0),
                 max_usb_in_ms(0), max_usb_to_socket_ms(0), max_usb_out_ms(0),
                 usb_in_started(-1), usb_to_socket_started(-1), usb_out_started(-1),
-                live(false), native_focus_pending(false), trailing_aud(false), video_control(NBT_VIDEO_CONTROL),
+                live(false), native_focus_pending(false), trailing_aud(false), ready_offset(0), ready_pending(false),
+                video_control(NBT_VIDEO_CONTROL),
                 video_status(NBT_VIDEO_STATUS), session(0)
     {
         pthread_mutex_init(&mutex, 0);
     }
     ~Capture() { pthread_mutex_destroy(&mutex); }
 };
+
+void session_ready(uint64_t output_bytes, void* context)
+{
+    Capture* c = static_cast<Capture*>(context);
+    pthread_mutex_lock(&c->mutex);
+    c->ready_offset = output_bytes;
+    c->ready_pending = true;
+    pthread_mutex_unlock(&c->mutex);
+}
+
+bool session_ready_delivered(Capture* c, uint64_t delivered)
+{
+    pthread_mutex_lock(&c->mutex);
+    const bool ready = c->ready_pending && delivered >= c->ready_offset;
+    pthread_mutex_unlock(&c->mutex);
+    return ready;
+}
 
 // Annex-B access unit contains an IDR slice (NAL type 5)?
 bool has_nal(const uint8_t* p, size_t n, unsigned type)
@@ -1306,6 +1326,7 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
     nbt::AASession session;
     session.setVideoFrameCallback(video, &c);
     session.setCodecConfigCallback(config, &c);
+    session.setReadyCallback(session_ready, &c);
     bool media_audio_started = false;
     if (c.live) {
         c.session = &session;
@@ -1418,6 +1439,23 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
     const char* bye_reason = 0;
     const char* stop_reason = start < 0 ? "clock_error" : "session_inactive";
     bool pump_error = start < 0;
+    uint64_t delivered = 0;
+    bool ready_published = false;
+    int ready_fd = -1;
+    const char* ready_text = getenv("NBT_AA_READY_FD");
+    if (ready_text) {
+        char* end = 0;
+        errno = 0;
+        long value = strtol(ready_text, &end, 10);
+        if (errno || !*ready_text || *end || value < 3 || value > 0x7fffffffL ||
+            fcntl((int)value, F_GETFD) < 0) {
+            printf("AA_READY_ERROR invalid descriptor\n");
+            pump_error = true;
+            stop_reason = "ready_descriptor";
+        } else {
+            ready_fd = (int)value;
+        }
+    }
     // Freeze watch (user report: "the Android Auto screen freezes sometimes"): no new video frame for 15 s while the
     // page is on screen -> AA_STALL in this log and the flag file below; native_service saves an incident snapshot.
     // (The phone may also send nothing for a still screen, so this is evidence for the log, not an action.)
@@ -1426,7 +1464,7 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
     bool stall_reported = false;
 
     // ---- main loop: socket pair -> USB, controller FIFO -> session, focus and shutdown handling ----
-    while (start >= 0 && session.isActive()) {
+    while (start >= 0 && !pump_error && session.isActive()) {
         pthread_mutex_lock(&c.mutex);
         const bool output_error = c.error;
         const bool frame_limit = c.frames >= c.frame_limit;
@@ -1435,6 +1473,26 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
             stop_reason = "usb_removed";
             pump_error = true;
             break;
+        }
+        if (!ready_published && !live_stop && !bye_until && !output_error && !frame_limit &&
+            session_ready_delivered(&c, delivered)) {
+            if (ready_fd >= 0) {
+                char event = 'R';
+                ssize_t n;
+                do {
+                    n = write(ready_fd, &event, 1);
+                } while (n < 0 && errno == EINTR);
+                if (n != 1) {
+                    printf("AA_READY_ERROR operation=notify errno=%d\n", errno);
+                    stop_reason = "ready_notify";
+                    pump_error = true;
+                    break;
+                }
+                close(ready_fd);
+                ready_fd = -1;
+            }
+            ready_published = true;
+            printf("AA_SESSION_READY discovery_response_delivered=1\n");
         }
         if (!bye_until) {
             const int signo = live_stop;
@@ -1578,10 +1636,13 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
                 pump_error = true;
                 break;
             }
+            delivered += size;
         }
     }
 
     // ---- shutdown ----
+    if (ready_fd >= 0)
+        close(ready_fd);
     if (input >= 0)
         close(input);
     pthread_mutex_lock(&c.mutex);
