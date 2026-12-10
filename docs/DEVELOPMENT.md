@@ -16,9 +16,9 @@ Keep private inputs in `.local/` and build output in `build/`; both are ignored 
 
 **Experimental open toolchain (CI / prototyping only):** [toolchain/README.md](../toolchain/README.md) builds most
 programs with an open GCC 4.4.2 toolchain in Docker (no SDP, no VM), including `accessory_window` and the HMI plugin
-(linked against stub HMI libraries by default). `./flash-aa-open.sh --build-only` runs this
-experimental build; its `--install` / `--install-only` options are an explicit, unsupported experimental override. Use
-the QNX 6.5.0 VM below for supported vehicle deployment binaries.
+(linked against stub HMI libraries by default). `./flash-aa-open.sh --build-only` runs this experimental build;
+its `--install` / `--install-only` options are unsupported experimental overrides. Use the QNX 6.5.0 VM below for
+supported vehicle deployment binaries.
 
 ### Developing against captured NBT framework APIs
 

@@ -140,7 +140,7 @@ say "Install finished and verified."
 cat <<EOF
 
 NEXT (at the car):
-  1. Restart iDrive: hold the volume/power knob ~30 s until the screen reboots.
+  1. If a head-unit reset is needed, follow src/idrive/reboot/README.md via the ZGW.
   2. Plug the phone into the car USB port. On screen: Multimedia -> Android Auto. Accept on the phone.
   3. Check video, iDrive knob and cluster arrows first.
   4. Play music with Bluetooth disconnected -> it should come from the car speakers.
