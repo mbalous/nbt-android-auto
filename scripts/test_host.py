@@ -33,6 +33,8 @@ def main():
               "-Wl,--export-dynamic-symbol=usbd_reset_device",
               "-DEOK=0", "-idirafter", str(ROOT / "toolchain/sysroot/usr/include")]),
             ("src/android_auto/tests/test_wired_recovery.c", [], []),
+            ("src/android_auto/tests/test_media_out.cpp", [],
+             ["-pthread", "-ldl", "-I", str(ROOT / "src/android_auto/core/src")]),
             ("src/android_auto/tests/test_native_switch.c", [], []),
             ("src/android_auto/tests/test_usb_transport_diag.cpp", [], []),
             ("src/android_auto/test_h264_annexb.cpp", [str(h264), str(work / "normalized.h264")], []),

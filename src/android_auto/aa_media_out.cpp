@@ -55,13 +55,14 @@ struct Stream {
     unsigned long long reported;   // frames (out + cut) already reported as consumed
     double carry;                  // fraction of a phone byte not reported yet
 
-    void init(const char* n, unsigned r, unsigned ch, unsigned pre, unsigned maxq, unsigned cutto) {
+    bool init(const char* n, unsigned r, unsigned ch, unsigned pre, unsigned maxq, unsigned cutto) {
         name = n; rate = r; channels = ch; prebuffer = pre; maxQueue = maxq; cutTo = cutto;
         cap = kRate * 2;           // 2 s
         buf = (int16_t*)calloc(cap, 4);
         rd = count = 0; waiting = true; active = false; pos = 0; havePrev = false; prevL = prevR = 0;
         in = out = dry = cut = 0;
         reported = 0; carry = 0;
+        return buf != 0;
     }
     void put(int16_t l, int16_t r) {
         if (count == cap) { rd = (rd + 1) % cap; --count; ++cut; }
@@ -225,6 +226,16 @@ void closeOut(Out& o) {
     if (o.h) { a_close(&o.h); o.h = 0; printf("AA_MEDIA_OUT %s: closed\n", o.name); }
 }
 
+// Only after writer threads have stopped, or before any were started.
+void releaseResources() {
+    closeOut(g_main);
+    for (int i = 0; i < S_N; ++i) {
+        free(g_s[i].buf);
+        g_s[i].buf = 0;
+    }
+    if (g_lib) { dlclose(g_lib); g_lib = 0; }
+}
+
 // one buffer: wait for the input to ask, fill, hand back. false = nothing done (caller loops)
 bool pump(Out& o, void (*fill)(int16_t*, size_t)) {
     void* buf = 0;
@@ -366,20 +377,25 @@ bool start(const char* endpoint) {
     a_err = (err_t)dlsym(g_lib, "A2I_Client_GetErrorDescription");
     if (!a_open || !a_notify || !a_close || !a_getbuf || !a_write) {
         printf("AA_MEDIA_OUT A2I symbols missing\n");
+        releaseResources();
         return false;
     }
     snprintf(g_main.endpoint, sizeof(g_main.endpoint), "%s", endpoint);
-    if (!openOut(g_main)) return false;
+    if (!openOut(g_main)) { releaseResources(); return false; }
     // reserve before playing / queue limit / level after a cut (frames at 48 kHz). Prompts may wait up to ~2 s for b8.
-    g_s[S_MEDIA].init("media", 48000, 2, 4800, 24000, 9600);     // 100 ms / 500 ms / 200 ms
-    g_s[S_GUIDE].init("guidance", 48000, 1, 2400, 92000, 48000); // 50 ms / ~1.9 s
-    g_s[S_SYSTEM].init("system", 16000, 1, 2400, 92000, 48000);
+    if (!g_s[S_MEDIA].init("media", 48000, 2, 4800, 24000, 9600) ||     // 100 ms / 500 ms / 200 ms
+        !g_s[S_GUIDE].init("guidance", 48000, 1, 2400, 92000, 48000) || // 50 ms / ~1.9 s
+        !g_s[S_SYSTEM].init("system", 16000, 1, 2400, 92000, 48000)) {
+        printf("AA_MEDIA_OUT no stream buffer memory\n");
+        releaseResources();
+        return false;
+    }
     g_s[S_MEDIA].channel = 9; g_s[S_GUIDE].channel = 8; g_s[S_SYSTEM].channel = 16;
     if (const char* a = getenv("NBT_AUX_SOURCE")) if (*a) g_aaSource = (unsigned)strtoul(a, 0, 16);
     g_stop = false;
     if (pthread_create(&g_mainThread, 0, mainWriter, 0)) {
         printf("AA_MEDIA_OUT no writer thread\n");
-        closeOut(g_main);
+        releaseResources();
         return false;
     }
     const char* p = getenv("NBT_AA_PROMPT_OUT");
@@ -389,33 +405,38 @@ bool start(const char* endpoint) {
         g_promptThreadOn = pthread_create(&g_promptThread, 0, promptWriter, 0) == 0;
         printf("AA_MEDIA_OUT prompts while another source plays -> %s over b8: %s\n", p, g_promptThreadOn ? "on" : "FAILED");
     }
+    pthread_mutex_lock(&g_mx);
     g_running = true;
+    pthread_mutex_unlock(&g_mx);
     return true;
 }
 
 void stop() {
     if (!g_running) return;
+    pthread_mutex_lock(&g_mx);
+    g_running = false;
+    pthread_mutex_unlock(&g_mx);
     g_stop = true;
     pthread_join(g_mainThread, 0);
     if (g_promptThreadOn) pthread_join(g_promptThread, 0);
     g_promptThreadOn = false;
-    closeOut(g_main);
-    g_running = false;
+    releaseResources();
     printf("AA_MEDIA_OUT closed\n");
 }
 
 void onAudio(uint8_t channel, const uint8_t* pcm, size_t len) {
     const int i = streamFor(channel);
-    if (i < 0 || !g_running) return;
+    if (i < 0) return;
     pthread_mutex_lock(&g_mx);
-    g_s[i].push(pcm, len);
+    if (g_running) g_s[i].push(pcm, len);
     pthread_mutex_unlock(&g_mx);
 }
 
 void onState(uint8_t channel, bool started, uint32_t rate, uint32_t channels) {
     const int i = streamFor(channel);
-    if (i < 0 || !g_running) return;
+    if (i < 0) return;
     pthread_mutex_lock(&g_mx);
+    if (!g_running) { pthread_mutex_unlock(&g_mx); return; }
     Stream& t = g_s[i];
     t.active = started;
     if (started) {
