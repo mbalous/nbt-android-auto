@@ -172,6 +172,12 @@ Open builds and stub links do not establish ABI compatibility or vehicle safety.
 [open versus SDP](../toolchain/COMPARISON.md) for coverage. The older `scripts/Test-QnxTls.py`,
 `scripts/Test-AndroidAutoCore.py` and `scripts/Test-AndroidAutoSession.py` run offline VM protocol/TLS tests.
 
+## Emulator smoke tests
+
+See [Testing in BMW-NBT-Emulator](EMULATOR-TESTING.md) for isolated QNX deployment, loader, resource-manager and HMI
+checks using a sibling emulator checkout. The guide covers disposable images, controller input, evidence collection
+and known missing USB/audio services. It is not a substitute for host/sanitizer tests or vehicle validation.
+
 ## Working on the car
 
 Follow the [head unit SSH guide](WORKFLOW.md#ssh-shortcut) before connecting and pin the independently verified
