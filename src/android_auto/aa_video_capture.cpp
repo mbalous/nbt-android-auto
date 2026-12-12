@@ -457,6 +457,7 @@ struct Capture {
     bool live, native_focus_pending, trailing_aud;
     uint64_t ready_offset;
     bool ready_pending;
+    unsigned setup_stage;
     std::string video_token;
     const char* video_control;
     const char* video_status;
@@ -468,6 +469,7 @@ struct Capture {
                 max_usb_in_ms(0), max_usb_to_socket_ms(0), max_usb_out_ms(0),
                 usb_in_started(-1), usb_to_socket_started(-1), usb_out_started(-1),
                 live(false), native_focus_pending(false), trailing_aud(false), ready_offset(0), ready_pending(false),
+                setup_stage(0),
                 video_control(NBT_VIDEO_CONTROL),
                 video_status(NBT_VIDEO_STATUS), session(0)
     {
@@ -475,6 +477,14 @@ struct Capture {
     }
     ~Capture() { pthread_mutex_destroy(&mutex); }
 };
+
+void session_setup_stage(nbt::AASession::SetupStage stage, void* context)
+{
+    Capture* c = static_cast<Capture*>(context);
+    pthread_mutex_lock(&c->mutex);
+    if (stage > c->setup_stage) c->setup_stage = stage;
+    pthread_mutex_unlock(&c->mutex);
+}
 
 void session_ready(uint64_t output_bytes, void* context)
 {
@@ -1371,6 +1381,7 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
     session.setVideoFrameCallback(video, &c);
     session.setCodecConfigCallback(config, &c);
     session.setReadyCallback(session_ready, &c);
+    session.setSetupStageCallback(session_setup_stage, &c);
     bool media_audio_started = false;
     if (c.live) {
         c.session = &session;
@@ -1508,12 +1519,14 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
     unsigned stall_frames = 0;
     long long stall_since = now_ms(), next_stall_check = 0;
     bool stall_reported = false;
+    unsigned reported_stage = 0;
 
     // ---- main loop: socket pair -> USB, controller FIFO -> session, focus and shutdown handling ----
     while (start >= 0 && !pump_error && session.isActive()) {
         pthread_mutex_lock(&c.mutex);
         const bool output_error = c.error;
         const bool frame_limit = c.frames >= c.frame_limit;
+        const unsigned setup_stage = c.setup_stage;
         pthread_mutex_unlock(&c.mutex);
         if (stop_requested && stop_requested(context)) {
             stop_reason = "usb_removed";
@@ -1527,6 +1540,17 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
             setup_timeout = true;
             pump_error = true;
             break;
+        }
+        if (ready_fd >= 0 && !ready_published && !live_stop && !bye_until && setup_stage > reported_stage) {
+            const char event = setup_stage == nbt::AASession::kSetupVersion ? NBT_CAPTURE_STEP_VERSION :
+                               setup_stage == nbt::AASession::kSetupTls ? NBT_CAPTURE_STEP_TLS :
+                                                                         NBT_CAPTURE_STEP_DISCOVERY;
+            if (send(ready_fd, &event, 1, MSG_DONTWAIT) == 1)
+                reported_stage = setup_stage;
+            else if (errno != EINTR && errno != EAGAIN && errno != EWOULDBLOCK) {
+                printf("AA_SETUP_PROGRESS_ERROR errno=%d\n", errno);
+                reported_stage = setup_stage;
+            }
         }
         if (!ready_published && !live_stop && !bye_until && !output_error && !frame_limit &&
             session_ready_delivered(&c, delivered)) {

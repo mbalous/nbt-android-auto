@@ -32,6 +32,8 @@ public:
     void setVideoFrameCallback(void (*)(uint32_t, std::vector<uint8_t>&, size_t, size_t, uint64_t, void*), void*) { abort(); }
     void setCodecConfigCallback(void (*)(const uint8_t*, size_t, void*), void*) { abort(); }
     void setReadyCallback(void (*)(uint64_t, void*), void*) { abort(); }
+    enum SetupStage { kSetupVersion = 1, kSetupTls, kSetupDiscovery };
+    void setSetupStageCallback(void (*)(SetupStage, void*), void*) { abort(); }
     void setNavStatusCallback(void (*)(uint16_t, const uint8_t*, size_t, void*), void*) { abort(); }
     void setMediaStatusCallback(void (*)(uint16_t, const uint8_t*, size_t, void*), void*) { abort(); }
     void setVideoFocusCallback(void (*)(bool, uint32_t, void*), void*) { abort(); }

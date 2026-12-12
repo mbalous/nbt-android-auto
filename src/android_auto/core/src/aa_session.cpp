@@ -54,6 +54,8 @@ AASession::AASession()
       disconnect_user_data_(NULL),
       ready_cb_(NULL),
       ready_user_data_(NULL),
+      setup_stage_cb_(NULL),
+      setup_stage_user_data_(NULL),
       output_bytes_(0),
       setup_timeout_ms_(0),
       end_reason_(kEndUnknown),
@@ -161,6 +163,11 @@ void AASession::setSetupTimeoutMs(uint32_t timeout_ms) {
 void AASession::setReadyCallback(SessionReadyCallback cb, void* user_data) {
     ready_cb_ = cb;
     ready_user_data_ = user_data;
+}
+
+void AASession::setSetupStageCallback(SetupStageCallback cb, void* user_data) {
+    setup_stage_cb_ = cb;
+    setup_stage_user_data_ = user_data;
 }
 
 void AASession::setVideoFrameCallback(VideoFrameCallback cb, void* user_data) {
@@ -1439,6 +1446,7 @@ void AASession::sessionLoop() {
     aa_minor_ = req_minor;
 
     printf("[AASession] Sending VersionRequest (v1.%u%s)...\n", req_minor, req_minor == 6 ? "" : ", NBT_AA_MINOR");
+    if (setup_stage_cb_) setup_stage_cb_(kSetupVersion, setup_stage_user_data_);
     if (!sendFrame(0x00, 0x03, version_req, sizeof(version_req))) {
         printf("[AASession] Error: Failed to send VersionRequest.\n");
         end_reason_ = isRunning() ? kEndTransport : kEndCancelled;
@@ -1946,6 +1954,7 @@ void AASession::sessionLoop() {
                         printf("[Feature] aa_version: asked 1.%u, phone %u.%u, status %u\n", aa_minor_, major, minor,
                                status);
 
+                        if (setup_stage_cb_) setup_stage_cb_(kSetupTls, setup_stage_user_data_);
                         std::vector<uint8_t> tls_client_hello;
                         if (!cryptor_.init() || !cryptor_.startHandshake(tls_client_hello)) {
                             printf("[AASession] TLS initialization failed: %s\n", cryptor_.lastError());
@@ -1986,6 +1995,7 @@ void AASession::sessionLoop() {
                         printf("[AASession] >>> TLS Handshake Complete! Sending AuthCompleteNotification...\n");
                         if (!sendAuthComplete()) { end_reason_ = kEndUnknown; break; }
                         phase = Ready;
+                        if (setup_stage_cb_) setup_stage_cb_(kSetupDiscovery, setup_stage_user_data_);
                         printf("[AASession] >>> Awaiting ServiceDiscoveryRequest from phone...\n");
                     }
                 } else if (msg_id == 5) { // ServiceDiscoveryRequest

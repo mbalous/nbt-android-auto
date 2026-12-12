@@ -96,6 +96,46 @@
 #include <time.h>
 #include <unistd.h>
 #include <vector>
+#include <stdarg.h>
+#include "knob_log.hpp"
+
+namespace {
+bool g_stampKnobLog = false;
+int knobLog(const char* format, ...) __attribute__((format(printf, 1, 2)));
+int knobLog(const char* format, ...) {
+    va_list args;
+    va_start(args, format);
+    if (!g_stampKnobLog) {
+        const int result = vprintf(format, args);
+        va_end(args);
+        return result;
+    }
+    char small[512];
+    const int result = vsnprintf(small, sizeof(small), format, args);
+    va_end(args);
+    if (result < 0) return result;
+    std::vector<char> large;
+    const char* text = small;
+    if ((size_t)result >= sizeof(small)) {
+        large.resize((size_t)result + 1);
+        va_start(args, format);
+        vsnprintf(&large[0], large.size(), format, args);
+        va_end(args);
+        text = &large[0];
+    }
+    static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
+    static bool newLine = true;
+    struct timespec time;
+    pthread_mutex_lock(&mutex);
+    const long long ms = clock_gettime(CLOCK_MONOTONIC, &time) == 0 ?
+        (long long)time.tv_sec * 1000 + time.tv_nsec / 1000000 : -1;
+    knobLogLines(stdout, text, ms, newLine);
+    pthread_mutex_unlock(&mutex);
+    return result;
+}
+}
+
+#define printf knobLog
 
 #ifndef NBT_AA_STATE_FILE
 #define NBT_AA_STATE_FILE "/fs/ram3/nbt-aa-state"
@@ -825,6 +865,7 @@ int main(int argc, char** argv) {
     }
     if (strncmp(g_fifo, "/fs/ram3/", 9) || strstr(g_fifo, "..") || seconds < 0) return 2;
     setvbuf(stdout, NULL, _IOLBF, 0);
+    g_stampKnobLog = !trace;
     signal(SIGTERM, onSignal);
     signal(SIGINT, onSignal);
     signal(SIGPIPE, SIG_IGN);

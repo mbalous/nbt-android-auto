@@ -11,6 +11,16 @@ protocol tests. Simulated-phone tests do not establish vehicle or phone compatib
 
 ## Interpreting dropout diagnostics
 
+The iDrive entry page shows USB, version negotiation, TLS and service discovery as wired setup progresses.
+"Connected; video unconfirmed" means the authenticated service-discovery response reached the phone's USB
+transport. The stock Cinemo path does not expose a verified first-presented-picture signal; decoder startup,
+frame delivery and heartbeats do not prove the display showed a picture.
+
+Normal `knob.log` lines carry monotonic seconds and milliseconds, from the same clock as `uptime_ms`.
+With build provenance available, supervisor-launched session and helper logs start with `NBT_SUPERVISOR_BUILD`
+and the supervisor's build ID. Reused helpers can come from a different build; this header does not identify
+the individual helper binaries.
+
 Correlate `AA_USB_CAPTURE_TARGET session=...` in the capture log with
 `AA_VIDEO_RECOVERY session=... generation=...` and the matching `fifo-http-<session>.<generation>.log`.
 Compare the earliest monotonic `uptime_ms` events before interpreting the later `AA_VIDEO_CAPTURE_STOP`,

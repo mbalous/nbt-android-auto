@@ -136,7 +136,23 @@ int main(int argc, char** argv)
 {
     require(argc == 2, "expected private fixture directory");
     test_dir = argv[1];
+    bool running = false;
+    write_file(kState, "state=connecting\nphone=1\nsetup=usb\n");
+    require(readStatus(&running) == kTxtUsbSetup && !running, "show USB setup");
+    write_file(kState, "state=connecting\nphone=1\nsetup=version\n");
+    require(readStatus(&running) == kTxtVersion && !running, "show version exchange");
+    write_file(kState, "state=connecting\nphone=1\nsetup=tls\n");
+    require(readStatus(&running) == kTxtTls && !running, "show TLS exchange");
+    write_file(kState, "state=connecting\nphone=1\nsetup=discovery\n");
+    require(readStatus(&running) == kTxtDiscovery && !running, "show service discovery");
+    write_file(kState, "state=connecting\nphone=1\nsetup=usb\n");
+    require(readStatus(&running) == kTxtUsbSetup && !running, "show USB again on retry");
+    write_file(kState, "state=running\nphone=1\nsetup=video_unconfirmed\n");
+    require(readStatus(&running) == kTxtVideoUnconfirmed && running, "handshake is not picture readiness");
+    write_file(kState, "state=unsupported_device\nphone=1\nsetup=discovery\n");
+    require(readStatus(&running) == kTxtUnsupported && !running, "terminal status wins over stale setup");
     write_file(kState, "state=running phone=1\n");
+    require(readStatus(&running) == kTxtRunning && running, "older supervisor keeps its connected status");
     bmw::IDispatcher dispatcher;
     bmw::Bundle bundle;
     bmw::PluginApp app(dispatcher, bmw::BasicString<char>("test"), bundle, bundle);
