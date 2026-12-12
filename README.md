@@ -23,7 +23,7 @@ data cable. If upgrading from before the executable rename, uninstall the old pa
    if available. Older upstream releases do not contain this fork's build.
 2. Follow the [installer guide](installer/README.md) to verify the head unit's SSH host key, install over ENET and
    restart the NBT.
-3. Connect your phone over USB and open **Multimedia → Android Auto**.
+3. Connect your phone over USB, then select **Multimedia → Android Auto → Open Android Auto**.
 
 ### Enable SSH
 

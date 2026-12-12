@@ -252,12 +252,11 @@ int main(int argc, char** argv) {
     int rows = 300;
     int vp[4] = {0, 0, 1280, 480};                       // ScreenViewPort x,y,w,h on the 1280x480 display (stock: x,y,w,h,
                                                          // e.g. 213,0,853,480 for 16:9 DVD); --viewport 240,0,800,480 = 1:1
-    bool registryOnly = false, keepHmi = false;
+    bool registryOnly = false;
     for (int i = 1; i < argc; ++i) {
         if (!strcmp(argv[i], "--rows") && i + 1 < argc) rows = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--registry")) registryOnly = true;   // read-only: print the addresses and exit
         else if (!strcmp(argv[i], "--registry-all")) { registryOnly = true; g_printAll = true; }
-        else if (!strcmp(argv[i], "--keep-hmi")) keepHmi = true;        // narrower viewport, iDrive stays visible beside it
         else if (!strcmp(argv[i], "--hmi-visible")) {                   // repair: make the iDrive HMI window visible
             if (!walInit()) return 3;
             g_setv(g_hmi, kHmiWindow, 1);
@@ -272,7 +271,7 @@ int main(int argc, char** argv) {
     }
     if (rows < 120 || rows > 480) return 2;
     const int height = 480 * 480 / rows;                 // 300 -> 768: content rows fill the captured 480 lines
-    g_blankHmi = vp[2] < 1280 && !keepHmi;
+    g_blankHmi = vp[2] < 1280;
     signal(SIGSEGV, onFatal); signal(SIGBUS, onFatal); signal(SIGABRT, onFatal); signal(SIGFPE, onFatal); signal(SIGILL, onFatal);
     setvbuf(stdout, NULL, _IOLBF, 0);
     signal(SIGTERM, onSignal); signal(SIGINT, onSignal); signal(SIGPIPE, SIG_IGN);

@@ -43,15 +43,14 @@ The installer does not migrate old files automatically.
 5. To load the new menu entry, use **Restart NBT** and confirm the reset when safe, or use `--cli restart`.
    This restarts the head unit through the ZGW and interrupts radio and navigation. The install flag `--restart`
    still restarts the Android Auto service only.
-6. Connect the phone over USB and select **Multimedia → Android Auto**.
+6. Connect the phone over USB and select **Multimedia → Android Auto → Open Android Auto**.
 
 ## Android Auto features on the NBT
 
-- **Picture mode** on the Android Auto page:
-  - **Widescreen** (default) uses the full width.
-  - **16:9** is sharper and leaves the iDrive split screen visible on the right.
-
-  Changes take effect the next time the phone connects.
+- **Widescreen projection** uses the full display width by default.
+- **Multimedia → Android Auto** opens settings without interrupting the phone session. Select **Open Android Auto** to
+  return to projection.
+- **Show first session** controls whether Android Auto comes to the foreground for the first session after boot.
 - **Control** with the iDrive controller (turn, press, tilt, BACK).
 - **Instrument-cluster navigation** (6WB) while Google Maps guides a route:
   - Arrow, distance bar and street name.
@@ -61,9 +60,6 @@ The installer does not migrate old files automatically.
   BMW navigation takes priority when it is guiding a route.
 - **Restart Android Auto** on the Android Auto page restarts only the Android Auto service, not the NBT. It first saves
   a diagnostic snapshot, which **Save diagnostic logs** includes.
-
-In **Widescreen** mode, switch off the iDrive split screen (OPTION → split screen off). Otherwise, tilting right twice
-quickly opens the side panel.
 
 **Uninstall** removes exactly the two installed folders. **Save diagnostic logs** downloads the logs as a ZIP,
 including `versions.txt` with the NBT and HMI versions and head-unit clock.

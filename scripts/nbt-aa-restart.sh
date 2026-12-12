@@ -1,6 +1,5 @@
 #!/bin/sh
-# Restart of the Android Auto service only (not the head unit). Started by the HMI plugin from the Android Auto page:
-# "Android Auto neu starten" (no argument) or a picture mode change ($1 = new mode flag: split800 | anamorph).
+# Restart of the Android Auto service only (not the head unit), from the Android Auto page.
 # First a diagnostic snapshot (car 2026-11-09: rarely "connected" but the picture does not come; sometimes the media tab
 # has no sound after switching between media and radio) into $P/snapshots, the newest 5 are kept.
 P=/var/opt/hmi/data/rw/NbtAndroidAutoRT
@@ -10,7 +9,7 @@ D=$P/snapshots
 mkdir -p $D
 S=$D/restart-`date +%d%H%M%S`.txt
 {
-  echo "=== `date` restart ${1:-service}"
+  echo "=== `date` restart service"
   echo '--- aa state'; cat /fs/ram3/nbt-aa-state
   ls -l /fs/ram3/nbt-aa-hidden /fs/ram3/nbt-aa-request /fs/ram3/nbt-aa-leave
   echo '--- plugin log'; tail -80 /fs/ram3/nbt-aa-plugin.log
@@ -23,11 +22,10 @@ S=$D/restart-`date +%d%H%M%S`.txt
   echo '--- system log'; sloginfo | tail -400
 } > $S 2>&1
 if test -e "$P/incident-logging"; then
-  sh "$P/incident.sh" user-restart 0 "${1:-service}" </dev/null >/dev/null 2>&1 &
+  sh "$P/incident.sh" user-restart 0 service </dev/null >/dev/null 2>&1 &
 fi
 n=0
 for f in `ls -t $D/restart-*.txt`; do n=$((n+1)); if test $n -gt 5; then rm -f $f; fi; done
-if test -n "$1"; then rm -f anamorph center800 split800 classic; touch $1; fi
 slay -f -Q -s TERM native_service
 i=0
 while test -e "$R/service.lock" -a $i -lt 60; do

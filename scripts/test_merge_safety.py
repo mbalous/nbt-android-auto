@@ -199,6 +199,23 @@ class IncidentTests(unittest.TestCase):
             self.assertEqual((pkg / "events.log.1").stat().st_size, 131073)
             self.assertLess((pkg / "events.log").stat().st_size, 1024)
 
+    def test_boot_ignores_obsolete_split_screen_flag(self):
+        source = (ROOT / "scripts/nbt-aa-boot.sh").read_text()
+        section = source[source.index("DPI=140\n"):source.index('cd "$R" ||')]
+        for mode, expected in (("", "anamorph"), ("center800", "center800"), ("classic", "classic")):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                pkg, ram = root / "pkg", root / "ram"
+                pkg.mkdir()
+                ram.mkdir()
+                (pkg / "split800").touch()
+                if mode:
+                    (pkg / mode).touch()
+                result = subprocess.run(["sh", "-c", section], env={**os.environ, "P": str(pkg), "R": str(ram)},
+                                        check=True, capture_output=True, text=True)
+                self.assertIn(f"picture mode {expected},", result.stdout)
+                self.assertEqual({p.name for p in ram.iterdir()}, set() if mode == "classic" else {expected})
+
     def test_boot_history_opt_in_and_safe_names(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

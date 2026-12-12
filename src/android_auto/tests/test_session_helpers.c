@@ -69,7 +69,7 @@ int main(int argc, char** argv)
     start_session_helpers(&knob, &cluster, 1);
     require_test(!knob.pid && !cluster.pid && access("input.fifo", F_OK) != 0,
                  "cancelled startup launches no helpers");
-    require_test(!start_video_chain(&http, &decoder, &video, NULL, 0, 0, 0, 0, 1, 0) &&
+    require_test(!start_video_chain(&http, &decoder, &video, NULL, 0, 0, 0, 1, 0) &&
                  !http.pid && !decoder.pid && !video.pid,
                  "cancelled startup launches no video processes");
     stopping = 0;

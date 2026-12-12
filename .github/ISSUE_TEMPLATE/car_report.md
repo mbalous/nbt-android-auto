@@ -16,7 +16,7 @@ assignees: ''
 |---|---|---|
 | Install / uninstall | | |
 | Menu entry Multimedia → Android Auto | | |
-| Picture (wide / 16:9) | | |
+| Picture (display size / quality) | | |
 | iDrive controller | | |
 | Navigation in the cluster | | |
 

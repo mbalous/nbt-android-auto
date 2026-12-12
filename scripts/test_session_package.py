@@ -62,6 +62,28 @@ class SessionPackageTests(unittest.TestCase):
             for name, data in expected.items():
                 self.assertEqual((output / name).read_bytes(), data)
 
+    def test_settings_entry_does_not_use_the_projection_target(self):
+        app = ET.parse(ROOT / "src/idrive/NbtAndroidAuto.xml").find("pluginApp")
+        entry_id = app.find("entryButton").get("action")
+        entry = app.find(f"actions/hmiAction[@id='{entry_id}']")
+        self.assertEqual(entry.get("target"), "10")
+        self.assertIsNone(entry.get("targetModel"))
+        button = app.find("hmiStates/hmiState[@id='10']/components/button[@text='Open Android Auto']")
+        self.assertIsNotNone(button)
+        action = app.find(f"actions/hmiAction[@id='{button.get('action')}']")
+        target_model = app.find(f"models/raIntModel[@id='{action.get('targetModel')}']")
+        self.assertEqual(target_model.get("value"), "10")
+
+    def test_first_session_setting_uses_native_checkbox_action(self):
+        app = ET.parse(ROOT / "src/idrive/NbtAndroidAuto.xml").find("pluginApp")
+        controls = app.find("hmiStates/hmiState[@id='10']/components")
+        checkbox = controls.find("checkbox[@text='Show first session']")
+        self.assertIsNotNone(checkbox)
+        self.assertIsNotNone(app.find(f"models/raBoolModel[@id='{checkbox.get('model')}']"))
+        self.assertIsNotNone(app.find(f"models/textIdModel[@id='{checkbox.get('textModel')}']"))
+        self.assertIsNotNone(app.find(f"actions/raAction[@id='{checkbox.get('action')}']"))
+        self.assertIsNone(app.find(f"actions/hmiAction[@id='{checkbox.get('action')}']"))
+
     def test_exit_focus_events_target_native_main_menu(self):
         root = ET.parse(ROOT / "src/idrive/NbtAndroidAuto.xml").getroot()
         model = root.find(".//raIntModel[@id='96']")

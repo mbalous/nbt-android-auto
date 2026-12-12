@@ -84,6 +84,26 @@ second stack argument being passed by address.
 The host fake checks the plugin's key selection, queued-work guards, and teardown order. It does not emulate the
 BMW dispatcher or establish thread safety for calls outside the framework lifecycle.
 
+### Original NBT checkbox imports
+
+Offline approval covers the first-session checkbox and the exact `libAppFramework.A.so` SHA-256 in
+`declarations.json`. Reproduce the review with `readelf -Ws` and `objdump -dw --disassemble=<mangled-symbol>`
+on the matching x86 provider:
+
+- `PluginApp::addHandler(unsigned, const ActionDelegate&)` (`0x4f62`) copies both delegate words into the
+  action-ID map. `invokeCommand` (`0x5048`) looks up the same map, requires both words to be non-null, then
+  calls the stub with the object and `const Parcel&` and propagates its result. The factory passes the live
+  `Entry` as receiver. This registration and dispatch do not require decoding the checkbox action payload.
+- `PluginApp::updateModel(unsigned, bool)` (`0x49b4`) reads the boolean byte from the third stack argument
+  and forwards it and the model ID through the framework interface. This is separate from the integer
+  overload. The plugin consumes no result from either registration or model update.
+
+The stock `HmiMain3D` capture identified above imports `invokeCommand` and contains `checkbox` and
+`raBoolModel` resource names. The existing NBT-AAD checkbox caller independently uses the same two
+overloads and `raAction`/`raBoolModel` bindings. The host fake checks action registration, checked-state
+updates, persistence and failure recovery without focus changes. This approval does not establish
+on-vehicle rendering or callback delivery for this plugin, or compatibility with other firmware.
+
 ### Build provenance
 
 Build provenance schema 2 binds the HMI plugin hash to its actual framework imports, unreviewed additions, and
