@@ -126,7 +126,7 @@ class SessionPackageTests(unittest.TestCase):
 
             nbt = Nbt()
             with mock.patch.object(installer, "payload_dir", return_value=out), mock.patch.object(
-                    installer, "preflight"):
+                    installer, "preflight"), mock.patch.object(installer, "validate_test_root"):
                 installer.install(nbt, lambda _: None)
             self.assertEqual(nbt.files[session["target"]], b"fixture")
             self.assertEqual(nbt.files[installer.RT_DIR + "/previous-session"], b"existing")
@@ -135,7 +135,7 @@ class SessionPackageTests(unittest.TestCase):
 
             nbt_restart = Nbt()
             with mock.patch.object(installer, "payload_dir", return_value=out), mock.patch.object(
-                    installer, "preflight"):
+                    installer, "preflight"), mock.patch.object(installer, "validate_test_root"):
                 installer.install(nbt_restart, lambda _: None, restart=True)
             self.assertIn(restart_cmd, nbt_restart.commands)
 
@@ -184,6 +184,62 @@ class SessionPackageTests(unittest.TestCase):
                     with self.assertRaisesRegex(SystemExit, "Cannot package build"):
                         payload.main()
                 self.assertEqual(marker.read_text(), "existing output")
+
+    def test_vehicle_install_reaches_connection_and_install(self):
+        with tempfile.TemporaryDirectory() as directory:
+            _, _, out = self.package_fixture(Path(directory), "qnx-sdp", "real")
+            args = SimpleNamespace(cli="install", allow_qnx_hmi_stubs=False,
+                                   allow_experimental_framework_api=False, root="", gateway="",
+                                   key="test-key", host="test-host", port=22, user="root",
+                                   known_hosts=None, force=False, restart=False)
+            with mock.patch.object(installer, "payload_dir", return_value=out), \
+                    mock.patch.object(installer, "Nbt") as connect, \
+                    mock.patch.object(installer, "install") as install:
+                installer.run_cli(args)
+                connect.assert_called_once()
+                install.assert_called_once()
+                self.assertEqual(install.call_args.args[2], "")
+                connect.return_value.close.assert_called_once()
+            for root in ("/", "//", "/test/..", "relative", "/tmp/bad'path", "/var/opt/hmi/data/rw"):
+                with self.subTest(root=root), self.assertRaises(installer.InstallError):
+                    installer.validate_test_root(root)
+            installer.validate_test_root("/tmp/nbt-test")
+            installer.validate_test_root("")
+
+    def test_manifest_rejects_incomplete_unsafe_or_inconsistent_payloads(self):
+        for change in ("missing", "duplicate", "extra", "target", "mode", "size", "empty",
+                       "digest", "version", "symlink"):
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as directory:
+                _, _, out = self.package_fixture(Path(directory), "qnx-sdp", "real")
+                path = out / "manifest.json"
+                record = json.loads(path.read_text())
+                entry = record["files"][0]
+                if change == "missing":
+                    record["files"].pop()
+                elif change == "duplicate":
+                    record["files"].append(dict(entry))
+                elif change == "extra":
+                    record["files"].append(dict(entry, source="../outside"))
+                elif change == "target":
+                    entry["target"] = "/etc/unsafe"
+                elif change == "mode":
+                    entry["mode"] = "777"
+                elif change == "size":
+                    entry["size"] += 1
+                elif change == "empty":
+                    entry["size"] = 0
+                elif change == "digest":
+                    entry["sha256"] = "not-a-digest"
+                elif change == "version":
+                    record["version"] = "bad'; echo unsafe"
+                else:
+                    source = out / entry["source"]
+                    source.unlink()
+                    source.symlink_to(out / record["files"][1]["source"])
+                path.write_text(json.dumps(record))
+                with mock.patch.object(installer, "payload_dir", return_value=out), \
+                        self.assertRaises(installer.InstallError):
+                    installer.load_manifest()
 
     def test_stub_install_requires_opt_in_before_connect_or_writes(self):
         with tempfile.TemporaryDirectory() as directory:

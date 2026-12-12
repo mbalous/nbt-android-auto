@@ -19,6 +19,9 @@ Enabling SSH changes the device configuration. As with everything here, you do i
 
 ## Usage (Linux and WSL)
 
+**Draft:** Installation updates files in place. Safe plugin activation and recovery from interrupted updates have
+not been established. Uninstall is best-effort and requires SSH.
+
 If upgrading from a version before the executable rename, uninstall the previous package first and restart iDrive.
 The installer does not migrate old files automatically.
 
@@ -72,8 +75,8 @@ including `versions.txt` with the NBT and HMI versions and head-unit clock.
 | `/var/opt/hmi/data/rw/NbtAndroidAutoRT/` | Service, cluster navigation, certificates, `boot.sh`, `restart.sh`, `vid.dpi`, `logs/`, `snapshots/` |
 | `/var/opt/hmi/data/rw/Plugins/NbtAndroidAuto/` | iDrive plugin (menu entry) |
 
-Each file is first written as `.tmp`, read back and compared byte for byte, and only then renamed. No other system
-files are changed.
+The installer checks the complete expected payload and its sizes and hashes before connecting. It writes each file as
+`.tmp`, reads it back and compares it before renaming. This is not a package transaction and does not prove durability.
 
 ## Verified SSH host-key checking
 
@@ -100,6 +103,23 @@ before rename, but an interrupted installation can leave a mixture of files. If 
 inspect before retrying or restarting. Uninstall deletes the two folders above and stops `native_service` and
 `nbt_cluster` by name; check that those processes belong to this package first. It cannot guarantee recovery if SSH or
 the head unit is no longer available. Logs may contain vehicle and phone details; keep them private.
+
+### Recovery boundaries
+
+If plugin initialization did not finish, Android Auto may be unavailable on the next boot. After checking the
+installed package and verifying SSH access, remove `/var/opt/hmi/data/rw/NbtAndroidAutoRT/plugin-init.pending`
+to allow the plugin to initialize the next time iDrive starts. A service restart or upgrade does not clear this marker.
+
+The plugin manifest specifies automatic HMI loading. The runtime `disabled` file stops `boot.sh`; it does not prevent
+the HMI from loading or calling the plugin. A service fault may leave SSH available for diagnostics or uninstall, but
+neither is guaranteed. A plugin loader or factory crash can recur before our runtime starts, and a full head-unit
+bootloop can make SSH unavailable. No independent pre-HMI quarantine or automatic rollback is currently implemented.
+If SSH is unavailable, software recovery cannot be guaranteed; do not repeatedly restart or attempt unverified
+recovery procedures.
+
+The plugin loads inside iDrive, and neither a host test nor the isolated plugin linkage check exercises the factory or
+the stock loader lifecycle. The QNX filesystem's power-loss durability and stock loader's behavior during manifest
+updates are also not established by this repository. These gaps must be resolved before allowing vehicle installation.
 
 ## For developers
 
