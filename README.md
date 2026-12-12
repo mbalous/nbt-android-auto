@@ -2,127 +2,57 @@
 
 [![CI](https://github.com/mbalous/nbt-android-auto/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mbalous/nbt-android-auto/actions/workflows/ci.yml)
 
-Android Auto for the original BMW NBT head unit, using its existing display, audio system and iDrive controller. NBT Evo and CIC are not supported.
+Wired Android Auto for the **original BMW NBT**, using the car's display, audio system and iDrive controller.
+**NBT Evo and CIC are not supported.**
 
-## Requirements
+## Why this fork?
 
-- Original BMW NBT, not NBT Evo or CIC.
-- SSH root access to the head unit.
-- Linux or WSL laptop connected to the car by ENET; see the [head unit SSH guide](docs/WORKFLOW.md#ssh-shortcut).
-- Android phone and USB cable.
-
-### Enable SSH
-
-Stock NBT does not accept SSH logins. The developer used FeatureInstaller to unlock it; this can take several attempts
-and may report an error even when it succeeds. Check the connection using the [head unit SSH guide](docs/WORKFLOW.md#ssh-shortcut).
-
-Alternatively, follow the [serial-port SSH guide](docs/SSH-ACCESS-SERIAL.md). Unlocking SSH changes the head unit's
-configuration and is at your own risk.
+- **Bounded USB recovery.** The service checks the USB target before retrying and asks you to reconnect if recovery
+  attempts run out.
+- **Dropout diagnostics.** Logs help distinguish USB transfer failures from decoder exits. Optional history keeps
+  evidence across service restarts.
+- **Development without a car.** Host tests simulate USB failures, and the [experimental open toolchain](toolchain/README.md)
+  can build without the QNX SDK or a VM.
 
 ## Install
 
-If upgrading from a version before the executable rename, uninstall the old package and restart iDrive first. The
-installer does not migrate old files.
+You'll need [root SSH access](#enable-ssh), a Linux or WSL laptop with an ENET cable, and an Android phone with a USB
+data cable. If upgrading from before the executable rename, uninstall the old package and restart iDrive first.
 
-1. Build a payload in the QNX VM using [the development guide](docs/DEVELOPMENT.md), or unpack a matching Python
-   payload archive. Check [Releases](../../releases) for availability; older upstream releases do not contain this
-   merged version. No prebuilt release of the merged version is currently available.
-2. Connect ENET, switch on the ignition and install the Python dependency:
-   ```sh
-   pip3 install "paramiko>=3.4,<4"
-   ```
-3. With `installer/payload/` present, run the GUI or CLI:
-   ```sh
-   python3 installer/nbt_aa_installer.py
-   # or
-   python3 installer/nbt_aa_installer.py --cli install
-   ```
-4. Enter the NBT address and root password, then install. Restart iDrive, connect the phone over USB and select
-   **Multimedia → Android Auto**.
+1. Build the payload in a [QNX 6.5.0 VM](docs/DEVELOPMENT.md), or use a matching payload from [Releases](../../releases)
+   if available. Older upstream releases do not contain this fork's build.
+2. Follow the [installer guide](installer/README.md) to verify the head unit's SSH host key, install over ENET and
+   restart the NBT.
+3. Connect your phone over USB and open **Multimedia → Android Auto**.
 
-The installer verifies uploaded files, does not store the password and can remove its two installation folders.
-See the [installer guide](installer/README.md) for WSL, host-key checking, recovery and uninstall details.
+### Enable SSH
 
-## How it fits together
-
-```mermaid
-flowchart LR
-    Phone["Android phone"] <-->|USB / Android Auto| AA["nbt_android_auto<br/>protocol and session"]
-    HMI["iDrive plugin<br/>menu and status"] -->|starts| Boot["boot.sh"]
-    Boot --> Supervisor["native_service<br/>session supervisor"]
-    Supervisor --> AA
-    Supervisor --> Knob["nbt_knob"]
-    Supervisor --> Cluster["nbt_cluster"]
-    Supervisor --> VideoSwitch["nbt_hwvideo"]
-    AA -->|H.264 / annexb.fifo| HTTP["fifo_http"]
-    HTTP -->|HTTP| Decoder["decode_runner / Cinemo"]
-    Decoder --> Display["NBT display"]
-    VideoSwitch -->|switches video layer| Display
-    Controller["iDrive controller"] --> Knob
-    Knob -->|input.fifo| AA
-    AA -->|navigation / nav.state| Cluster
-    Cluster -->|HUDTerminal| Instrument["Instrument cluster"]
-    AA -->|USB audio / f6 by default| Audio["Car audio"]
-```
-
-The supervisor manages the phone session and its helper processes. The plugin provides the iDrive entry point;
-`nbt_hwvideo` switches the stock video layer to the decoded stream. See the [source map](src/README.md) for process
-and source-file details.
+Stock NBT does not accept SSH logins. Unlock it as described in the [installer's SSH notes](installer/README.md#before-installation-enable-ssh-access)
+or the [serial-port guide](docs/SSH-ACCESS-SERIAL.md), then [verify the connection](docs/WORKFLOW.md#ssh-shortcut).
 
 ## Configuration and diagnostics
 
-Optional switches are files in `/var/opt/hmi/data/rw/NbtAndroidAutoRT/`. Restart the Android Auto service after
-changing them, unless noted otherwise.
-
-| File | Effect |
-|---|---|
-| `aa-audio` | Use the browser USB audio route instead of `f6`. |
-| `bt-audio` | Use Bluetooth audio instead of USB. |
-| `aa-volume-off` | Disable software media-volume adjustment. |
-| `prompts-off` | Disable prompts over other car audio sources. |
-| `radio-keys` | Opt into the F07 radio-panel skip map. Not yet verified on this fork; an existing `mfl.map` takes precedence. |
-| `video.fps` | Set the video ACK rate limit (0–60; default 20, 0 disables the limit). |
-| `video.gate.off` | Disable decoder-paced video ACKs; the rate limit still applies. |
-| `video.trailing-aud` | Experimental: send an early H.264 frame separator on the stock video path. Host parser only; no confirmed head-unit latency improvement. |
-| `video.drop-idr` | Experimental: request a fresh keyframe after a video queue drop by briefly cycling phone video focus. Off by default; not yet car-tested. |
-| `tls-allow-date-errors` | Allow expired or not-yet-valid phone certificates; other certificate checks remain enforced. |
-| `incident-logging` | Enable bounded persistent incident snapshots and event logs. |
-| `extended-log-history` | Keep bounded service-run records in `history/` and boot-log history starting at the next head-unit boot. |
-
-Baseline logs and restart snapshots are enabled without these switches. Logs can contain phone and vehicle details;
-review them before sharing. More options and the test checklist are in [CAR-TEST-aa-dev.md](CAR-TEST-aa-dev.md).
-`usb-events.txt` captures recent USB controller messages around session transitions seen by the log watcher.
-It can include unrelated bus events and can miss very short sessions.
-
-For a bug report, use **Save diagnostic logs** in the installer and attach the ZIP to an
-[issue](../../issues/new?template=bug_report.md). Include the car model, build year, NBT software level and phone model.
+See the [configuration switches](CAR-TEST-aa-dev.md#configuration-switches) for audio, video, controls and optional log
+history. For a [bug report](../../issues/new?template=bug_report.md), use **Save diagnostic logs** in the installer.
+Review the ZIP for private details before sharing it with your car model, build year, NBT software level and phone model.
 
 ## Development
 
-Vehicle binaries are built in a QNX 6.5.0 VM. Start with [development](docs/DEVELOPMENT.md),
-[build and debug commands](docs/WORKFLOW.md), and [contributing](CONTRIBUTING.md). The
-[open toolchain](toolchain/README.md) is experimental and not the supported vehicle deployment path.
-
-Technical notes: [video](docs/HW-VIDEO-PATH.md), [cluster](docs/CLUSTER-HUDTERMINAL.md),
-[Android Auto](docs/ANDROID-AUTO.md), and [audio](docs/AA-AUDIO-PLAN.md).
+Start with the [build guide](docs/DEVELOPMENT.md) and [debug workflow](docs/WORKFLOW.md). See the
+[source map](src/README.md) and [contributing guide](CONTRIBUTING.md).
 
 ## Credits and license
 
 This fork brings together the original [JayJay3071/nbt-android-auto](https://github.com/JayJay3071/nbt-android-auto)
 and the [valinet](https://github.com/valinet/nbt-android-auto) and
-[adityadroid](https://github.com/adityadroid/nbt-android-auto) forks. Parts of the Android Auto core and controller
-code come from [NBT-AAD](https://github.com/Sq00ky/Supra-iDrive6-Android-Auto) by nanaisu.
+[adityadroid](https://github.com/adityadroid/nbt-android-auto) forks.
 
 Licensed under [PolyForm Noncommercial 1.0.0](LICENSE): noncommercial use only. Third-party notices are in
 [NOTICE.md](NOTICE.md).
 
-Required Notice: Copyright (c) 2026 nanaisu - NBT-AAD (https://github.com/Sq00ky/Supra-iDrive6-Android-Auto)
-
 ## Disclaimer
 
-This unofficial hobby project is not affiliated with BMW AG, Google LLC or Harman. BMW, iDrive and Android Auto are
-trademarks of their respective owners.
-
-You modify your head unit at your own risk. There is no warranty; the authors are not liable for damage or warranty
-claims. Experiments have crashed and restarted the head unit, and limited parked testing does not establish safety.
-Follow local traffic laws and do not operate the phone or system in a way that distracts you while driving.
+This unofficial project is not affiliated with BMW AG, Google LLC or Harman. BMW, iDrive and Android Auto are
+trademarks of their respective owners. You modify your head unit at your own risk, without warranty; the authors are
+not liable for damage or warranty claims. Experiments have crashed the head unit. Parked testing does not establish
+safety. Follow local traffic laws and avoid distractions while driving.
