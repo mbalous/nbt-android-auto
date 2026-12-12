@@ -14,6 +14,17 @@ destination arrows without flicker, and that native BMW guidance still
 takes priority. On a 6WB, confirm that the normal lane, street, distance
 and media-title rendering is unchanged.
 
+### Host-only KOMBI track-list fixtures
+
+The steering-wheel track list is separate from this guidance renderer. On
+FBlock `0xCA`, `C02` describes the previous/title/next rows, `C03` sets
+the focused row and `C01` identifies the media list. The title uses UTF-16BE
+with a 25-code-unit limit. `scripts/test_host.py` includes byte-level fixtures
+for these packets, based on
+[Valinet's protocol observations](https://github.com/valinet/nbt-aacp/commit/baf0061e3ce4).
+No track-list packets are sent by the product and steering-wheel behavior
+is unchanged.
+
 Historical session executable names in this document have been normalized to the current name.
 
 ## Key Findings
