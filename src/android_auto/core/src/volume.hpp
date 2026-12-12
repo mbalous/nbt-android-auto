@@ -11,14 +11,10 @@
 // anything at or below -40 as silence in practice). A dB-linear curve is what makes the slider feel even; a
 // linear-amplitude curve spends most of the travel doing nothing audible.
 
-#include <stdint.h>
-#include <stdio.h>
-
 namespace nbt {
 
 const int kVolumeMinPct = 0;
 const int kVolumeMaxPct = 100;
-const int kVolumeStepPct = 5;      // one notch / one key press
 const int kVolumeRangeDb = 40;     // 100 % -> 0 dB, 0 % -> -40 dB
 
 inline int volumeClampPct(int pct) {
@@ -51,12 +47,6 @@ inline float volumePctToGain(int pct) {
     return volumeDbToGain(volumePctToDb(pct));
 }
 
-
-// "VOL 65" style label for logs and (later) the OSD.
-inline void volumeLabel(int pct, char* buf, size_t n) {
-    pct = volumeClampPct(pct);
-    snprintf(buf, n, "%d%%", pct);
-}
 
 } // namespace nbt
 

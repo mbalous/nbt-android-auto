@@ -24,7 +24,6 @@ public:
     const char* lastError() const { return error_; }
     bool peerVerificationFailed() const;
     bool peerNotYetValidWithBadClock(time_t now) const;
-    size_t pendingOut() const;
 private:
     struct State;
     State* state_;

@@ -458,6 +458,7 @@ int main() {
     // Reuse the SAME session object after both failed and fully authenticated sessions.
     for (unsigned scenario = 0; scenario < 4; ++scenario) {
         setenv("NBT_SDR_DROP", scenario == 0 ? "2,4" : "none", 1);
+        setenv("NBT_AA_BROWSE", scenario == 1 ? "1" : "0", 1);
         peer* server = (peer*)calloc(1, sizeof(peer));
         peer* carrier = (peer*)calloc(1, sizeof(peer));
         require(server && carrier, "allocate phone");
@@ -473,6 +474,10 @@ int main() {
         require((channels & secondary) == (scenario == 0 ? 0u : secondary),
                 "secondary display and input endpoints are advertised together");
         require(channels & (1u << nbt::AA_CH_MAIN_INPUT), "main input remains advertised");
+        require(channels & (1u << nbt::AA_CH_MICROPHONE), "microphone remains advertised");
+        require(!(channels & (1u << 18)), "unattached car local media is not advertised");
+        require(((channels >> nbt::AA_CH_MEDIA_BROWSER) & 1u) == (scenario == 1 ? 1u : 0u),
+                "media browser probe is advertised only when enabled");
         wait_ready(ready, scenario + 1);
         if (scenario == 0) {
             send_encrypted(fd, server, carrier, 0, msg(5));
@@ -505,6 +510,28 @@ int main() {
             require(phone_calls.count == 2 && phone_calls.active == 1 && !phone_calls.in_call,
                     "phone status dispatched without AV response");
             pthread_mutex_unlock(&phone_calls.mutex);
+
+            const Bytes sensor_ok = {0x80, 0x02, 0x08, 0x00};
+            const unsigned ack_only_sensors[] = {1, 2, 3, 7, 8};
+            for (unsigned i = 0; i < sizeof(ack_only_sensors) / sizeof(ack_only_sensors[0]); ++i) {
+                const Bytes request = {0x80, 0x01, 0x08, static_cast<uint8_t>(ack_only_sensors[i])};
+                send_encrypted(fd, server, carrier, 1, request);
+                require(receive_encrypted(fd, server, 1) == sensor_ok, "unfed car sensor is acknowledged");
+            }
+            const Bytes mic_open = {0x80, 0x05, 0x08, 0x01};
+            const Bytes mic_ok = {0x80, 0x06, 0x08, 0x00, 0x10, 0x00};
+            send_encrypted(fd, server, carrier, nbt::AA_CH_MICROPHONE, mic_open);
+            require(receive_encrypted(fd, server, nbt::AA_CH_MICROPHONE) == mic_ok,
+                    "microphone open is acknowledged without sending PCM");
+            const Bytes mic_close = {0x80, 0x05, 0x08, 0x00};
+            send_encrypted(fd, server, carrier, nbt::AA_CH_MICROPHONE, mic_close);
+            const Bytes gps_start = {0x80, 0x01, 0x08, 21};
+            const Bytes gps_empty = {0x80, 0x03, 0xaa, 0x01, 0x02, 0x08, 0x00};
+            send_encrypted(fd, server, carrier, 1, gps_start);
+            require(receive_encrypted(fd, server, 1) == sensor_ok, "satellite sensor start acknowledged");
+            require(receive_encrypted(fd, server, 1) == gps_empty, "initial satellite count is zero");
+            require(receive_encrypted(fd, server, 1) == gps_empty, "zero satellite count repeats");
+
             send_encrypted(fd, server, carrier, 0, msg(15));
             require(message(receive_encrypted(fd, server, 0)) == 16, "clean ByeBye response");
         } else if (scenario == 1) {
@@ -520,6 +547,7 @@ int main() {
         release(server); free(carrier);
     }
     unsetenv("NBT_SDR_DROP");
+    unsetenv("NBT_AA_BROWSE");
     require(audio_calls == 1, "only authenticated PCM delivered");
     puts("AA_PROTOCOL_SIMULATOR_OK handshakes=4 discovery=4 PCM=1 phone-status ping bye tamper repeated-auth plaintext-rejection reconnect");
     test_video_flow();

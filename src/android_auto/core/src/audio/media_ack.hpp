@@ -116,7 +116,6 @@ public:
     }
 
     size_t pending() const { return q_.size(); }
-    uint64_t oldestNs() const { return q_.empty() ? 0 : q_.front().t; }
 
     // Statistics. *_iv = since resetInterval() (the periodic stats line), the others since resetTotals() (session).
     uint32_t acked() const { return acked_; }

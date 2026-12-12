@@ -88,7 +88,6 @@ public:
     // After a grant timeout: no new build before now + backoff_ms. clearBackoff() at session end.
     void backoff(uint64_t now) { backoff_until_ms_ = now + cfg_.backoff_ms; }
     void clearBackoff() { backoff_until_ms_ = 0; }
-    uint64_t backoffUntil() const { return backoff_until_ms_; }
 
     // Once per mixer block. active = a stream is started or audio is queued. last_sound_ms = the last block with
     // sound; last_media_ms = the last block with AA media sound or an open media stream (0 = none this session).
@@ -107,12 +106,6 @@ public:
     bool mediaRecent(uint64_t now, uint64_t last_media_ms) const {
         const uint64_t media_hold = mediaHoldMs();
         return last_media_ms && (media_hold == 0 || now - last_media_ms < media_hold);
-    }
-
-    // The source is built or being built for AA media (media_open: the media stream is started). A nav prompt then
-    // stays in the mix: under the nav prompt focus the car mutes this source with the media on it.
-    bool carriesMedia(uint64_t now, bool media_open, uint64_t last_media_ms) const {
-        return (state_ == BUILDING || state_ == ROUTED) && (media_open || mediaRecent(now, last_media_ms));
     }
 
 private:

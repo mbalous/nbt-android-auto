@@ -175,7 +175,6 @@ bool AACryptor::peerNotYetValidWithBadClock(time_t now) const {
            mbedtls_ssl_get_verify_result(&state_->ssl) == MBEDTLS_X509_BADCERT_FUTURE;
 }
 bool AACryptor::isHandshakeComplete() const { return state_ && state_->complete && !state_->failed; }
-size_t AACryptor::pendingOut() const { return state_ ? state_->output.size() : 0; }
 bool AACryptor::feed(const uint8_t* data, size_t n) {
     if (!state_ || state_->failed || (!data && n)) return false;
     if (n > kQueueLimit - (state_->input.size() - state_->consumed))

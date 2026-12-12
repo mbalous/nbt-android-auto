@@ -68,18 +68,6 @@ inline std::string trim(const char* s) {
     return r;
 }
 
-inline bool ieq(const std::string& a, const char* b) {
-    size_t n = strlen(b);
-    if (a.size() != n) return false;
-    for (size_t i = 0; i < n; ++i) {
-        char x = a[i], y = b[i];
-        if (x >= 'A' && x <= 'Z') x = (char)(x - 'A' + 'a');
-        if (y >= 'A' && y <= 'Z') y = (char)(y - 'A' + 'a');
-        if (x != y) return false;
-    }
-    return true;
-}
-
 // Manufacturer string or logo file name -> CarMake, -1 if unknown.
 inline int makeFromText(const std::string& s0) {
     std::string s;
@@ -276,30 +264,10 @@ inline int canvasColsShown() {
     if (vidNative()) return c.screenW;
     return videoFitHeight() ? c.screenW * videoCanvasHeight() / c.screenH : videoCanvasWidth();
 }
-inline int mmrDstWidth() {
-    if (vidNative()) return videoCanvasWidth();
-    const CarConfig& c = carConfig();
-    return videoFitHeight() ? c.screenH * videoCanvasWidth() / videoCanvasHeight() : c.screenW;
-}
-inline int mmrDstHeight() {
-    if (vidNative()) return videoCanvasHeight();
-    const CarConfig& c = carConfig();
-    return videoFitHeight() ? c.screenH : videoCanvasHeight() * c.screenW / videoCanvasWidth();
-}
-// Panel pixels -> canvas pixels.
-inline double touchScale() {
-    if (vidNative()) return 1.0;
-    return videoFitHeight() ? (double)videoCanvasHeight() / carConfig().screenH
-                            : (double)videoCanvasWidth() / carConfig().screenW;
-}
 // MINI round central display = carplay.ini 1180_480 coding on a MINI. The round bezel covers about 40 px at each side
 // of the 1280x480 panel (MINI F60 tester 2026-10-28: NBT_VID_DPI=152 + NBT_VID_INSETS=0,240,40,40 fit, 60 was too much).
 inline bool miniRoundPanel(const CarConfig& c) { return c.make == MAKE_MINI && c.iniW == 1180 && c.iniH == 480; }
 inline bool miniRoundPanel() { return miniRoundPanel(carConfig()); }
-// Default touch x offset in canvas pixels (NBT_TOUCH_OX overrides). MINI F60 round display (1180_480 coding): touches
-// landed ~20-30 px right of the finger. -20 fixed it at 720p (tester, v1.8.35, 2026-10-29).
-// Scale that calibration for other canvases. Other cars keep a zero offset.
-inline double defaultTouchOffsetX(const CarConfig& c) { return miniRoundPanel(c) ? -20.0 * videoCanvasWidth() / 1280 : 0.0; }
 
 } // namespace nbt
 

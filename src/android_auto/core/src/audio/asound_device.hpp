@@ -17,14 +17,6 @@
 
 namespace nbt {
 
-// Unchanged from upstream (used by tests / config): the output rate to ask for.
-inline uint32_t pickDeviceRate(uint32_t want, uint32_t force, int min_rate, int max_rate) {
-    if (force) return force;
-    if (max_rate > 0 && ((int64_t)want > max_rate || (min_rate > 0 && (int64_t)want < min_rate)))
-        return (uint32_t)max_rate;
-    return want;
-}
-
 class AsoundDevice {
 public:
     static const uint32_t kChannels = 2;   // stereo, interleaved
@@ -32,10 +24,7 @@ public:
     AsoundDevice();
     ~AsoundDevice();
 
-    // Same signature as upstream. shim_path / pcm are ignored (A2I); want_rate / force_rate pick the rate (48000 unless
-    // forced); frag / frags are ignored (NBT_A2I_BUF / NBT_A2I_PACKAGES).
-    void configure(const char* shim_path, uint32_t want_rate, uint32_t force_rate, const char* pcm, int frag,
-                   int frags);
+    void configure(uint32_t want_rate, uint32_t force_rate);
     bool load();     // dlopen liba2i_client and look up its entry points (already loaded: true)
     void unload();
 

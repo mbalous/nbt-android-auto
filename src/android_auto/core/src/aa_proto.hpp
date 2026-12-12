@@ -140,37 +140,6 @@ inline bool pbFirst(const PbSpan& m, uint32_t num, PbField& out) {
     return false;
 }
 
-// Text check for a length-delimited field: valid UTF-8, no control characters except tab.
-inline bool pbLooksLikeText(const uint8_t* p, size_t n) {
-    if (!n) return false;
-    size_t i = 0;
-    while (i < n) {
-        uint8_t c = p[i];
-        if ((c < 0x20 && c != 9) || c == 0x7F) return false;
-        if (c < 0x80) { ++i; continue; }
-        size_t k = (c & 0xE0) == 0xC0 ? 2 : (c & 0xF0) == 0xE0 ? 3 : (c & 0xF8) == 0xF0 ? 4 : 0;
-        if (!k || i + k > n) return false;
-        for (size_t j = 1; j < k; ++j)
-            if ((p[i + j] & 0xC0) != 0x80) return false;
-        i += k;
-    }
-    return true;
-}
-
-// Sub-message at field num (length-delimited and not text), or an empty span.
-inline PbSpan pbMsg(const PbSpan& m, uint32_t num) {
-    PbField f;
-    if (!pbFirst(m, num, f) || f.wire != WIRE_LENGTH || pbLooksLikeText(f.data, f.len)) return PbSpan();
-    return PbSpan(f.data, f.len);
-}
-
-// String at field num; "" when absent or not text.
-inline std::string pbText(const PbSpan& m, uint32_t num) {
-    PbField f;
-    if (!pbFirst(m, num, f) || f.wire != WIRE_LENGTH || !pbLooksLikeText(f.data, f.len)) return std::string();
-    return std::string((const char*)f.data, f.len);
-}
-
 // Varint at field num.
 inline bool pbInt(const PbSpan& m, uint32_t num, int64_t& v) {
     PbField f;

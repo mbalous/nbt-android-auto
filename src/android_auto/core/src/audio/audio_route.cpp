@@ -15,17 +15,15 @@ namespace {
 struct RouteJob {
     std::string command;
     int retries;        // extra attempts after a non-zero exit (build requests only)
-    int delayMs;        // wait before running (connection snapshots)
-    int maxLines;       // output lines copied into the log
+    int delayMs;        // wait before the first build attempt
     AudioRoute::GrantedFn onGranted;   // build requests: called once audioconn exits 0
     void* user;
     AudioRoute::GrantedFn onDone;      // remove requests: called when the worker is finished (any outcome)
-    AudioRoute::RemovedFn onRemoved;   // the same, with whether audioconn ran
     void* doneUser;
     AudioRoute* owner;  // for cancellation (generation check)
     unsigned gen;       // owner's generation when the job was queued
     bool isBuild;       // holds the owner's single-flight build slot
-    RouteJob() : retries(0), delayMs(0), maxLines(20), onGranted(0), user(0), onDone(0), onRemoved(0), doneUser(0),
+    RouteJob() : retries(0), delayMs(0), onGranted(0), user(0), onDone(0), doneUser(0),
                  owner(0), gen(0), isBuild(false) {}
 };
 
@@ -106,7 +104,7 @@ double routeUpSec() {
     return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
 }
 
-int runOnce(const std::string& command, int maxLines = 20) {
+int runOnce(const std::string& command) {
     printf("[AudioRoute] [%9.3f] exec: %s\n", routeUpSec(), command.c_str());
     FILE* pipe = popen(command.c_str(), "r");
     if (!pipe) {
@@ -116,7 +114,7 @@ int runOnce(const std::string& command, int maxLines = 20) {
     char line[256];
     int lines = 0;
     while (fgets(line, sizeof(line), pipe)) {
-        if (lines >= maxLines) continue;   // drain the pipe, log only the first maxLines
+        if (lines >= 20) continue;   // drain the pipe, log only the first 20 lines
         size_t n = strlen(line);
         while (n > 0 && (line[n - 1] == '\n' || line[n - 1] == '\r')) line[--n] = '\0';
         if (n > 0) {
@@ -130,9 +128,9 @@ int runOnce(const std::string& command, int maxLines = 20) {
 }
 
 // One audioconn run in a free slot; -2 = not run (cancelled / no slot).
-int runGuarded(RouteJob* job, int maxLines) {
+int runGuarded(RouteJob* job) {
     if (!acquireExec(job)) return -2;
-    int status = runOnce(job->command, maxLines);
+    int status = runOnce(job->command);
     releaseExec();
     return status;
 }
@@ -144,7 +142,7 @@ void* routeWorker(void* arg) {
     int attempt = 0;
     if (job->delayMs > 0 && !sleepUnlessStale(job, job->delayMs)) cancelled = true;
     if (!cancelled) {
-        status = runGuarded(job, job->maxLines);
+        status = runGuarded(job);
         cancelled = (status == -2 && jobStale(job));
     }
     for (attempt = 1; !cancelled && status != 0 && attempt <= job->retries; ++attempt) {
@@ -152,7 +150,7 @@ void* routeWorker(void* arg) {
         printf("[AudioRoute] request failed: retry %d/%d in %d s\n", attempt, job->retries, d);
         fflush(stdout);
         if (!sleepUnlessStale(job, d * 1000)) { cancelled = true; break; }
-        status = runGuarded(job, 20);
+        status = runGuarded(job);
         if (status == -2 && jobStale(job)) cancelled = true;
     }
     if (cancelled) {
@@ -169,7 +167,6 @@ void* routeWorker(void* arg) {
     }
     if (job->isBuild && job->owner) job->owner->buildFinished(job->gen);
     if (job->onDone) job->onDone(job->doneUser);
-    if (job->onRemoved) job->onRemoved(job->doneUser, status >= 0);   // -2 not run, -1 could not start
     if (job->owner) job->owner->workerFinished();
     delete job;
     return NULL;
@@ -248,24 +245,19 @@ bool AudioRoute::configure() {
     return true;
 }
 
-bool AudioRoute::run(char op, uint32_t a, uint32_t b, bool two_args, GrantedFn onGranted, void* user, int delayMs,
-                     RemovedFn onRemoved, bool retry) {
-    if (path_.empty() || a == 0) return false;
+bool AudioRoute::run(char op, uint32_t conn_id, GrantedFn callback, void* user, int delayMs) {
+    if (path_.empty() || conn_id == 0) return false;
 
     char arg[96];
-    if (two_args) {
-        snprintf(arg, sizeof(arg), " -%c 0x%x 0x%x", op, static_cast<unsigned>(a), static_cast<unsigned>(b));
-    } else {
-        snprintf(arg, sizeof(arg), " -%c 0x%x", op, static_cast<unsigned>(a));
-    }
+    snprintf(arg, sizeof(arg), " -%c 0x%x", op, static_cast<unsigned>(conn_id));
 
     RouteJob* job = new RouteJob();
     job->command = path_ + arg + suffix_ + " 2>&1";
-    job->retries = (op == 'b' && retry) ? buildRetries() : 0;
+    job->retries = op == 'b' ? buildRetries() : 0;
     job->delayMs = delayMs > 0 ? delayMs : 0;
     job->owner = this;
     if (op == 'b') {
-        job->onGranted = onGranted;
+        job->onGranted = callback;
         job->user = user;
         pthread_mutex_lock(&lock_);
         job->gen = gen_;
@@ -287,25 +279,8 @@ bool AudioRoute::run(char op, uint32_t a, uint32_t b, bool two_args, GrantedFn o
         if (!spawn(job)) { if (owns) buildFinished(g); return false; }
         return true;
     }
-    job->onDone = onGranted;   // remove: completion callbacks (see remove(), removeFocus())
-    job->onRemoved = onRemoved;
+    job->onDone = callback;
     job->doneUser = user;
-    pthread_mutex_lock(&lock_);
-    job->gen = gen_;
-    pthread_mutex_unlock(&lock_);
-    return spawn(job);
-}
-
-// Read-only snapshot of the car's active audio connections (`audioconn -l`), e.g. while the Assistant
-// replies, to see whether the Bluetooth source is ducked or another (voice) connection is active.
-bool AudioRoute::listConnections(const char* tag, int delayMs) {
-    if (path_.empty()) return false;
-    printf("[AudioRoute] connection snapshot in %d ms (%s)\n", delayMs, tag ? tag : "");
-    RouteJob* job = new RouteJob();
-    job->command = path_ + " -l" + suffix_ + " 2>&1";
-    job->delayMs = delayMs;
-    job->maxLines = 40;
-    job->owner = this;
     pthread_mutex_lock(&lock_);
     job->gen = gen_;
     pthread_mutex_unlock(&lock_);
@@ -332,16 +307,10 @@ bool AudioRoute::spawn(void* p) {
 }
 
 bool AudioRoute::build(uint32_t conn_id, GrantedFn cb, void* user, int delayMs) {
-    return run('b', conn_id, 0, false, cb, user, delayMs);
+    return run('b', conn_id, cb, user, delayMs);
 }
 bool AudioRoute::remove(uint32_t conn_id, GrantedFn onDone, void* user) {
-    return run('r', conn_id, 0, false, onDone, user, 0);
-}
-bool AudioRoute::buildFocus(uint32_t src, uint32_t sink, GrantedFn cb, void* user, int delayMs, bool retry) {
-    return run('b', src, sink, true, cb, user, delayMs, 0, retry);
-}
-bool AudioRoute::removeFocus(uint32_t src, uint32_t sink, RemovedFn onDone, void* user) {
-    return run('r', src, sink, true, 0, user, 0, onDone);
+    return run('r', conn_id, onDone, user, 0);
 }
 
 } // namespace nbt

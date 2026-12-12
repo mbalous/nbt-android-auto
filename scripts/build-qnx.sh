@@ -32,7 +32,7 @@ ntox86-ld --version 2>&1 || echo "LD_VERSION_UNAVAILABLE"
 echo ABI_TOOLCHAIN_INFO_END
 TLSINC="-I$W/mbedtls-3.6.7/include"
 TLSLIBS="$W/mbedtls-3.6.7/library/libmbedtls.a $W/mbedtls-3.6.7/library/libmbedx509.a $W/mbedtls-3.6.7/library/libmbedcrypto.a"
-AAINC="$TLSINC -I$W/reference/src -I$W/reference/include"
+AAINC="$TLSINC -I$W/reference/src"
 mkdir -p $OUT
 
 echo "== Mbed TLS 3.6.7 static libraries (a few minutes)"
@@ -47,13 +47,15 @@ for c in aa_session aa_cryptor audio/audio_acks sdr_builder crash_handler; do
   $CXX $AAINC -c reference/src/$c.cpp -o core/`basename $c`.o
 done
 # browser audio mode (Android Auto sound over the AA connection, off unless the aa-audio mode file exists)
-for c in browser_audio asound_device audio_route mixer resampler drift config stream_rate pcm_ring playout speech_focus; do
+audio_objects=
+for c in browser_audio asound_device audio_route mixer resampler drift config stream_rate pcm_ring playout; do
   $CXX $AAINC -c reference/src/audio/$c.cpp -o core/audio_$c.o
+  audio_objects="$audio_objects core/audio_$c.o"
 done
 $CC -O1 -I$W/reference/src -c reference/src/audio/speex.c -o core/audio_speex.o   # vendored speexdsp resampler
 rm -f libnbt_aa_core.a
 ntox86-ar rcs libnbt_aa_core.a core/aa_session.o core/aa_cryptor.o core/audio_acks.o core/sdr_builder.o core/crash_handler.o \
-  core/audio_*.o
+  $audio_objects core/audio_speex.o
 
 echo "== nbt_android_auto (USB/AOA + TLS + Android Auto session)"
 cd $A

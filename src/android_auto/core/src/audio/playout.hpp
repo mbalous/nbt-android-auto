@@ -99,7 +99,6 @@ public:
     bool shouldWait(bool started, size_t avail_frames, size_t need_frames, uint32_t waited_ms, bool can_wait);
     // After the block's pull: a whole block clears the starved state.
     void onPulled(bool started, size_t got_frames, size_t need_frames);
-    bool starved() const { return starved_; }
     uint32_t timeouts() const { return timeouts_; }    // waits that ran out (the block was padded)
 
 private:
