@@ -63,6 +63,7 @@ def main():
             ("src/android_auto/knob/tests/test_most_send_state.cpp", [],
              ["-pthread", "-I", str(ROOT / "src/android_auto/knob/ref")]),
             ("src/android_auto/knob/tests/test_parking_video.cpp", [], []),
+            ("src/android_auto/knob/tests/test_cluster_model.cpp", [], []),
         ]
         for source, arguments, extra_flags in tests:
             executable = work / Path(source).stem

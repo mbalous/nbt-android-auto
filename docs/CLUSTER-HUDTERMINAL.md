@@ -1,4 +1,18 @@
-# Instrument Cluster (6WB) — Navigation Graphics over MOST `HUDTerminal`
+# Instrument Cluster — Navigation Graphics over MOST `HUDTerminal`
+
+## 6WA support
+
+`nbt_cluster` uses the 6WA drawing path when the cluster advertises
+`C03`–`C0A` and rejects the read-only size query for instance `0x17`.
+Otherwise it retains the 6WB path. `--6wa` and `--6wb` override autodetection
+for diagnostics. The 6WA displays a maneuver in alternating `0x05`/`0x06`
+buffers and distance and unit in `0x03` and `0x04`. The 6WB street, lane,
+and media-title graphics are not sent to 6WA.
+
+While parked, check that a 6WA displays distance and turn, roundabout and
+destination arrows without flicker, and that native BMW guidance still
+takes priority. On a 6WB, confirm that the normal lane, street, distance
+and media-title rendering is unchanged.
 
 Historical session executable names in this document have been normalized to the current name.
 
