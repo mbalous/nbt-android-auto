@@ -63,5 +63,21 @@ and the stock output-1 window classes. `nbt_hwvideo` manages the VideoApp connec
 the raw image pipe and sprite uploads. The decoder uses software decoding by default; the `hwdecode` opt-in
 increased latency in earlier vehicle testing.
 
+### Parking-camera handoff
+
+Reverse gear or active PDC bypasses the normal 400 ms hide delay. While either
+is active, Android Auto does not claim the shared video sink. When they clear,
+it waits for VideoApp to report a free or projection source, and for the
+Android Auto page to be in front. Empty or partially written CDS samples do
+not cancel a previously observed parking state.
+
+For parked testing, engage reverse twice, shift out of reverse while the
+parking view stays on, and open and close manual PDC. Verify that the camera
+and stock parking view stay visible and that projection returns only after
+they release control. Compare `CDS driving.gear` / `CDS sensors.PDCStatus` in
+the plugin log, the parking/source/show transitions in the hardware video log,
+and VideoApp's stream transitions in the system log. A focus return from iDrive
+is not itself evidence that projection reclaimed the sink.
+
 The merged build has had limited parked testing only. Incorrect VideoApp messages can disrupt the video chain;
 host or VM tests do not establish vehicle safety. See the [test checklist](../CAR-TEST-aa-dev.md).

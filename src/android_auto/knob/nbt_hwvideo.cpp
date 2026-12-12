@@ -19,6 +19,8 @@
 // usage: nbt_hwvideo [--rows N]      (N = content rows of the 800x480 phone canvas, default 300; 480 = whole frame)
 // Needs LD_LIBRARY_PATH=/opt/sys/lib:/lib:/usr/lib (DSI and WAL libraries).
 #include "most/client.hpp"
+#include "parking_video.hpp"
+#include <atomic>
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <signal.h>
@@ -104,7 +106,8 @@ void onInfo(uint32_t id, const uint8_t* p, uint32_t len, void*) {
 }
 // replies of VideoApp to OUR requests (dst = our device): ResultAck (op D) of BuildVideoConnection / StartVideo, errors
 // (op 9 ErrorAck, op F Error), and the CurrentVideoSource status we ask for every 5 s
-volatile int g_ack060 = 0, g_ackC01 = 0, g_err = 0, g_curSrc = -1;
+volatile int g_ack060 = 0, g_ackC01 = 0, g_err = 0;
+std::atomic<int> g_curSrc(-1);
 volatile unsigned g_myDev = 0;
 void onReply(const nbt::most::View& m, nbt::most::MsgClass, void*) {
     if (m.fblock != 0xD7 && m.fblock != 0xD8) return;
@@ -123,6 +126,21 @@ void dmShow(bool on, int height) {
         snprintf(s, sizeof(s), "s,800,%d", height); dm(s);
         dm("p,0,0"); dm("a,255"); dm("v,1");
     } else dm("v,0");
+}
+
+int carProperty(const char* path, const char* name) {
+    FILE* f = fopen(path, "r");
+    if (!f) return -1;
+    char text[80];
+    const bool complete = fgets(text, sizeof(text), f) && fgetc(f) == EOF;
+    fclose(f);
+    return complete ? parking_video::property(text, name) : -1;
+}
+
+bool parkingActive(parking_video::Parking& parking) {
+    parking.update(carProperty("/fs/ram3/nbt-aa-gear", "gear"),
+                   carProperty("/fs/ram3/nbt-aa-pdc", "PDCStatus"));
+    return parking.active();
 }
 }
 
@@ -171,98 +189,96 @@ int main(int argc, char** argv) {
     g_myDev = most.deviceId();
     unsigned h = 0x0101 + (unsigned)(getpid() & 0x3f) * 8;   // sender handles, a fresh pair for every attempt
     uint8_t b[8];
-    // Start, robust (car 2026-11-07: after an unclean session end the picture never came back until a reboot):
-    //   1. clear a connection a previous run may have left in VideoApp (StopVideo + RemoveVideoConnection, harmless
-    //      when there is none), 2. build + start, 3. no ResultAck for both within 1.5 s -> try again (3 attempts)
-    for (int attempt = 1; attempt <= 3 && !g_stop; ++attempt) {
-        be16(b, h); most.send(req(aD8, 0xD8, 0xC02, 0x6, b, 2)); usleep(250000);
-        be16(b, h); b[2] = 0x16; b[3] = 0x01; most.send(req(aD7, 0xD7, 0x061, 0x6, b, 4)); usleep(400000);
-        g_ack060 = g_ackC01 = 0; ++h;
-        be16(b, h); b[2] = 0x16; b[3] = 0x01; most.send(req(aD7, 0xD7, 0x060, 0x6, b, 4)); usleep(300000);
-        b[0] = 0x16; b[1] = 0; most.send(req(aD8, 0xD8, 0xC05, 0x0, b, 2)); usleep(150000);
-        be16(b, 0); be16(b + 2, 0); be16(b + 4, 800); be16(b + 6, 480); most.send(req(aD8, 0xD8, 0xC03, 0x0, b, 8)); usleep(150000);
-        be16(b, h); most.send(req(aD8, 0xD8, 0xC01, 0x6, b, 2));
-        for (int w = 0; w < 15 && !(g_ack060 && g_ackC01) && !g_stop; ++w) usleep(100000);
-        be16(b, (uint16_t)vp[0]); be16(b + 2, (uint16_t)vp[1]); be16(b + 4, (uint16_t)vp[2]); be16(b + 6, (uint16_t)vp[3]); most.send(req(aD8, 0xD8, 0xC04, 0x0, b, 8));
-        printf("[hw] start attempt %d: build %s, StartVideo %s\n", attempt, g_ack060 ? "ok" : "NO ACK", g_ackC01 ? "ok" : "NO ACK");
-        if (g_ack060 && g_ackC01) break;
-        ++h;
-        usleep(2000000);
-    }
-    // No acknowledgement at all after three attempts: VideoApp did not take the connection, the page would stay black
-    // ("connected" but no picture). Leave cleanly; native_service starts nbt_hwvideo again a little later.
-    if (!g_stop && !g_ack060 && !g_ackC01) {
-        printf("[hw] VideoApp never acknowledged the video connection: giving up (native_service retries)\n");
-        dmShow(false, height);
-        if (g_hmi && g_blankHmi) g_setv(g_hmi, kHmiWindow, 1);
-        fflush(stdout);
-        _exit(5);
-    }
-    printf("[hw] video connection requested (rows %d -> DisplayManager 800x%d, viewport %d,%d,%d,%d)\n", rows, height,
-           vp[0], vp[1], vp[2], vp[3]);
-    // apply display settings repeatedly during the first 12 s (the Cinemo window and the WAL video window appear only
-    // when the decoder renders and the capture runs), then whenever the Android Auto page appears or disappears
-    const long long t0 = nowMs();
-    int shown = -1;
-    long long nextApply = t0 + 1000, hiddenSince = 0, nextSrcCheck = t0 + 8000, nextPoll = t0 + 8000, lastShown = 0;
-    long long preemptedSince = 0;
-    int preemptedBy = 0;                                 // video source that took the sink from us (reverse camera, ...)
+    parking_video::Parking parking;
+    parking_video::Visibility visibility;
+    const auto querySource = [&]() { most.send(req(aD8, 0xD8, 0xC05, 0x1, b, 0)); };
+    const auto canAcquire = [&]() {
+        const int src = g_curSrc.load();
+        return !g_stop && !parkingActive(parking) && src >= 0 && !parking_video::foreignSource(src) &&
+               access("/fs/ram3/nbt-aa-hidden", F_OK) != 0;
+    };
+    const auto settle = [&](long long ms, bool waitForAck) {
+        const long long deadline = nowMs() + ms;
+        while (canAcquire()) {
+            if ((waitForAck && g_ack060 && g_ackC01) || nowMs() >= deadline) return true;
+            usleep(20000);
+        }
+        return false;
+    };
+    const auto acquire = [&]() {
+        if (!canAcquire()) return false;
+        const unsigned handle = ++h;
+        g_ack060 = g_ackC01 = 0;
+        be16(b, handle); b[2] = 0x16; b[3] = 0x01;
+        most.send(req(aD7, 0xD7, 0x060, 0x6, b, 4));
+        if (!settle(300, false)) return false;
+        b[0] = 0x16; b[1] = 0;
+        most.send(req(aD8, 0xD8, 0xC05, 0x0, b, 2));
+        querySource();
+        if (!settle(150, false)) return false;
+        be16(b, 0); be16(b + 2, 0); be16(b + 4, 800); be16(b + 6, 480);
+        most.send(req(aD8, 0xD8, 0xC03, 0x0, b, 8));
+        if (!settle(150, false)) return false;
+        be16(b, handle);
+        most.send(req(aD8, 0xD8, 0xC01, 0x6, b, 2));
+        if (!settle(1500, true)) return false;
+        if (!g_ack060 && !g_ackC01) {
+            printf("[hw] no VideoApp acknowledgement for handle %u\n", handle);
+            return false;
+        }
+        be16(b, (uint16_t)vp[0]); be16(b + 2, (uint16_t)vp[1]);
+        be16(b + 4, (uint16_t)vp[2]); be16(b + 6, (uint16_t)vp[3]);
+        most.send(req(aD8, 0xD8, 0xC04, 0x0, b, 8));
+        return true;
+    };
+    bool shown = false, connected = false, wasParking = false;
+    long long nextPoll = 0, nextTry = 0, nextApply = 0, refreshUntil = 0;
+    int lastSource = -1;
     unlink("/fs/ram3/nbt-aa-preempted");
     while (!g_stop) {
         const long long t = nowMs();
-        // hide only when the page has been away for 400 ms (BACK / side panels are put right back by the plugin)
-        bool visible = access("/fs/ram3/nbt-aa-hidden", F_OK) != 0;
-        if (visible) hiddenSince = 0;
-        else if (!hiddenSince) hiddenSince = t;
-        if (!visible && shown == 1 && t - hiddenSince < 400) visible = true;
-        if (shown == 1) lastShown = t;
-        // Reverse gear (user report 2026-11-19): the rear-view camera takes VideoApp's sink and the HMI leaves the
-        // Android Auto page; after the camera the HMI did not come back to it. The sink source is now read every second
-        // also while the page is hidden: a source that took over within 3 s of our picture being in front is remembered
-        // for diagnostics. PDCStatus controls the actual return after the parking view closes.
-        if (!visible && t >= nextPoll) {
-            nextPoll = t + 1000;
-            const int src = g_curSrc;
-            if (src > 0 && src != 0x16 && !preemptedBy && t - lastShown < 3000) {
-                preemptedBy = src; preemptedSince = t;
-                printf("[hw] video source 0x%02X took the screen from Android Auto (camera?): resume when it goes\n", src);
+        const bool page = access("/fs/ram3/nbt-aa-hidden", F_OK) != 0;
+        const bool parked = parkingActive(parking);
+        if (parked != wasParking) {
+            printf("[hw] parking %s (gear=%d pdc=%d, Android Auto page=%d)\n",
+                   parked ? "priority" : "released; waiting for VideoApp source", parking.gear, parking.pdc, page);
+            if (!parked) {
+                g_curSrc.store(-1);
+                nextPoll = 0;
+            }
+            wasParking = parked;
+        }
+        const int src = g_curSrc.load();
+        const bool foreign = parking_video::foreignSource(src);
+        if (src != lastSource) {
+            printf("[hw] VideoApp source %d -> %d (parking=%d)\n", lastSource, src, parked);
+            if (foreign) {
                 FILE* f = fopen("/fs/ram3/nbt-aa-preempted", "w");
                 if (f) { fprintf(f, "%d\n", src); fclose(f); }
-            } else if (preemptedBy && src >= 0 && src != preemptedBy) {
-                // log only: the camera source can go while the parking view is still on screen (creeping forward after
-                // R -> D). The HMI plugin brings Android Auto back on the parking assistant's end (CDS PDCStatus 2).
-                printf("[hw] video source 0x%02X gone (now 0x%02X) after %lld ms (resume is left to the plugin's PDC end)\n",
-                       preemptedBy, src, t - preemptedSince);
-                preemptedBy = 0;
-                unlink("/fs/ram3/nbt-aa-preempted");
-            } else if (preemptedBy && t - preemptedSince > 600000) {
-                preemptedBy = 0;                         // 10 minutes: that was no reverse manoeuvre
-                unlink("/fs/ram3/nbt-aa-preempted");
-            }
-            most.send(req(aD8, 0xD8, 0xC05, 0x1, b, 0)); // Get CurrentVideoSource (answer -> g_curSrc)
+            } else if (src >= 0) unlink("/fs/ram3/nbt-aa-preempted");
+            lastSource = src;
         }
-        if (visible && preemptedBy) { preemptedBy = 0; unlink("/fs/ram3/nbt-aa-preempted"); }
-        if (visible && t >= nextSrcCheck) {
-            nextSrcCheck = t + 5000;
-            if (g_curSrc >= 0 && g_curSrc != 0x16) {
-                printf("[hw] VideoSink source is 0x%02X, not ours: starting the video connection again\n", g_curSrc);
-                g_curSrc = -1;
-                be16(b, ++h); b[2] = 0x16; b[3] = 0x01; most.send(req(aD7, 0xD7, 0x060, 0x6, b, 4)); usleep(300000);
-                b[0] = 0x16; b[1] = 0; most.send(req(aD8, 0xD8, 0xC05, 0x0, b, 2)); usleep(150000);
-                be16(b, h); most.send(req(aD8, 0xD8, 0xC01, 0x6, b, 2)); usleep(500000);
-                be16(b, (uint16_t)vp[0]); be16(b + 2, (uint16_t)vp[1]); be16(b + 4, (uint16_t)vp[2]); be16(b + 6, (uint16_t)vp[3]); most.send(req(aD8, 0xD8, 0xC04, 0x0, b, 8));
-                shown = -1;                                  // re-apply DisplayManager and WAL settings
-            }
-            most.send(req(aD8, 0xD8, 0xC05, 0x1, b, 0));     // Get CurrentVideoSource (answer -> g_curSrc)
+        if (t >= nextPoll) {
+            nextPoll = t + (parked || src != parking_video::kProjectionSource ? 250 : 1000);
+            querySource();
         }
-        if ((int)visible != shown || (t - t0 < 12000 && t >= nextApply)) {
-            if ((int)visible != shown) printf("[hw] %s\n", visible ? "show (Android Auto page)" : "hide (iDrive page)");
+        if (foreign || src == 0) connected = false;
+        const bool visible = visibility.show(t, page, shown, parked || foreign || src < 0 || !connected);
+        if (visible != shown || (visible && t < refreshUntil && t >= nextApply)) {
+            if (visible != shown) printf("[hw] %s (page=%d, parking=%d, source=%d)\n",
+                                        visible ? "show" : "hide", page, parked, src);
             dmShow(visible, height);
-            walShow(visible);
+            if (!foreign) walShow(visible);
+            else if (g_hmi && g_blankHmi) g_setv(g_hmi, kHmiWindow, 1);
             shown = visible;
             nextApply = t + 2000;
         }
-        usleep(100000);
+        if (!connected && !parked && canAcquire() && t >= nextTry) {
+            connected = acquire();
+            if (connected) refreshUntil = nowMs() + 12000;
+            nextTry = nowMs() + 2000;
+        }
+        usleep(20000);
     }
     // stop sequence
     unlink("/fs/ram3/nbt-aa-preempted");
