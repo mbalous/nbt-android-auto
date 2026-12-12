@@ -85,7 +85,6 @@ class TlsExecutableTests(unittest.TestCase):
             executable = work / "test_session_protocol"
             subprocess.run([os.environ.get("CXX", "c++"), "-std=gnu++0x", "-Wall", "-Wextra", "-pthread",
                             "-I", str(self.mbedtls / "include"), "-I", str(reference_src),
-                            "-I", str(work / "reference/include"),
                             str(ROOT / "src/android_auto/test_session_protocol.cpp"),
                             *[str(reference_src / name) for name in sources], *self.libs, "-o", str(executable)],
                            check=True, timeout=120)

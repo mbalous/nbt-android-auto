@@ -59,9 +59,6 @@ public:
     void setTrimPpm(int32_t ppm);
     int32_t trimPpm() const { return trim_ppm_; }
 
-    bool passthrough() const { return passthrough_; }
-    uint32_t srcRate() const { return src_rate_; }
-    uint32_t dstRate() const { return dst_rate_; }
 
 private:
     PcmResampler(const PcmResampler&);

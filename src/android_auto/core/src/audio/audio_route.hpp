@@ -12,17 +12,6 @@
 //
 //     audioconn -b 0x<connId>     (build)       audioconn -r 0x<connId>   (remove)
 //
-// Two forms exist (from `audioconn` usage):
-//     -b|-r <connId>        direct ConnectionMaster build/remove. Observed to
-//                           FAIL ("CMCommand error in execution") for CarPlay
-//                           connections on the car.
-//     -b|-r <src> <snk>     requestFocus/releaseFocus over the AudioManagement
-//                           DSI interface (no SourceActivity sent). This is the
-//                           HMI-style path and the default here.
-// <src>/<snk> are the eSRC/eSNK codes shown in `audioconn -l`:
-//     0xb9 eSRC_A4A_CARPLAY_ENT_MEDIA   0xba eSRC_A4A_CARPLAY_INT_MIX
-//     0xb0 eSRC_CARPLAY_ENT             0xb3 eSRC_CARPLAY_NAV     sink 0x1 = SPEAKERS
-//
 // Commands run on a detached worker thread so they can never stall the
 // protocol thread. Environment overrides:
 //     NBT_AUDIOCONN         path to audioconn
@@ -55,17 +44,8 @@ public:
     // audioconn at all).
     bool build(uint32_t conn_id, GrantedFn onGranted = 0, void* user = 0, int delayMs = 0);
     // onDone(user) runs on the worker thread once the remove is over, whatever its outcome (also when it was
-    // cancelled or found no free audioconn slot). Not called when remove() / removeFocus() returns false.
+    // cancelled or found no free audioconn slot). Not called when remove() returns false.
     bool remove(uint32_t conn_id, GrantedFn onDone = 0, void* user = 0);
-    // retry = false: one attempt only, no NBT_AUDIOCONN_RETRIES.
-    bool buildFocus(uint32_t src, uint32_t sink, GrantedFn onGranted = 0, void* user = 0, int delayMs = 0,
-                    bool retry = true);
-    // ran = audioconn ran (any exit status); false = cancelled, no free slot, or it could not be started.
-    typedef void (*RemovedFn)(void* user, bool ran);
-    bool removeFocus(uint32_t src, uint32_t sink, RemovedFn onDone = 0, void* user = 0);
-    // Read-only `audioconn -l` after delayMs, logged as "[AudioRoute]   | ..." (40 lines max).
-    bool listConnections(const char* tag, int delayMs);
-
     // Session ended: every queued / sleeping / retrying job of this route stops before its next audioconn run
     // (an audioconn already running finishes). Jobs queued afterwards (e.g. a release) are not affected.
     void cancelPending();
@@ -80,8 +60,7 @@ private:
     AudioRoute(const AudioRoute&);
     AudioRoute& operator=(const AudioRoute&);
 
-    bool run(char op, uint32_t a, uint32_t b, bool two_args, GrantedFn onGranted, void* user, int delayMs,
-             RemovedFn onRemoved = 0, bool retry = true);
+    bool run(char op, uint32_t conn_id, GrantedFn callback, void* user, int delayMs);
     bool spawn(void* job);
 
     std::string path_;

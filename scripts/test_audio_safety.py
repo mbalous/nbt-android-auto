@@ -49,12 +49,11 @@ class AudioSafetyTests(unittest.TestCase):
         cls.browser_patches = cls.root / "browser_patches"
         run(["c++", "-std=c++11", "-Wall", "-Wextra",
              "-I" + str(audio.parent), "-I" + str(ref_src),
-             "-I" + str(CORE / "include"),
              str(audio / "browser_audio.cpp"), str(audio / "audio_route.cpp"),
              str(ref_audio / "mixer.cpp"), str(ref_audio / "drift.cpp"),
              str(ref_audio / "pcm_ring.cpp"), str(ref_audio / "resampler.cpp"),
              str(ref_audio / "stream_rate.cpp"), str(ref_audio / "playout.cpp"),
-             str(audio / "config.cpp"), str(ref_audio / "speech_focus.cpp"), str(speex_obj),
+             str(audio / "config.cpp"), str(speex_obj),
              str(SOURCE / "tests/test_browser_audio_patches.cpp"),
              "-pthread", "-o", str(cls.browser_patches)])
         fake = cls.root / "fake_a2i.c"

@@ -76,8 +76,6 @@ public:
     int32_t update(double err_ms, uint64_t now_ms);
     int32_t ppm() const;
     double integral() const { return integ_; }   // ppm: the phone's clock error once settled
-    double kp() const { return kp_; }
-    double ki() const { return ki_; }
 
 private:
     DriftPiConfig cfg_;

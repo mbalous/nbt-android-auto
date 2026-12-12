@@ -77,7 +77,7 @@ def main():
     (out / "abi-inputs.json").write_text(json.dumps(inputs, indent=2, sort_keys=True) + "\n")
     tls = "mbedtls-3.6.7/library"
     libs = "%s/libmbedtls.a %s/libmbedx509.a %s/libmbedcrypto.a" % (tls, tls, tls)
-    include = "-Imbedtls-3.6.7/include -Ireference/src -Ireference/include"
+    include = "-Imbedtls-3.6.7/include -Ireference/src"
     open_command = ("set -eu; cd /repo/build/%s/work; PROGRAMS=nbt_android_auto sh build-open.sh; "
                     "i486-pc-nto-qnx6.5.0-g++ -O1 -Wall -D_QNX_SOURCE -std=gnu++0x %s "
                     "src/android_auto/test_session_protocol.cpp libnbt_aa_core.a %s "

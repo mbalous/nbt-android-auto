@@ -423,8 +423,7 @@ ProtoWriter encode(const VendorExtensionService& s) {
 ProtoWriter encode(const AaChannel& c) {
     enum {
         F_ID = 1, F_SENSOR_SOURCE = 2, F_MEDIA_SINK = 3, F_INPUT_SOURCE = 4, F_MICROPHONE = 5, F_BLUETOOTH = 6,
-        F_NAV_STATUS = 8, F_MEDIA_PLAYBACK = 9, F_PHONE_STATUS = 10, F_MEDIA_BROWSER = 11, F_VENDOR_EXTENSION = 12,
-        F_LOCAL_MEDIA = 16
+        F_NAV_STATUS = 8, F_MEDIA_PLAYBACK = 9, F_PHONE_STATUS = 10, F_MEDIA_BROWSER = 11, F_VENDOR_EXTENSION = 12
     };
     enum { F_BLUETOOTH_ADDRESS = 1 };
     ProtoWriter w;
@@ -440,7 +439,6 @@ ProtoWriter encode(const AaChannel& c) {
     case AaChannel::PHONE_STATUS:     w.message(F_PHONE_STATUS, ProtoWriter()); break;
     case AaChannel::MEDIA_BROWSER:    w.message(F_MEDIA_BROWSER, ProtoWriter()); break;
     case AaChannel::VENDOR_EXTENSION: w.message(F_VENDOR_EXTENSION, encode(c.vendorExtension)); break;
-    case AaChannel::LOCAL_MEDIA:      w.message(F_LOCAL_MEDIA, ProtoWriter()); break;
     case AaChannel::BLUETOOTH: {
         ProtoWriter bluetooth;
         bluetooth.string(F_BLUETOOTH_ADDRESS, c.bluetoothAddress);
@@ -567,7 +565,7 @@ bool configureDriverPosition(ServiceDiscovery& m) {
     return m.driverPosition != was;
 }
 
-ServiceDiscovery sessionManifest(const SdrIdentity& id, bool radioTileUp) {
+ServiceDiscovery sessionManifest(const SdrIdentity& id) {
     ServiceDiscovery m = referenceManifest(id);
     configureDriverPosition(m);
     configureSensors(m);
@@ -575,22 +573,10 @@ ServiceDiscovery sessionManifest(const SdrIdentity& id, bool radioTileUp) {
     configureRailHide(m);
     configureTouchScreen(m);
     dropSdrChannels(m);
-#ifdef NBT_CLUSTER_VIDEO
-    // Both G30 PiP destinations show the same phone-rendered secondary display.
-    // Request larger map labels before encoding so the full frame still fits.
-    AaChannel* cluster = findChannel(m, AA_CH_CLUSTER_VIDEO);
-    if (cluster) {
-        const int dpi = int(envRange("NBT_PIP_MAP_DPI", 200, 120, 320));
-        cluster->videoSink.config.dpi = dpi;
-        cluster->videoSink.config.realDensity = dpi;
-        printf("[SDR] secondary map display_id=%d dpi=%d\n", cluster->videoSink.displayId, dpi);
-    }
-#endif
     retypeGuidanceSink(m);
     addSystemAudioSink(m);
     limitGuidanceOffers(m);
     addMediaBrowserProbe(m);
-    addRadioTile(m, radioTileUp);
     return m;
 }
 
@@ -606,13 +592,6 @@ int addMediaBrowserProbe(ServiceDiscovery& manifest) {
     manifest.channels.push_back(AaChannel(AA_CH_MEDIA_BROWSER, AaChannel::MEDIA_BROWSER));
     printf("[SDR] channel %u: media browser probe (NBT_AA_BROWSE=1), empty config - every message on it is logged\n",
            (unsigned)AA_CH_MEDIA_BROWSER);
-    return 1;
-}
-
-int addRadioTile(ServiceDiscovery& m, bool on) {
-    if (!on || findChannel(m, AA_CH_LOCAL_MEDIA)) return 0;
-    m.channels.push_back(AaChannel(AA_CH_LOCAL_MEDIA, AaChannel::LOCAL_MEDIA));
-    printf("[SDR] channel %u: car local media (radio tile), empty config\n", (unsigned)AA_CH_LOCAL_MEDIA);
     return 1;
 }
 
@@ -908,7 +887,7 @@ bool configureRailHide(ServiceDiscovery& m) {
 }
 
 // Touchscreen geometry the phone is told about: the whole video canvas, hidden rows included (PR #66), so 1280x720 at
-// 720p (the DHU declares 1280x480) and 800x480 at 480p; the forwarder maps panel pixels onto it (touchScale()).
+// 720p (the DHU declares 1280x480) and 800x480 at 480p.
 // NBT_TOUCH_CFG_H overrides the height.
 bool configureTouchScreen(ServiceDiscovery& m) {
     int w = videoCanvasWidth(), h = videoCanvasHeight();

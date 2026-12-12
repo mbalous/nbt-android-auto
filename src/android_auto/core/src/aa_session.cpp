@@ -3,28 +3,19 @@
 #include <time.h>
 #include <fcntl.h>
 #include "nbt_env.hpp"
-#include "log_privacy.hpp"
 #include "sdr_builder.hpp"
 #include "crash_handler.hpp"
 #include <sys/select.h>
 #include <sys/time.h>
 #include <stdlib.h>
 #include "aa_session.hpp"
-#ifdef NBT_CLUSTER_VIDEO
-#include "cluster/video/bridge.hpp"
-#endif
 #include "aa_manifest.hpp"
 #include "aa_control_msgs.hpp"
 #include "aa_phone_status.hpp"
 #include "aa_proto.hpp"
-#include "aa_frames.hpp"
 #include "audio/aa_media_msgs.hpp"
 #include "audio/config.hpp"
-#include "radio/aa_local_media.hpp"
-#include "radio/radio_tap.hpp"
-#include "radio/wall_time.hpp"
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <errno.h>
 #include <unistd.h>
@@ -39,7 +30,6 @@ static double monoS() {
     return ts.tv_sec + ts.tv_nsec / 1e9;
 }
 
-// The clock of LocationFix::rx_ms.
 static uint32_t monoMs() {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
@@ -50,8 +40,6 @@ AASession::AASession()
     : client_fd_(-1),
       running_(0),
       thread_(0),
-      disconnect_cb_(NULL),
-      disconnect_user_data_(NULL),
       ready_cb_(NULL),
       ready_user_data_(NULL),
       setup_stage_cb_(NULL),
@@ -85,53 +73,22 @@ AASession::AASession()
     night_state_ = -1;
     night_started_ = false;
     pending_night_ = false;
-    have_fix_ = false;
-    location_started_ = false;
-    pending_location_ = false;
-    location_sent_ = 0;
-    memset(&car_satellites_, 0, sizeof(car_satellites_));
-    have_satellites_ = false;
     satellites_started_ = false;
     satellites_sent_ = 0;
     satellites_last_ms_ = 0;
-    satellites_last_used_ = 0;
-    memset(&car_speed_, 0, sizeof(car_speed_));
-    have_speed_ = false;
-    speed_started_ = false;
-    pending_speed_ = false;
-    speed_sent_ = 0;
-    speed_last_ms_ = 0;
-    speed_last_zero_ = false;
     last_rx_ms_ = 0;
     pending_bye_ = false;
     pending_bye_reason_ = AA_BYE_REASON_QUIT;
-    car_bearing_e6_ = 0;
-    have_compass_ = false;
-    compass_started_ = false;
-    pending_compass_ = false;
-    compass_sent_ = 0;
-    compass_last_ms_ = 0;
     focus_cb_ = NULL;
     focus_user_data_ = NULL;
-    mic_cb_ = NULL;
-    mic_user_data_ = NULL;
     nav_cb_ = NULL;
     nav_user_data_ = NULL;
     media_cb_ = NULL;
     media_user_data_ = NULL;
     phone_cb_ = NULL;
     phone_user_data_ = NULL;
-    mic_open_ = false;
-    mic_sent_ = 0;
     audio_frames_[0] = audio_frames_[1] = audio_frames_[2] = 0;
     aa_minor_ = 6;
-    radio_tap_ = NULL;
-    radio_open_ = radio_armed_ = radio_pending_ = radio_holding_ = false;
-    radio_hold_until_ = 0;
-    phone_media_state_ = 0xFFFFFFFFu;
-    // Touch events are optional. The wake pipe is not: the knob, the microphone, and video
-    // focus are delivered through it, including when NBT_TOUCH_FWD=0.
-    touch_fwd_ = nbt::envFlag("NBT_TOUCH_FWD") != 0;
     wake_pipe_[0] = wake_pipe_[1] = -1;
     if (pipe(wake_pipe_) == 0) {
         fcntl(wake_pipe_[1], F_SETFL, fcntl(wake_pipe_[1], F_GETFL, 0) | O_NONBLOCK);
@@ -148,11 +105,6 @@ AASession::~AASession() {
     if (wake_pipe_[0] >= 0) close(wake_pipe_[0]);
     if (wake_pipe_[1] >= 0) close(wake_pipe_[1]);
     pthread_mutex_destroy(&lifecycle_mutex_);
-}
-
-void AASession::setDisconnectCallback(SessionEndedCallback cb, void* user_data) {
-    disconnect_cb_ = cb;
-    disconnect_user_data_ = user_data;
 }
 
 void AASession::setSetupTimeoutMs(uint32_t timeout_ms) {
@@ -196,7 +148,7 @@ void AASession::setVideoFocusCallback(VideoFocusCallback cb, void* user_data) {
 }
 
 void AASession::postVideoFocus(bool projected) {
-    if (wake_pipe_[1] < 0) { printf("[AASession] video focus %s not sent (no wake pipe: NBT_TOUCH_FWD=0)\n", projected ? "PROJECTED" : "NATIVE"); return; }
+    if (wake_pipe_[1] < 0) { printf("[AASession] video focus %s not sent (no wake pipe)\n", projected ? "PROJECTED" : "NATIVE"); return; }
     pthread_mutex_lock(&touch_mutex_);
     pending_focus_ = projected ? 1 : 2;
     pthread_mutex_unlock(&touch_mutex_);
@@ -220,85 +172,6 @@ void AASession::postNightMode(bool night) {
     }
 }
 
-void AASession::postCarLocation(const LocationFix& fix) {
-    pthread_mutex_lock(&touch_mutex_);
-    car_fix_ = fix;
-    have_fix_ = true;
-    if (location_started_) pending_location_ = true;
-    bool wake = pending_location_;
-    pthread_mutex_unlock(&touch_mutex_);
-    if (wake && wake_pipe_[1] >= 0) {
-        char b = 1;
-        ssize_t w = write(wake_pipe_[1], &b, 1);
-        (void)w;
-    }
-}
-
-void AASession::postCarSatellites(const SatelliteStatus& status) {
-    pthread_mutex_lock(&touch_mutex_);
-    car_satellites_ = status;
-    have_satellites_ = true;
-    pthread_mutex_unlock(&touch_mutex_);
-}
-
-void AASession::postCarCompass(int32_t bearing_e6) {
-    pthread_mutex_lock(&touch_mutex_);
-    car_bearing_e6_ = bearing_e6;
-    have_compass_ = true;
-    if (compass_started_) pending_compass_ = true;
-    bool wake = pending_compass_;
-    pthread_mutex_unlock(&touch_mutex_);
-    if (wake) wakeSessionThread();
-}
-
-void AASession::postCarSpeed(const CarSpeedSample& speed) {
-    pthread_mutex_lock(&touch_mutex_);
-    car_speed_ = speed;
-    have_speed_ = true;
-    if (speed_started_) pending_speed_ = true;
-    bool wake = pending_speed_;
-    pthread_mutex_unlock(&touch_mutex_);
-    if (wake) wakeSessionThread();
-}
-
-void AASession::postCarState(CarState& state, int value) {
-    pthread_mutex_lock(&touch_mutex_);
-    state.value = value;
-    state.have = true;
-    if (state.started) state.pending = true;
-    bool wake = state.pending;
-    pthread_mutex_unlock(&touch_mutex_);
-    if (wake) wakeSessionThread();
-}
-
-void AASession::postCarGear(int aaGear) { postCarState(gear_, aaGear); }
-
-void AASession::postCarParkingBrake(bool on) { postCarState(parking_brake_, on ? 1 : 0); }
-
-void AASession::startCarState(CarState& state) {
-    pthread_mutex_lock(&touch_mutex_);
-    state.started = true;
-    state.pending = false;      // the event that goes with the start carries the newest
-    pthread_mutex_unlock(&touch_mutex_);
-}
-
-void AASession::resetCarState(CarState& state) {
-    state.started = false;
-    state.pending = false;
-    state.sent = 0;
-}
-
-bool AASession::takeCarStatePending(CarState& state) {
-    const bool due = state.pending && state.started;
-    state.pending = false;
-    return due;
-}
-
-void AASession::setMicRequestCallback(MicRequestCallback cb, void* user_data) {
-    mic_cb_ = cb;
-    mic_user_data_ = user_data;
-}
-
 void AASession::setNavStatusCallback(NavStatusCallback cb, void* user_data) {
     nav_cb_ = cb;
     nav_user_data_ = user_data;
@@ -314,73 +187,12 @@ void AASession::setPhoneCallCallback(PhoneCallCallback cb, void* user_data) {
     phone_user_data_ = user_data;
 }
 
-bool AASession::micOpen() {
-    pthread_mutex_lock(&touch_mutex_);
-    bool o = mic_open_;
-    pthread_mutex_unlock(&touch_mutex_);
-    return o;
-}
-
-void AASession::postMicData(const uint8_t* pcm, size_t len) {
-    if (!pcm || len == 0 || len > 8192) return;
-    pthread_mutex_lock(&touch_mutex_);
-    bool ok = mic_open_ && mic_queue_.size() < 64;   // ~1 s of 16 ms chunks; older audio is useless to the Assistant
-    if (ok) mic_queue_.push_back(std::vector<uint8_t>(pcm, pcm + len));
-    pthread_mutex_unlock(&touch_mutex_);
-    if (ok && wake_pipe_[1] >= 0) {
-        char b = 1;
-        ssize_t w = write(wake_pipe_[1], &b, 1);
-        (void)w;
-    }
-}
-
 // AVInputOpenResponse 0x8006 {session=1, value=2 (0 = OK)} (aasdk / openauto).
 bool AASession::sendMicOpenResponse(uint8_t channel) {
     uint8_t plain[6] = { 0x80, 0x06, 0x08, 0x00, 0x10, 0x00 };
     std::vector<uint8_t> enc;
     if (!cryptor_.encrypt(plain, sizeof(plain), enc)) return false;
     return sendFrame(channel, 0x0B, &enc[0], enc.size());
-}
-
-// One encrypted message; above kAaMaxFramePayload it goes out as FIRST/MIDDLE/LAST fragments, each encrypted alone.
-bool AASession::sendChannelMessage(uint8_t channel, const std::vector<uint8_t>& plain) {
-    if (plain.empty()) return false;
-    std::vector<AaFragment> parts = aaSplit(plain.size(), kAaMaxFramePayload);
-    std::vector<uint8_t> enc;
-    for (size_t i = 0; i < parts.size(); ++i) {
-        const uint8_t flags = (uint8_t)(kAaFrameEncrypted | parts[i].type);
-        bool ok = cryptor_.encrypt(&plain[parts[i].offset], parts[i].length, enc);
-        if (ok && parts[i].type == kAaFrameFirst) {
-            std::vector<uint8_t> frame = aaFrameHeader(channel, flags, (uint16_t)enc.size(), (uint32_t)plain.size());
-            frame.insert(frame.end(), enc.begin(), enc.end());
-            ok = sendAll(&frame[0], frame.size());
-        } else if (ok) {
-            ok = sendFrame(channel, flags, &enc[0], enc.size());
-        }
-        if (!ok) {
-            printf("[AASession] ch %u: message of %u bytes not sent (fragment %u of %u failed)\n", (unsigned)channel,
-                   (unsigned)plain.size(), (unsigned)i + 1, (unsigned)parts.size());
-            return false;
-        }
-    }
-    return true;
-}
-
-// AV_MEDIA_WITH_TIMESTAMP_INDICATION 0x0000: 8-byte big-endian timestamp (us, monotonic) + PCM, on ch 14.
-bool AASession::sendMicFrame(const std::vector<uint8_t>& pcm) {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    uint64_t us = (uint64_t)ts.tv_sec * 1000000ULL + (uint64_t)(ts.tv_nsec / 1000);
-    std::vector<uint8_t>& msg = mic_message_scratch_;
-    msg.clear();
-    msg.reserve(pcm.size() + 10);
-    msg.push_back(0x00);
-    msg.push_back(0x00);
-    for (int i = 7; i >= 0; --i) msg.push_back((uint8_t)((us >> (i * 8)) & 0xFF));
-    msg.insert(msg.end(), pcm.begin(), pcm.end());
-    std::vector<uint8_t> enc;
-    if (!cryptor_.encrypt(&msg[0], msg.size(), enc)) return false;
-    return sendFrame(14, 0x0B, &enc[0], enc.size());
 }
 
 // ---- Deferred audio acks and underflow reports (browser audio mode, audio/audio_acks.hpp) ----------------------------
@@ -428,10 +240,6 @@ void AASession::drainAcks() {
         if (forced) printf("[AASession] video frame unreported for 15 s: forcing ack\n");
         sendAvMediaAck(6);
     }
-#ifdef NBT_CLUSTER_VIDEO
-    idriver_cluster_tick(this);
-    idriver_cluster_drain_acks(this);
-#endif
 }
 
 void AASession::setUnderflowReports(bool on) { acks_.setUnderflowReports(on); }
@@ -467,14 +275,6 @@ void AASession::setRunning(bool v) {
     pthread_mutex_unlock(&fd_mutex_);
 }
 
-bool AASession::exchangeRunningOff() {
-    pthread_mutex_lock(&fd_mutex_);
-    bool was = (running_ != 0);
-    running_ = 0;
-    pthread_mutex_unlock(&fd_mutex_);
-    return was;
-}
-
 void AASession::wakeSession() {
     pthread_mutex_lock(&fd_mutex_);
     if (client_fd_ >= 0) {
@@ -499,9 +299,6 @@ bool AASession::start(int client_fd) {
 
     // Tear down any previous session first (phone reconnected before we noticed it left, or
     // the previous one ended on its own and was never reaped): wake it, then join.
-    // Clearing the flag before the join makes finishSession skip its callback, so a session
-    // that was still running is cleaned up here. A session that already ended has already run it.
-    bool live = isRunning();
     setRunning(false);
     wakeSession();
     if (thread_) {
@@ -509,7 +306,6 @@ bool AASession::start(int client_fd) {
         thread_ = 0;
     }
     releaseSocket();   // normally already done by the session thread; harmless if not
-    if (live && disconnect_cb_) disconnect_cb_(disconnect_user_data_);
 
     pthread_mutex_lock(&fd_mutex_);
     client_fd_ = client_fd;
@@ -522,36 +318,15 @@ bool AASession::start(int client_fd) {
     sps_pps_cache_.clear();
     pthread_mutex_lock(&touch_mutex_);
     input_ready_ = false;
-    touch_queue_.clear();
     key_queue_.clear();
     pending_focus_ = 0;
     night_started_ = false;
     pending_night_ = false;
-    location_started_ = false;
-    pending_location_ = false;
-    speed_started_ = false;
-    pending_speed_ = false;
-    resetCarState(gear_);
-    resetCarState(parking_brake_);
     pending_bye_ = false;
     pending_bye_reason_ = AA_BYE_REASON_QUIT;
-    compass_started_ = false;
-    pending_compass_ = false;
-    mic_open_ = false;
-    mic_queue_.clear();
-    radio_armed_ = false;
-    radio_pending_ = false;
     pthread_mutex_unlock(&touch_mutex_);
-    radio_open_ = false;
-    phone_media_state_ = 0xFFFFFFFFu;
-    mic_sent_ = 0;
-    location_sent_ = 0;
     satellites_started_ = false;
     satellites_sent_ = 0;
-    compass_sent_ = 0;
-    compass_last_ms_ = 0;
-    speed_sent_ = 0;
-    speed_last_zero_ = false;
     media_frames_ = 0;
     rx_seq_next_ = 0;
     rx_seq_known_ = false;
@@ -749,7 +524,7 @@ bool AASession::readExact(uint8_t* buffer, size_t length, uint32_t deadline_ms) 
             if (woke) {
                 char junk[64];
                 while (read(wake_pipe_[0], junk, sizeof(junk)) > 0) { }
-                drainTouch();
+                drainWakeEvents();
             }
             if (r == 0 || woke) drainPeriodic();
             if (!readable) continue;
@@ -765,22 +540,6 @@ bool AASession::readExact(uint8_t* buffer, size_t length, uint32_t deadline_ms) 
     }
     if (total != length) end_reason_ = kEndCancelled;
     return total == length;
-}
-
-void AASession::postTouchEvent(const TouchEventOut& ev) {
-    if (!touch_fwd_) return;
-    pthread_mutex_lock(&touch_mutex_);
-    if (!input_ready_) { pthread_mutex_unlock(&touch_mutex_); return; }
-    // Coalesce consecutive moves: only the newest positions matter.
-    if (ev.action == 2 && !touch_queue_.empty() && touch_queue_.back().action == 2) {
-        touch_queue_.back() = ev;
-    } else if (touch_queue_.size() < 256) {
-        touch_queue_.push_back(ev);
-    }
-    pthread_mutex_unlock(&touch_mutex_);
-    char b = 1;
-    ssize_t w = write(wake_pipe_[1], &b, 1);
-    (void)w;
 }
 
 static void putVar(std::vector<uint8_t>& o, uint64_t v) { proto::putVarint(o, v); }
@@ -850,57 +609,17 @@ bool AASession::sendKeyEvent(const KeyOut& k) {
     return sendFrame(7, 0x0B, &enc[0], enc.size());
 }
 
-// InputEventIndication (0x8001) on the touchscreen input channel:
-//   {1: timestamp(us), 3: TouchEvent{1 (repeated): Pointer{1:x 2:y 3:pointer_id}, 2: action_index, 3: action}}
-bool AASession::sendTouchEvent(const TouchEventOut& ev) {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    uint64_t us = (uint64_t)ts.tv_sec * 1000000ULL + (uint64_t)(ts.tv_nsec / 1000);
-
-    std::vector<uint8_t> te;
-    for (int i = 0; i < ev.n; ++i) {
-        std::vector<uint8_t> ptr;
-        ptr.push_back(0x08); putVar(ptr, (uint32_t)ev.p[i].x);
-        ptr.push_back(0x10); putVar(ptr, (uint32_t)ev.p[i].y);
-        ptr.push_back(0x18); putVar(ptr, (uint32_t)ev.p[i].id);
-        te.push_back(0x0A); putVar(te, ptr.size());
-        te.insert(te.end(), ptr.begin(), ptr.end());
-    }
-    te.push_back(0x10); putVar(te, (uint32_t)ev.index);    // action_index
-    te.push_back(0x18); putVar(te, (uint32_t)ev.action);
-    std::vector<uint8_t> msg;
-    msg.push_back(0x80); msg.push_back(0x01);          // InputEventIndication
-    msg.push_back(0x08); putVar(msg, us);
-    msg.push_back(0x1A); putVar(msg, te.size());
-    msg.insert(msg.end(), te.begin(), te.end());
-    std::vector<uint8_t> enc;
-    if (!cryptor_.encrypt(&msg[0], msg.size(), enc)) return false;
-    return sendFrame(7, 0x0B, &enc[0], enc.size());
-}
-
-void AASession::drainTouch() {
-    std::vector<TouchEventOut> work;
+void AASession::drainWakeEvents() {
     std::vector<KeyOut> keys;
     pthread_mutex_lock(&touch_mutex_);
-    work.swap(touch_queue_);
     keys.swap(key_queue_);
     int focus = pending_focus_;
     pending_focus_ = 0;
     bool night = pending_night_ && night_started_;
     pending_night_ = false;
-    bool location = pending_location_ && location_started_;
-    pending_location_ = false;
-    bool speed = pending_speed_ && speed_started_;
-    pending_speed_ = false;
-    bool gear = takeCarStatePending(gear_);
-    bool parking_brake = takeCarStatePending(parking_brake_);
     bool bye = pending_bye_;
     const int bye_reason = pending_bye_reason_;
     pending_bye_ = false;
-    bool compass = pending_compass_ && compass_started_;
-    pending_compass_ = false;
-    std::vector<std::vector<uint8_t> > mic;
-    mic.swap(mic_queue_);
     pthread_mutex_unlock(&touch_mutex_);
     if (bye) {   // nothing queued matters any more
         printf("[AASession] >>> ByeByeRequest (reason %d%s) to the phone: %s\n", bye_reason,
@@ -908,16 +627,7 @@ void AASession::drainTouch() {
                sendByeRequest(bye_reason) ? "sent" : "not sent");
         return;
     }
-    for (size_t i = 0; i < mic.size(); ++i) {
-        if (!sendMicFrame(mic[i])) { printf("[AASession] mic -> phone: SEND FAILED\n"); break; }
-        if ((mic_sent_++ % 250) == 0) printf("[AASession] mic -> phone: %u chunks sent (%u bytes each)\n", mic_sent_, (unsigned)mic[i].size());
-    }
     if (night && !sendSensorEvent(10)) printf("[AASession] NIGHT_MODE event: SEND FAILED\n");
-    if (location && !sendSensorEvent(1)) printf("[AASession] LOCATION event: SEND FAILED\n");
-    if (compass && !sendSensorEvent(2)) printf("[AASession] COMPASS event: SEND FAILED\n");
-    if (speed && !sendSensorEvent(3)) printf("[AASession] CAR_SPEED event: SEND FAILED\n");
-    if (gear && !sendSensorEvent(8)) printf("[AASession] GEAR event: SEND FAILED\n");
-    if (parking_brake && !sendSensorEvent(7)) printf("[AASession] PARKING_BRAKE event: SEND FAILED\n");
     if (focus) {
         bool ok = sendVideoFocusIndication(6, focus == 1, true);
         printf("[AASession] video focus -> phone: %s (unrequested) %s\n", focus == 1 ? "FOCUSED/projected" : "UNFOCUSED/native", ok ? "sent" : "SEND FAILED");
@@ -928,17 +638,6 @@ void AASession::drainTouch() {
             printf("[AASession] rotary -> phone: key=%u delta=%d (%s)\n", keys[i].keycode, keys[i].delta, ok ? "sent" : "SEND FAILED");
         else
             printf("[AASession] key -> phone: key=%u %s (%s)\n", keys[i].keycode, keys[i].down ? "down" : "up", ok ? "sent" : "SEND FAILED");
-        if (!ok) return;
-    }
-    static int logged = 0;
-    for (size_t i = 0; i < work.size(); ++i) {
-        bool ok = sendTouchEvent(work[i]);
-        if (work[i].action != 2 || logged < 40) {
-            if (work[i].action == 2) ++logged;
-            printf("[AASession] touch -> phone: action=%d idx=%d n=%d first=(%d,%d) (%s)\n",
-                   work[i].action, work[i].index, work[i].n,
-                   work[i].n ? work[i].p[0].x : -1, work[i].n ? work[i].p[0].y : -1, ok ? "sent" : "SEND FAILED");
-        }
         if (!ok) break;
     }
 }
@@ -1012,9 +711,7 @@ bool AASession::sendServiceDiscoveryResponse() {
     printf("[AASession] ServiceDiscovery identity: %s %s %s (BT channel: %s)\n",
            ident.carMake.c_str(), ident.carModel.c_str(), ident.carYear.c_str(),
            ident.btAdapterAddress.empty() ? "none" : ident.btAdapterAddress.c_str());
-    // Channel 18 only when the radio tile is really attached (main.cpp sets the tap after RadioTap::attach()): a tap
-    // that failed to attach would offer the phone a service that never sends.
-    const ServiceDiscovery manifest = sessionManifest(ident, radioTap() != NULL);
+    const ServiceDiscovery manifest = sessionManifest(ident);
     const std::vector<uint8_t> sdr = serializeManifest(manifest);
     std::vector<uint8_t> plain_sdr;
     plain_sdr.push_back(0x00);
@@ -1042,25 +739,12 @@ bool AASession::sendServiceDiscoveryResponse() {
     return false;
 }
 
-bool AASession::sendChannelOpenRequest(uint8_t channel_id) {
-    uint8_t plain[4] = { 0x00, 0x07, 0x10, channel_id };
-    std::vector<uint8_t> enc;
-    if (cryptor_.encrypt(plain, sizeof(plain), enc)) {
-        printf("[AASession] >>> Sent ChannelOpenRequest for Channel %u!\n", channel_id);
-        return sendFrame(0x00, 0x0B, &enc[0], enc.size());
-    }
-    return false;
-}
-
 bool AASession::sendAvSetupResponse(uint8_t channel) {
     // AVChannelSetupResponse: media_status=OK(2), max_unacked=10, configs[0]=0. Audio sinks get NBT_AA_MAX_UNACKED
     // (default 10, 4..64; at most 64 keeps it a one-byte varint): with deferred acks it is how far the phone may run
     // ahead.
     uint8_t window = isAaAudioSinkChannel(channel) ? (uint8_t)acks_.maxUnacked()
                      : channel == 6 ? (uint8_t)video_window_ : 10;
-#ifdef NBT_CLUSTER_VIDEO
-    if(channel==2 && idriver_cluster_ack_window())window=idriver_cluster_ack_window();
-#endif
     uint8_t plain[8] = { 0x80, 0x03, 0x08, 0x02, 0x10, window, 0x18, 0x00 };
     std::vector<uint8_t> enc;
     if (cryptor_.encrypt(plain, sizeof(plain), enc)) {
@@ -1110,10 +794,8 @@ bool AASession::sendAudioFocusResponse(uint8_t focus_state) {
 // ---- Sensor channel (AA channel 1) -------------------------------------------
 // Wire layout (aasdk): SensorStartRequest 0x8001 {sensor_type=1 varint, min_period=2},
 // SensorStartResponse 0x8002 {status=1}, SensorEventIndication 0x8003 with repeated
-// LocationData location_data=1 (aa_sensor_msg.hpp), NightMode night_mode=10 {is_night=1} and
-// DrivingStatus driving_status=13 {status=1}.
-// LocationData location_data=1, CompassData compass_data=2, CarSpeedData car_speed=3, ParkingBrakeData parking_brake=7,
-// GearData gear=8 and GpsSatelliteData gps_satellite=21 are built in aa_sensor_msg.hpp.
+// NightMode night_mode=10 {is_night=1}, DrivingStatus driving_status=13 {status=1},
+// and GpsSatelliteData gps_satellite=21 {used=1}.
 // Env: NBT_NIGHT_MODE (0/1, default 0), NBT_DRIVING_STATUS (0=unrestricted, default 0).
 using proto::pbFirstVarint;
 
@@ -1129,23 +811,6 @@ static bool pbSensorPeriod(const std::vector<uint8_t>& d, size_t off, int64_t& o
 
 bool AASession::sendSensorStartResponse(uint8_t channel, bool ok) {
     uint8_t plain[4] = { 0x80, 0x02, 0x08, (uint8_t)(ok ? 0x00 : 0x01) };
-    std::vector<uint8_t> enc;
-    if (cryptor_.encrypt(plain, sizeof(plain), enc)) {
-        return sendFrame(channel, 0x0B, &enc[0], enc.size());
-    }
-    return false;
-}
-
-// ---- Bluetooth channel (AA channel 15) ---------------------------------------------------------------------------
-// Call audio never runs over Android Auto: it is Bluetooth HFP between the phone and the car (HUIG 1.3, "Setting Up
-// Bluetooth"). The channel exists so the phone learns the car's adapter (BluetoothPairingRequest -> our
-// BluetoothPairingResponse) and then connects HFP to it. Wire layout (HUIG, aasdk, open-android-auto):
-//   request 0x8001 {phone_address = 1 string, pairing_method = 2 enum, phone_name = 3 string}  (phone -> HU)
-//   response 0x8002 {status = 1 int32 (0 = OK), already_paired = 2 bool}                       (HU -> phone)
-// With already_paired the phone skips pairing and connects HFP when both sides hold the link key, which is the case
-// for every phone that was ever paired with the car (the normal state on this head unit).
-bool AASession::sendBluetoothPairingResponse(uint8_t channel, bool alreadyPaired) {
-    uint8_t plain[6] = { 0x80, 0x02, 0x08, 0x00, 0x10, (uint8_t)(alreadyPaired ? 0x01 : 0x00) };
     std::vector<uint8_t> enc;
     if (cryptor_.encrypt(plain, sizeof(plain), enc)) {
         return sendFrame(channel, 0x0B, &enc[0], enc.size());
@@ -1175,81 +840,16 @@ bool AASession::sendSensorEvent(uint32_t sensor_type) {
         uint8_t st = e ? (uint8_t)atoi(e) : 0;
         plain.push_back(0x6A); plain.push_back(0x02); plain.push_back(0x08); plain.push_back(st);
         printf("[AASession] >>> Sensor DRIVING_STATUS event (status=%u)\n", st);
-    } else if (sensor_type == 1) { // LOCATION: the newest position (postCarLocation)
-        pthread_mutex_lock(&touch_mutex_);
-        bool have = have_fix_;
-        LocationFix f = car_fix_;
-        pthread_mutex_unlock(&touch_mutex_);
-        if (!have || !locationFresh(f, monoMs())) {
-            printf("[AASession] >>> Sensor LOCATION: no recent car GPS fix (sent when one arrives)\n");
-            return true;
-        }
-        buildLocationEvent(f, plain);
-        if (location_sent_++ % 60 == 0)
-            printf("[AASession] >>> Sensor LOCATION event #%u (%s, accuracy %.1f m, speed %.2f m/s%s, bearing %.1f%s, "
-                   "altitude %.1f m%s)\n",
-                   location_sent_, nbt::logPosition(f.lat_e7, f.lon_e7).c_str(), f.accuracy_e3 / 1000.0, f.speed_e3 / 1000.0,
-                   f.has_speed ? "" : " not sent", f.bearing_e6 / 1e6, f.has_bearing ? "" : " not sent",
-                   f.altitude_e2 / 100.0, f.has_altitude ? "" : " not sent");
-    } else if (sensor_type == 2) { // COMPASS: the newest heading (postCarCompass)
-        pthread_mutex_lock(&touch_mutex_);
-        bool have = have_compass_;
-        int32_t bearing_e6 = car_bearing_e6_;
-        pthread_mutex_unlock(&touch_mutex_);
-        if (!have) {
-            printf("[AASession] >>> Sensor COMPASS: no heading from the car yet (sent when one arrives)\n");
-            return true;
-        }
-        buildCompassEvent(bearing_e6, plain);
+    } else if (sensor_type == 21) { // GPS_SATELLITE: zero satellites without a car GPS feed
+        proto::ProtoWriter satellites;
+        satellites.unsignedInteger(1, 0);
+        proto::ProtoWriter event(0x8003);
+        event.message(21, satellites);
+        plain = event.bytes();
         // Set before sending: a failing send must not run again on every pass of the session loop.
-        compass_last_ms_ = monoMs();
-        if (compass_sent_++ % 60 == 0)
-            printf("[AASession] >>> Sensor COMPASS event #%u (bearing %.1f)\n", compass_sent_, bearing_e6 / 1e6);
-    } else if (sensor_type == 21) { // GPS_SATELLITE: the newest count (postCarSatellites), 0 with nothing recent
-        const uint32_t now = monoMs();
-        pthread_mutex_lock(&touch_mutex_);
-        bool have = have_satellites_;
-        SatelliteStatus s = car_satellites_;
-        pthread_mutex_unlock(&touch_mutex_);
-        uint32_t used = satellitesUsedNow(have, s, now);
-        buildSatelliteEvent(used, plain);
-        // Set before sending: a failing send must not run again on every pass of the session loop.
-        satellites_last_ms_ = now;
-        if (satellites_sent_++ % 60 == 0 || used != satellites_last_used_)
-            printf("[AASession] >>> Sensor GPS_SATELLITE event #%u (used=%u)\n", satellites_sent_, used);
-        satellites_last_used_ = used;
-    } else if (sensor_type == 3) { // CAR_SPEED: the newest wheel speed (postCarSpeed)
-        const uint32_t now = monoMs();
-        pthread_mutex_lock(&touch_mutex_);
-        bool have = have_speed_;
-        CarSpeedSample s = car_speed_;
-        pthread_mutex_unlock(&touch_mutex_);
-        if (!have || !carSpeedSendable(s, now)) {
-            printf("[AASession] >>> Sensor CAR_SPEED: no recent wheel speed (sent when one arrives)\n");
-            speed_last_zero_ = false;
-            return true;
-        }
-        buildCarSpeedEvent(s.speed_e3, plain);
-        // Set before sending: a failing send must not run again on every pass of the session loop.
-        speed_last_ms_ = now;
-        speed_last_zero_ = s.speed_e3 == 0;
-        if (speed_sent_++ % 60 == 0)
-            printf("[AASession] >>> Sensor CAR_SPEED event #%u (%.2f m/s)\n", speed_sent_, s.speed_e3 / 1000.0);
-    } else if (sensor_type == 8 || sensor_type == 7) { // GEAR, PARKING_BRAKE: the newest state (postCarGear, postCarParkingBrake)
-        CarState& state = sensor_type == 8 ? gear_ : parking_brake_;
-        const char* name = sensor_type == 8 ? "GEAR" : "PARKING_BRAKE";
-        pthread_mutex_lock(&touch_mutex_);
-        bool have = state.have;
-        int value = state.value;
-        pthread_mutex_unlock(&touch_mutex_);
-        if (!have) {
-            printf("[AASession] >>> Sensor %s: nothing from the car yet (sent when it reports)\n", name);
-            return true;
-        }
-        if (sensor_type == 8) buildGearEvent(value, plain);
-        else buildParkingBrakeEvent(value != 0, plain);
-        // Only on a change or a start, so every one is logged.
-        printf("[AASession] >>> Sensor %s event #%u (%d)\n", name, ++state.sent, value);
+        satellites_last_ms_ = monoMs();
+        if (satellites_sent_++ % 60 == 0)
+            printf("[AASession] >>> Sensor GPS_SATELLITE event #%u (used=0)\n", satellites_sent_);
     } else {
         return true; // no data source for other sensors: ack only
     }
@@ -1260,112 +860,17 @@ bool AASession::sendSensorEvent(uint32_t sensor_type) {
     return false;
 }
 
+static const uint32_t kSatelliteSendEveryMs = 1000;
+
 void AASession::drainSatellites() {
     if (!satellites_started_ || monoMs() - satellites_last_ms_ < kSatelliteSendEveryMs) return;
     if (!sendSensorEvent(21)) printf("[AASession] GPS_SATELLITE event: SEND FAILED\n");
-}
-
-bool AASession::compassRunning() {
-    pthread_mutex_lock(&touch_mutex_);
-    const bool running = compass_started_ && have_compass_;
-    pthread_mutex_unlock(&touch_mutex_);
-    return running;
-}
-
-void AASession::drainCompass() {
-    if (!compassRepeatDue(compass_last_ms_, monoMs()) || !compassRunning()) return;
-    if (!sendSensorEvent(2)) printf("[AASession] COMPASS event: SEND FAILED\n");
-}
-
-void AASession::drainSpeed() {
-    if (!speed_last_zero_ || monoMs() - speed_last_ms_ < kCarSpeedRepeatZeroEveryMs) return;
-    if (!sendSensorEvent(3)) printf("[AASession] CAR_SPEED event: SEND FAILED\n");
-}
-
-// ---- Radio tile (ch 18, radio/radio_tile.hpp) --------------------------------------------------------------------------
-
-void AASession::setRadioTile(RadioTap* tap) {
-    pthread_mutex_lock(&touch_mutex_);
-    radio_tap_ = tap;
-    pthread_mutex_unlock(&touch_mutex_);
-}
-
-RadioTap* AASession::radioTap() {
-    pthread_mutex_lock(&touch_mutex_);
-    RadioTap* const tap = radio_tap_;
-    pthread_mutex_unlock(&touch_mutex_);
-    return tap;
-}
-
-void AASession::postRadioUpdate() {
-    pthread_mutex_lock(&touch_mutex_);
-    const bool wake = radio_armed_ && !radio_pending_;   // one wake per pending update
-    if (radio_armed_) radio_pending_ = true;
-    pthread_mutex_unlock(&touch_mutex_);
-    if (wake) wakeSessionThread();
-}
-
-void AASession::radioTileOpened() {
-    pthread_mutex_lock(&touch_mutex_);
-    RadioTap* const tap = radio_tap_;
-    radio_armed_ = tap != NULL;   // before the snapshot, so no change in between is missed
-    radio_pending_ = false;
-    pthread_mutex_unlock(&touch_mutex_);
-    if (!tap) return;
-    radio_open_ = true;
-    radio_pacer_.reset();
-    radio_sent_ = RadioTileSent();
-    radio_holding_ = false;
-    pushRadioTile(tap);
-}
-
-void AASession::drainRadioTile() {
-    if (!radio_open_) return;
-    pthread_mutex_lock(&touch_mutex_);
-    RadioTap* const tap = radio_tap_;
-    const bool changed = radio_pending_;
-    radio_pending_ = false;
-    pthread_mutex_unlock(&touch_mutex_);
-    const uint32_t now = monoMs();
-    if (changed) radio_pacer_.changed(now);
-    if (radio_pacer_.due(now)) pushRadioTile(tap);
-}
-
-// A tile counts as sent even when sending fails, so a dead connection is not retried.
-void AASession::pushRadioTile(RadioTap* tap) {
-    radio_pacer_.sent();
-    if (!tap) return;   // the tile was turned off
-    const RadioState s = tap->snapshot();
-    const uint32_t now = monoMs();   // after the snapshot: no tuning in it started later
-    const RadioTileView v = radioTileView(s, phone_media_state_ == 2, now);
-    if (v.hold) {
-        radio_pacer_.holdUntil(v.holdUntilMs);
-        if (!radio_holding_ || radio_hold_until_ != v.holdUntilMs)
-            printf("[RadioTile] %s holding the last tile %s\n", WallTime().hms, v.holdReason);
-        radio_holding_ = true;
-        radio_hold_until_ = v.holdUntilMs;
-        return;
-    }
-    radio_holding_ = false;
-    if (!v.show || !radioTileChanged(radio_sent_, v)) return;
-    radioTileRemember(radio_sent_, v);
-    const WallTime at;
-    if (!v.stationKnown) printf("[RadioTile] %s no station name yet: \"%s\"\n", at.hms, v.song.c_str());
-    const uint32_t t0 = monoMs();
-    const bool ok = sendChannelMessage(AA_CH_LOCAL_MEDIA, localMediaStatus(v.state, v.source, std::vector<int>())) &&
-                    sendChannelMessage(AA_CH_LOCAL_MEDIA, localMediaMetadata(v.song, v.artist, v.album, v.art));
-    printf("[RadioTile] %s state %d, source \"%s\", song \"%s\", artist \"%s\", art %u bytes: %s %u ms\n", at.hms,
-           v.state, v.source.c_str(), v.song.c_str(), v.artist.c_str(), (unsigned)v.art.size(),
-           ok ? "sent in" : "SEND FAILED after", (unsigned)(monoMs() - t0));
 }
 
 void AASession::drainPeriodic() {
     drainAcks();
     drainUnderflows();
     drainSatellites();
-    drainCompass();
-    drainSpeed();
-    drainRadioTile();
 }
 
 static uint32_t msLeft(uint32_t last_ms, uint32_t every_ms, uint32_t now) {
@@ -1374,43 +879,19 @@ static uint32_t msLeft(uint32_t last_ms, uint32_t every_ms, uint32_t now) {
 }
 
 // 1 s ticks, 250 ms while a deferred audio ack is pending so a forced ack goes out on time, and never past the next timed
-// sensor event or radio tile: a phone frame just before one is due would otherwise put it off by a whole tick, and at 1 s
-// ticks a quiet phone would stretch a compass repeat to 2 s. A 0 here cannot spin, because sendSensorEvent stamps the time
-// before it sends and pushRadioTile clears the pacer.
+// satellite event: a phone frame just before one is due would otherwise put it off by a whole tick.
 uint32_t AASession::periodicTickMs() {
     uint32_t tick = acks_.hasPending() ? 250u : 1000u;
     const uint32_t video_tick = video_acks_.tickMs(monoS());
     if (video_tick < tick) tick = video_tick;
-#ifdef NBT_CLUSTER_VIDEO
-    if(idriver_cluster_ack_window())tick=20; // drain video credits even when all phone windows are full
-#endif
     const uint32_t now = monoMs();
     if (satellites_started_) {
         const uint32_t left = msLeft(satellites_last_ms_, kSatelliteSendEveryMs, now);
         if (left < tick) tick = left;
     }
-    if (compassRunning()) {
-        const uint32_t left = msLeft(compass_last_ms_, kCompassRepeatMs, now);
-        if (left < tick) tick = left;
-    }
-    if (speed_last_zero_) {
-        const uint32_t left = msLeft(speed_last_ms_, kCarSpeedRepeatZeroEveryMs, now);
-        if (left < tick) tick = left;
-    }
-    if (radio_open_) {
-        const uint32_t left = radio_pacer_.msUntilDue(now);
-        if (left < tick) tick = left;
-    }
     return tick;
 }
 
-#ifdef NBT_CLUSTER_VIDEO
-void AASession::clusterSetup(void* s,unsigned ch) { static_cast<AASession*>(s)->sendAvSetupResponse(ch); }
-void AASession::clusterFocus(void* s,unsigned ch,bool projected,bool unsolicited) {
-    static_cast<AASession*>(s)->sendVideoFocusIndication(ch,projected,unsolicited);
-}
-void AASession::clusterAck(void* s,unsigned ch) { static_cast<AASession*>(s)->sendAvMediaAck(ch); }
-#endif
 void AASession::sessionLoop() {
     // The session thread owns TLS. A reconnect must not inherit old keys/state.
     cryptor_.cleanup();
@@ -1424,10 +905,6 @@ void AASession::sessionLoop() {
     if (setup_timeout_ms_ && !setup_deadline) setup_deadline = 1;
     unsigned stale_frames = 0;
     size_t stale_bytes = 0;
-#ifdef NBT_CLUSTER_VIDEO
-    idriver_cluster_configure_acks(&clusterAck);
-    idriver_cluster_init(&clusterSetup,&clusterFocus);
-#endif
     printf("[AASession] Protocol thread active on fd %d.\n", client_fd_);
     last_rx_ms_ = monoMs();     // the phone's silence counts from here
 
@@ -1648,11 +1125,6 @@ void AASession::sessionLoop() {
                 printf("[AASession] Message rejected in current authentication phase.\n");
                 break;
             }
-#ifdef NBT_CLUSTER_VIDEO
-            // Complete/authenticated messages only.
-            const int cluster_result=idriver_cluster_receive(this,channel,frame_data.empty()?NULL:&frame_data[0],frame_data.size());
-            if (cluster_result==1) continue;
-#endif
             noteRxMsg(msg_id);
             g_crumb_stage = 3;
             g_crumb_msg = msg_id;
@@ -1671,27 +1143,7 @@ void AASession::sessionLoop() {
                     pending_night_ = false;
                     pthread_mutex_unlock(&touch_mutex_);
                 }
-                if (st == 1) {
-                    pthread_mutex_lock(&touch_mutex_);
-                    location_started_ = true;
-                    pending_location_ = false;
-                    pthread_mutex_unlock(&touch_mutex_);
-                }
-                if (st == 2) {
-                    pthread_mutex_lock(&touch_mutex_);
-                    compass_started_ = true;
-                    pending_compass_ = false;
-                    pthread_mutex_unlock(&touch_mutex_);
-                }
                 if (st == 21) satellites_started_ = true;
-                if (st == 3) {
-                    pthread_mutex_lock(&touch_mutex_);
-                    speed_started_ = true;
-                    pending_speed_ = false;
-                    pthread_mutex_unlock(&touch_mutex_);
-                }
-                if (st == 8) startCarState(gear_);
-                if (st == 7) startCarState(parking_brake_);
                 if (st != 0xFFFFFFFFu) sendSensorEvent(st);
             } else if (channel == 14 && msg_id == 0x8005) { // AVInputOpenRequest {open=1, anc=2, ec=3, max_unacked=4}
                 uint32_t open = pbFirstVarint(frame_data, 2, 1);
@@ -1699,13 +1151,8 @@ void AASession::sessionLoop() {
                 bool on = (open == 1);
                 printf("[AASession] >>> Microphone %s request (max_unacked=%d)\n", on ? "OPEN" : "CLOSE",
                        maxu == 0xFFFFFFFFu ? -1 : (int)maxu);
-                pthread_mutex_lock(&touch_mutex_);
-                mic_open_ = on;
-                if (!on) mic_queue_.clear();
-                pthread_mutex_unlock(&touch_mutex_);
-                if (on) { mic_sent_ = 0; sendMicOpenResponse(channel); }
-                if (mic_cb_) mic_cb_(on, mic_user_data_);
-            } else if (channel == 14 && msg_id == 0x8004) { // AVMediaAck for our mic frames: nothing to do
+                if (on) sendMicOpenResponse(channel);
+            } else if (channel == 14 && msg_id == 0x8004) { // Ignore microphone AVMediaAck; no PCM is sent.
             } else if (msg_id == 7) { // ChannelOpenRequest (sent by phone on the channel being opened!)
                 // { service_type = 1, channel_id = 2 }: the service type is the phone's own number for what it is opening,
                 // which is what tells the media browser probe that the phone knew the service.
@@ -1714,11 +1161,9 @@ void AASession::sessionLoop() {
                        pbFirstVarint(frame_data, 2, 2));
                 uint8_t open_resp[4] = { 0x00, 0x08, 0x08, 0x00 }; // Msg ID 8 (ChannelOpenResponse), Status 0 (OK)
                 std::vector<uint8_t> enc_resp;
-                bool opened = false;
                 if (cryptor_.encrypt(open_resp, sizeof(open_resp), enc_resp)) {
-                    opened = sendFrame(channel, 0x0F, &enc_resp[0], enc_resp.size()); // Specific channel flag 0x0F
+                    sendFrame(channel, 0x0F, &enc_resp[0], enc_resp.size()); // Specific channel flag 0x0F
                 }
-                if (opened && channel == AA_CH_LOCAL_MEDIA) radioTileOpened();
             } else if (channel == 10 && msg_id >= 0x8000) {
                 // Navigation status channel: guidance state (0x8003), next turn (0x8006), turn distance (0x8007), ...
                 // Nothing is answered; the messages go to the nav-status callback (kombi_nav). Before v1.6.3 the
@@ -1744,10 +1189,6 @@ void AASession::sessionLoop() {
                         last_state = st;
                         printf("[AASession] media status ch12: state %u\n", st);
                     }
-                    if (st != phone_media_state_) {
-                        phone_media_state_ = st;
-                        if (radio_open_) radio_pacer_.changed(monoMs());   // the tile shows whether the phone plays
-                    }
                 } else if (msg_id != 0x8003) {
                     printf("[AASession] media channel 12: msg 0x%04X (%u bytes)\n", msg_id,
                            (unsigned)frame_data.size());
@@ -1769,13 +1210,6 @@ void AASession::sessionLoop() {
                        (unsigned)frame_data.size());
                 for (size_t i = 0; i < frame_data.size() && i < 24; ++i) printf(" %02x", frame_data[i]);
                 printf("%s\n", frame_data.size() > 24 ? " ..." : "");
-            } else if (channel == AA_CH_LOCAL_MEDIA && radioTap()) {
-                // Car local media: nothing from the phone is answered here; the generic AV handlers below would.
-                static unsigned local_media_msgs = 0;
-                if (local_media_msgs < 5 || local_media_msgs % 100 == 0)
-                    printf("[RadioTile] %s phone msg 0x%04X (%u bytes) on ch %u ignored, %u so far\n", WallTime().hms,
-                           msg_id, (unsigned)frame_data.size(), channel, local_media_msgs + 1);
-                ++local_media_msgs;
             } else if (msg_id == 0x8000) { // AV SETUP_REQUEST (Phone requests AV configuration on Video/Audio channel)
                 // Only focus/open the main dashboard display. Advertising/focusing all
                 // DHU display channels makes the phone encode several H.264 streams; we
@@ -1825,17 +1259,15 @@ void AASession::sessionLoop() {
                 printf("[AASession] >>> Received AV STOP_INDICATION on Channel %u.\n", channel);
                 if (audio_state_cb_) audio_state_cb_(channel, false, 0, 0, audio_state_user_data_);
             } else if (msg_id == 0x8002 && (channel == 3 || channel == 5 || channel == 7)) {
-                // Input BindingRequest: accept it even when touch forwarding is off. The knob, the
-                // microphone wake-up, and video focus share channel 7, and the phone waits for this.
+                // The phone waits for binding before the iDrive controller can send events on channel 7.
                 printf("[AASession] >>> Input BindingRequest on Channel %u: accepting.\n", channel);
                 sendBindingResponse(channel);
-                if (channel == 7) {   // channel 7 = main touchscreen (1280x480) in our service discovery
+                if (channel == 7) {
                     pthread_mutex_lock(&touch_mutex_);
                     input_ready_ = true;
-                    touch_queue_.clear();
                     key_queue_.clear();
                     pthread_mutex_unlock(&touch_mutex_);
-                    printf("[AASession] Touch forwarding armed.\n");
+                    printf("[AASession] Controller input armed.\n");
                 }
             } else if (channel == 6 && msg_id == 0x8007) { // VIDEO_FOCUS_REQUEST {disp_index=1, focus_mode=2, focus_reason=3}
                 // The phone's "exit to car" icon asks for UNFOCUSED (native UI); answer with the same mode and let
@@ -1856,9 +1288,6 @@ void AASession::sessionLoop() {
                            media_frames_, channel, static_cast<unsigned int>(frame_data.size()));
                 }
                 bool deferred = false;   // ack once the consumer has taken it (drainAcks), not now
-#ifdef NBT_CLUSTER_VIDEO
-                deferred=cluster_result==2;
-#endif
                 if (isAaAudioSinkChannel(channel) && msg_id == 0x0000) {
                     // Audio PCM: 2-byte ID + 8-byte PTS + interleaved s16le (ch 9 48 kHz stereo, ch 8 guidance and
                     // ch 16 system audio 16 kHz mono).
@@ -2075,32 +1504,9 @@ void AASession::sessionLoop() {
 }
 
 void AASession::finishSession() {
-#ifdef NBT_CLUSTER_VIDEO
-    idriver_cluster_end();
-#endif
-    // Only this thread closes the socket. Whether the session ended on its own or stop()
-    // asked it to, release the fd here, then tell the owner if nobody requested the stop.
-    bool ended_on_its_own = exchangeRunningOff();
+    // Only the session thread closes the socket.
+    setRunning(false);
     releaseSocket();
-    // The position, heading, wheel speed, gear, parking brake and radio keep coming with no phone connected: with these set,
-    // each one would write to a wake pipe nobody reads.
-    pthread_mutex_lock(&touch_mutex_);
-    location_started_ = false;
-    pending_location_ = false;
-    compass_started_ = false;
-    pending_compass_ = false;
-    speed_started_ = false;
-    pending_speed_ = false;
-    resetCarState(gear_);
-    resetCarState(parking_brake_);
-    radio_armed_ = false;
-    radio_pending_ = false;
-    pthread_mutex_unlock(&touch_mutex_);
-    radio_open_ = false;
-    phone_media_state_ = 0xFFFFFFFFu;
-    if (ended_on_its_own && disconnect_cb_) {
-        disconnect_cb_(disconnect_user_data_);
-    }
 }
 
 } // namespace nbt

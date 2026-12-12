@@ -10,7 +10,6 @@
 #include "audio/audio_acks.hpp"
 #include "audio/browser_audio.hpp"
 #include "audio/config.hpp"
-#include "audio/mic_uplink.hpp"
 #include "volume.hpp"
 #include <stdio.h>
 #include <stdlib.h>
@@ -52,7 +51,6 @@ bool setup(nbt::AASession& session)
         return false;
     }
     nbt::BrowserConfig cfg = nbt::readBrowserConfig();
-    cfg.speech.enabled = false; // original HU_NBT keeps guidance in the browser mix (no Evo /input_mono_0 nav prompter)
     g_audio = new nbt::BrowserAudio();
     if (!g_audio->init(cfg)) {
         printf("AA_AUDIO WARNING: A2I output (liba2i_client) not loaded: Android Auto audio will be silent\n");
@@ -71,8 +69,6 @@ bool setup(nbt::AASession& session)
     session.setUnderflowReports(cfg.underflow_reports);
     session.setAudioFrameCallback(on_frame, 0);
     session.setAudioStateCallback(on_state, 0);
-    g_audio->start();
-    g_audio->onSessionStarted();
     {
         // start at the car's last known volume (nbt_knob keeps it); without it the gain stays at 0 dB until the next step
         FILE* v = fopen("/fs/ram3/nbt-aa-native/volume", "r");
@@ -106,7 +102,6 @@ void shutdown()
 {
     if (!g_audio)
         return;
-    g_audio->cancelPending();
     g_audio->waitForRoute();
     g_audio->onSessionEnded();
     g_audio->stop();
@@ -117,37 +112,3 @@ void shutdown()
 }
 
 } // namespace aa_audio
-
-// ---- link stubs ------------------------------------------------------------------------------------------------------
-// AudioBackend's default startMic()/stopMic() (upstream audio/backend.hpp) reference MicUplink, which links the car's
-// A2I client library directly. nbt_android_auto never starts the car microphone, so these two definitions replace
-// upstream's mic_uplink.cpp / a2i_stream.cpp instead of adding liba2i_client.so as a load-time dependency.
-bool nbt::MicUplink::start()
-{
-    printf("AA_AUDIO car microphone not supported\n");
-    return false;
-}
-
-void nbt::A2ICaptureStream::stop() {}
-
-// BrowserAudio owns a SpeechOut member for NBT Evo's separate nav prompter (/input_mono_0, which uses A2IPlaybackStream
-// and links liba2i_client directly). Original HU_NBT keeps guidance in the browser mix, so stub SpeechOut here too.
-nbt::SpeechOut::SpeechOut(AudioRoute& route) : route_(route), focus_(*this) {}
-nbt::SpeechOut::~SpeechOut() {}
-void nbt::SpeechOut::init(const SpeechConfig&) {}
-bool nbt::SpeechOut::takesPrompt(uint64_t) const { return false; }
-void nbt::SpeechOut::frame(const uint8_t*, size_t) {}
-void nbt::SpeechOut::state(bool, uint32_t, uint32_t) {}
-bool nbt::SpeechOut::active() const { return false; }
-void nbt::SpeechOut::onSessionEnded() {}
-bool nbt::SpeechOut::stop() { return false; }
-bool nbt::SpeechOut::queueBuild() { return false; }
-bool nbt::SpeechOut::queueRemove() { return false; }
-void nbt::SpeechOut::cancelPending() {}
-void nbt::SpeechOut::setFeed(bool) {}
-void nbt::SpeechOut::flush() {}
-size_t nbt::SpeechOut::queuedBytes() const { return 0; }
-void nbt::SpeechOut::setFocusState(bool, bool, uint64_t) {}
-void nbt::SpeechOut::openEndpoint() {}
-void nbt::SpeechOut::closeEndpoint() {}
-uint32_t nbt::SpeechOut::endpointWrites() const { return 0; }

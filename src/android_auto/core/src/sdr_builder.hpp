@@ -38,18 +38,15 @@ bool btAddrPathFromConfig(const char* cfg, char* out, size_t n);
 // id.btAdapterAddress is set. dhuIdentity() gives exactly the DHU's bytes (tests/dhu_sdp.h).
 ServiceDiscovery referenceManifest(const SdrIdentity& id);
 
-// The manifest a session sends: referenceManifest(id) with all the settings below applied. `radioTileUp` is whether the
-// radio tile really attached this run (RadioTap::attach(), the session's RadioTap*): only then does it advertise car
-// local media, so a tap that failed to attach does not leave the phone opening channel 18 for nothing.
-ServiceDiscovery sessionManifest(const SdrIdentity& id, bool radioTileUp);
+// The manifest a session sends: referenceManifest(id) with the settings below applied.
+ServiceDiscovery sessionManifest(const SdrIdentity& id);
 
 // The manifest as ServiceDiscoveryResponse protobuf, without the message id.
 std::vector<uint8_t> serializeManifest(const ServiceDiscovery& manifest);
 
 // Corrects the sensor channel for a real car: drops the gyroscope and toll card, and has unleaded with no EV connector in
 // place of the DHU's unleaded + electric and supercharger. This is what the phone is offered, not what it gets: of these,
-// AASession sends only location, compass, car speed, parking brake, gear, night mode, driving status and GPS satellites, and only
-// acknowledges the others.
+// AASession sends night mode, driving status and a zero satellite count, and only acknowledges the other sensors.
 // Returns true if anything was changed (prints the result).
 bool configureSensors(ServiceDiscovery& manifest);
 // The same with "Use Phone GPS" given (configureSensors(m) reads phoneGpsEnabled()): phoneGps leaves out every sensor
@@ -108,11 +105,6 @@ int addSystemAudioSink(ServiceDiscovery& manifest);
 // NBT_AA_BROWSE=1 (experiment, off): adds the media browser service (channel 17, descriptor field 11) with an empty
 // config, so the session logs whatever the phone sends there. Returns 1 if added.
 int addMediaBrowserProbe(ServiceDiscovery& manifest);
-
-// Radio tile: adds car local media (channel 18, descriptor field 16, empty config) for the radio in the media tile.
-// Returns 1 if added; 0 when `on` is false or the channel exists. `on` is the attach result (main.cpp sets the session's
-// tap only after RadioTap::attach() succeeded), never the setting alone.
-int addRadioTile(ServiceDiscovery& manifest, bool on);
 
 // Keeps only the AudioConfigs with this sample rate in `channel`'s audio sink. Does nothing when no offer has that
 // rate, or when it is the only rate offered. Returns the number of offers removed.

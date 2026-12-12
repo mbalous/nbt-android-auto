@@ -21,8 +21,6 @@ int g_dev_opens = 0;
 int g_fail_next_writes = 0;
 int16_t g_last_peak = 0;
 int16_t g_max_peak_seen = 0;
-int g_speech_frames = 0;
-int g_speech_states = 0;
 
 void resetDeviceStats() {
     pthread_mutex_lock(&g_dev_lock);
@@ -62,9 +60,6 @@ int16_t maxPeakSeen() {
     return v;
 }
 
-nbt::BrowserAudio* g_active_probe_target = NULL;
-volatile int g_active_probe_calls = 0;
-
 long long nowMs() {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
@@ -85,7 +80,7 @@ AsoundDevice::AsoundDevice()
 
 AsoundDevice::~AsoundDevice() { close(); }
 
-void AsoundDevice::configure(const char*, uint32_t want_rate, uint32_t force_rate, const char*, int, int) {
+void AsoundDevice::configure(uint32_t want_rate, uint32_t force_rate) {
     want_rate_ = want_rate ? want_rate : 48000;
     force_rate_ = force_rate;
 }
@@ -127,37 +122,6 @@ bool AsoundDevice::write(const int16_t* buf, size_t frames) {
     return true;
 }
 
-// Stubs for SpeechOut (matches aa_audio.cpp) and MicUplink.
-bool MicUplink::start() { return false; }
-void A2ICaptureStream::stop() {}
-
-SpeechOut::SpeechOut(AudioRoute& route) : route_(route), focus_(*this) {}
-SpeechOut::~SpeechOut() {}
-void SpeechOut::init(const SpeechConfig&) {}
-bool SpeechOut::takesPrompt(uint64_t) const { return false; }
-void SpeechOut::frame(const uint8_t*, size_t) { ++g_speech_frames; }
-void SpeechOut::state(bool, uint32_t, uint32_t) { ++g_speech_states; }
-bool SpeechOut::active() const {
-    if (g_active_probe_target) {
-        // Must not deadlock: BrowserAudio::lock_ must NOT be held when SpeechOut::active() is called.
-        g_active_probe_target->setMediaGain(0.5f);
-        ++g_active_probe_calls;
-    }
-    return false;
-}
-void SpeechOut::onSessionEnded() {}
-bool SpeechOut::stop() { return false; }
-bool SpeechOut::queueBuild() { return false; }
-bool SpeechOut::queueRemove() { return false; }
-void SpeechOut::cancelPending() {}
-void SpeechOut::setFeed(bool) {}
-void SpeechOut::flush() {}
-size_t SpeechOut::queuedBytes() const { return 0; }
-void SpeechOut::setFocusState(bool, bool, uint64_t) {}
-void SpeechOut::openEndpoint() {}
-void SpeechOut::closeEndpoint() {}
-uint32_t SpeechOut::endpointWrites() const { return 0; }
-
 } // namespace nbt
 
 static void feedMedia(nbt::BrowserAudio& audio, int16_t sample, int blocks) {
@@ -172,19 +136,17 @@ static void feedMedia(nbt::BrowserAudio& audio, int16_t sample, int blocks) {
 static void testNbtAudioDefaults() {
     unsetenv("NBT_BROWSER_CONN");
     unsetenv("NBT_BROWSER_BACKLOG_TRIM");
-    setenv("NBT_BROWSER_ENT", "1", 1);
     nbt::BrowserConfig cfg = nbt::readBrowserConfig();
-    assert(cfg.conn == 0xb8 && !cfg.ent && !cfg.a2i_ep && !cfg.backlog_trim);
+    assert(cfg.conn == 0xb8 && !cfg.backlog_trim);
     setenv("NBT_BROWSER_CONN", "0xb9", 1);
     setenv("NBT_BROWSER_BACKLOG_TRIM", "1", 1);
     cfg = nbt::readBrowserConfig();
     assert(cfg.conn == 0xb9 && cfg.backlog_trim);
     unsetenv("NBT_BROWSER_CONN");
     unsetenv("NBT_BROWSER_BACKLOG_TRIM");
-    unsetenv("NBT_BROWSER_ENT");
 }
 
-static void testInitialVolumeAndReopenAndNoNestedLock() {
+static void testInitialAndLiveVolumeAcrossReopen() {
     resetDeviceStats();
     nbt::BrowserConfig cfg;
     cfg.conn = 0;
@@ -192,7 +154,6 @@ static void testInitialVolumeAndReopenAndNoNestedLock() {
     cfg.wait_ms = 0;
     cfg.resampler_linear = true;
     cfg.drift = false;
-    cfg.speech.enabled = false;
 
     nbt::BrowserAudio audio;
     assert(audio.init(cfg));
@@ -208,18 +169,13 @@ static void testInitialVolumeAndReopenAndNoNestedLock() {
     // openPcm() must preserve the 0.0f gain instead of resetting it to 1.0f.
     assert(maxPeakSeen() == 0);
 
-    // Enable the SpeechOut::active() re-entrancy probe: sets gain to 0.5f from inside SpeechOut::active().
-    // Would deadlock immediately if BrowserAudio::lock_ were held across SpeechOut::active().
-    g_active_probe_calls = 0;
-    g_active_probe_target = &audio;
+    audio.setMediaGain(0.5f);
     feedMedia(audio, 10000, 20);
     const long long deadline2 = nowMs() + 3000;
-    while ((g_active_probe_calls < 3 || lastPeak() < 4500) && nowMs() < deadline2) {
+    while (lastPeak() < 4500 && nowMs() < deadline2) {
         feedMedia(audio, 10000, 2);
         usleep(5000);
     }
-    g_active_probe_target = NULL;
-    assert(g_active_probe_calls >= 3);
     assert(lastPeak() >= 4500 && lastPeak() <= 5500);
 
     // Set gain to 0.25f and trigger 50 consecutive write failures so mixerLoop() reopens the device via openPcm().
@@ -257,7 +213,6 @@ static void testDestructorDrainsShutdownRemove(const char* audioconn_script, con
     cfg.wait_ms = 0;
     cfg.resampler_linear = true;
     cfg.drift = false;
-    cfg.speech.enabled = false;
 
     nbt::BrowserAudio* audio = new nbt::BrowserAudio();
     assert(audio->init(cfg));
@@ -283,9 +238,7 @@ static void testDestructorDrainsShutdownRemove(const char* audioconn_script, con
 
 static void testGuidanceMixedWithMedia(const char* audioconn_script) {
     resetDeviceStats();
-    g_speech_frames = g_speech_states = 0;
     setenv("NBT_AUDIOCONN", audioconn_script, 1);
-    setenv("NBT_SPEECH_OWN_CHANNEL", "1", 1);
 
     nbt::BrowserConfig cfg;
     cfg.conn = 0xb8;
@@ -293,7 +246,6 @@ static void testGuidanceMixedWithMedia(const char* audioconn_script) {
     cfg.wait_ms = 0;
     cfg.resampler_linear = true;
     cfg.drift = false;
-    cfg.speech.enabled = false;
 
     nbt::BrowserAudio audio;
     assert(audio.init(cfg));
@@ -315,15 +267,13 @@ static void testGuidanceMixedWithMedia(const char* audioconn_script) {
     }
     assert(maxPeakSeen() >= 4000);
     audio.onStreamState(nbt::AA_CH_GUIDANCE_AUDIO, false, 0, 0);
-    assert(g_speech_frames == 0 && g_speech_states == 0);
     audio.stop();
-    unsetenv("NBT_SPEECH_OWN_CHANNEL");
 }
 
 int main(int argc, char** argv) {
     assert(argc == 3);
     testNbtAudioDefaults();
-    testInitialVolumeAndReopenAndNoNestedLock();
+    testInitialAndLiveVolumeAcrossReopen();
     testDestructorDrainsShutdownRemove(argv[1], argv[2]);
     testGuidanceMixedWithMedia(argv[1]);
     return 0;

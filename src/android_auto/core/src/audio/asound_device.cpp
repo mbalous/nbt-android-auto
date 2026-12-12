@@ -19,7 +19,7 @@ namespace nbt {
 
 namespace {
 
-// liba2i_client.so configuration (76 bytes, layout from NBT-AAD include/a2i_client.h). mode = number of packages
+// liba2i_client.so configuration (76 bytes, layout from upstream NBT-AAD). mode = number of packages
 // (sloginfo on the car: "uNumberOfPackages: 2" for mode 2).
 #pragma pack(push, 4)
 struct A2iCfg {
@@ -77,7 +77,7 @@ AsoundDevice::AsoundDevice()
 
 AsoundDevice::~AsoundDevice() {}
 
-void AsoundDevice::configure(const char*, uint32_t want_rate, uint32_t force_rate, const char*, int, int) {
+void AsoundDevice::configure(uint32_t want_rate, uint32_t force_rate) {
     want_rate_ = want_rate;
     force_rate_ = force_rate;
 }

@@ -21,13 +21,11 @@
 //
 // Pipeline: session thread -> per-stream raw rings (AA format) -> mixer thread: resample to the device rate,
 // mix MEDIA (ch 9) + GUIDANCE (ch 8) + SYSTEM_AUDIO (ch 16) with media ducked under the other two
-// (mixer.hpp), write blocking to the shim. The connection is built when the first stream needs it and
+// (mixer.hpp), write blocking to A2I. The connection is built when the first stream needs it and
 // removed after NBT_BROWSER_IDLE_S without sound; queued audio waits for the grant, so a prompt is not cut.
 //
 // Environment:
 //   NBT_BROWSER_CONN     connection id (default 0xb8; 0 = do not route, just play)
-//   NBT_BROWSER_ASOUND   shim path (default /opt/mm/lib/libasound/libasound.so)
-//   NBT_BROWSER_PCM      "card:device" instead of snd_pcm_open_preferred
 //   NBT_BROWSER_RATE     device rate to ask for (default 48000; lowered to the device's reported maximum, 44100 here)
 //   NBT_BROWSER_FORCE_RATE  experiment: ask for this rate even outside the device's reported range (e.g. 48000, to
 //                        play the 48 kHz AA streams without resampling). Off by default. If the car refuses it the
@@ -37,7 +35,6 @@
 //   NBT_BROWSER_PROMPT_IDLE_MS  when no AA media is playing (e.g. the user is on the radio), remove it this many ms
 //                        after a prompt / system sound ends, so the radio is cut only for the prompt (default 1000,
 //                        0 = use NBT_BROWSER_IDLE_S)
-//   NBT_BROWSER_REFOCUS  build the connection again when the phone closes the mic (default on)
 //   NBT_BROWSER_WAIT_MS  wait up to this long for a block of a playing stream that is a little late, instead of padding
 //                        it with silence (default 30, max 60, 0 = pad at once). Only while the device is full (the
 //                        previous write blocked), so it still holds ~92 ms and waits cannot add up.
@@ -46,21 +43,15 @@
 //   NBT_DUCK_DB          media level while ducked, dB (default -12)
 //   NBT_DUCK_ATTACK_MS / NBT_DUCK_RELEASE_MS / NBT_DUCK_HOLD_MS   ramp down / up / hold (default 80 / 500 / 600)
 //   NBT_MEDIA_GAIN_DB / NBT_GUIDANCE_GAIN_DB / NBT_SYSTEM_GAIN_DB fixed per-stream gains (default 0)
-//   NBT_SPEECH           default on (0 = off): guidance plays on the nav prompt channel (speech_out.hpp) over the radio,
-//                        unless NBT_SPEECH_SRC=0;
-//                        a guidance stream goes into the mix (AA media ducked) when the browser source carries AA
-//                        media (the car mutes it under that focus) or SpeechOut cannot take it at its start
 
 #include "audio/asound_device.hpp"
 #include "audio/audio_route.hpp"
-#include "audio/backend.hpp"
 #include "audio/channels.hpp"
 #include "audio/config.hpp"
 #include "audio/drift.hpp"
 #include "audio/mixer.hpp"
 #include "audio/resampler.hpp"
 #include "audio/route_policy.hpp"
-#include "audio/speech_out.hpp"
 #include "audio/stream_input.hpp"
 #include <pthread.h>
 #include <stdint.h>
@@ -69,37 +60,30 @@
 
 namespace nbt {
 
-class BrowserAudio : public AudioBackend {
+class BrowserAudio {
 public:
     // Stream indices: the shared AudioStream table (audio/channels.hpp).
     enum Stream { MEDIA = AUDIO_MEDIA, GUIDANCE = AUDIO_GUIDANCE, SYSTEM = AUDIO_SYSTEM, NSTREAMS = AUDIO_NSTREAMS };
 
     BrowserAudio();
     ~BrowserAudio();
-    void waitForRoute() { route_.waitIdle(); speech_route_.waitIdle(); }
+    void waitForRoute() { route_.waitIdle(); }
 
-    // Takes the settings (readBrowserConfig()), loads the libasound shim and finds audioconn. Plays nothing yet.
+    // Takes the settings (readBrowserConfig()), loads the A2I client and finds audioconn. Plays nothing yet.
     bool init(const BrowserConfig& cfg);
 
     // Session thread. channel = AA channel (9 media, 8 guidance, 16 system audio); others are ignored. pts = the
     // frame's timestamp (us): measures the rate when the stream start declared none, else cross-checks it (0 = none).
-    virtual void onFrame(uint8_t channel, const uint8_t* pcm, size_t len, uint64_t pts);
+    void onFrame(uint8_t channel, const uint8_t* pcm, size_t len, uint64_t pts);
     // rate / channels: the format the phone declared for this stream in START_INDICATION (0 = it gave none: the rate
     // is then measured from the timestamps, among the rates offered for the stream).
-    virtual void onStreamState(uint8_t channel, bool started, uint32_t rate, uint32_t channels);
-    // Session ended (session thread): stop the mixer, close the device, remove the connection, give the nav prompt
-    // focus back.
-    virtual void onSessionEnded();
-    // Phone closed the mic (Assistant): refocus("mic closed").
-    virtual void onMicClosed();
-    // Ask for the connection again in case the voice scenario moved the car off it.
-    void refocus(const char* why);
+    void onStreamState(uint8_t channel, bool started, uint32_t rate, uint32_t channels);
+    // Session ended (session thread): stop the mixer and remove the connection.
+    void onSessionEnded();
     // Live media gain 0..1 (the volume slider). Ramped inside the mixer, safe from any thread; 0 = silent.
     void setMediaGain(float g);
-    // Shutdown starts: drops the queued nav prompt focus requests.
-    virtual void cancelPending();
     // Daemon shutdown.
-    virtual void stop();
+    void stop();
 
     // Every byte of AA PCM this object takes from a stream, oldest first: read by the mixer, dropped by a full ring,
     // or discarded (media paused, no grant, no device). AASession acks a frame once all of its bytes are reported
@@ -121,10 +105,6 @@ public:
     void routeGranted();
     void releaseDone();
     // CLOCK_MONOTONIC ms, truncated to 32 bits (the iDrive app's nowMs() clock), of the last "audioconn -b" we ran;
-    // 0 = none yet. iDrive opens its Media/Radio screen when the Entertainment source is built (car 2026-11-28: build
-    // 833.05, context 20 at 833.27): the app must not take that screen for an iDrive popup. Read from the main loop.
-    uint32_t lastBuildMs() const { return last_build_ms_; }
-
 private:
     BrowserAudio(const BrowserAudio&);
     BrowserAudio& operator=(const BrowserAudio&);
@@ -137,7 +117,6 @@ private:
     void requestRoute(const char* why);
     void releaseRoute(const char* why);
     bool routedForPlayback();
-    bool mediaOnSource(uint64_t now);   // the browser source carries AA media (RoutePolicy::carriesMedia)
     void logStats(bool force);
     void consumed(int s, size_t bytes);   // reports to consumed_fn_
     void discard(int s);                  // clears stream s's ring, reporting the bytes
@@ -176,8 +155,6 @@ private:
 
     // config
     uint32_t conn_;
-    bool refocus_;
-    volatile uint32_t last_build_ms_;
     DuckConfig duck_cfg_;
 
     // The libasound shim and its device (mixer thread; loaded at init).
@@ -214,11 +191,6 @@ private:
     uint64_t last_media_ms_;            // last AA media sound or open media stream (0 = none this session; lock_)
     bool media_gain_set_;               // live media gain set by setMediaGain() (lock_)
     float media_gain_;                  // live media gain target for the mixer thread (lock_)
-
-    // NBT_SPEECH: guidance on the nav prompt channel. Own route: releaseRoute() cancels route_'s pending jobs.
-    AudioRoute speech_route_;
-    SpeechOut speech_;
-    bool guidance_to_speech_;           // the open GUIDANCE stream plays on speech_ (session thread)
 
     // stats
     uint64_t blocks_;
