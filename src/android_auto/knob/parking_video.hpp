@@ -22,6 +22,10 @@ inline bool foreignSource(int source) {
     return source > 0 && source != kProjectionSource;
 }
 
+inline bool mayRemoveConnection(bool attempted, bool parked, int source) {
+    return attempted && !parked && (source == 0 || source == kProjectionSource);
+}
+
 struct Parking {
     int gear, pdc;
     Parking() : gear(-1), pdc(-1) {}
