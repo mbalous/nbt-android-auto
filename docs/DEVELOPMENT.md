@@ -16,9 +16,9 @@ Keep private inputs in `.local/` and build output in `build/`; both are ignored 
 
 **Experimental open toolchain (CI / prototyping only):** [toolchain/README.md](../toolchain/README.md) builds most
 programs with an open GCC 4.4.2 toolchain in Docker (no SDP, no VM), including `accessory_window` and the HMI plugin
-(linked against stub HMI libraries by default). `./flash-aa-open.sh --build-only` runs this
-experimental build; its `--install` / `--install-only` options are an explicit, unsupported experimental override. Use
-the QNX 6.5.0 VM below for supported vehicle deployment binaries.
+(linked against stub HMI libraries by default). `./flash-aa-open.sh --build-only` runs this experimental build;
+its `--install` / `--install-only` options are unsupported experimental overrides. Use the QNX 6.5.0 VM below for
+supported vehicle deployment binaries.
 
 ### Developing against captured NBT framework APIs
 
@@ -161,6 +161,12 @@ python3 -m unittest discover -s scripts -p 'test_*.py' -v
 Use a supported compiler and matching sanitizer runtimes; a normal host run is not a substitute for sanitizers.
 Open builds and stub links do not establish ABI compatibility or vehicle safety. See
 [open versus SDP](../toolchain/COMPARISON.md) for coverage. `scripts/Test-QnxTls.py` runs offline VM TLS tests.
+
+## Emulator smoke tests
+
+See [Testing in BMW-NBT-Emulator](EMULATOR-TESTING.md) for isolated QNX deployment, loader, resource-manager and HMI
+checks using a sibling emulator checkout. The guide covers disposable images, controller input, evidence collection
+and known missing USB/audio services. It is not a substitute for host/sanitizer tests or vehicle validation.
 
 ## Working on the car
 
