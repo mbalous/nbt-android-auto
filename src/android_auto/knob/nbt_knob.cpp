@@ -17,14 +17,6 @@
 // While /fs/ram3/nbt-aa-hidden exists (Android Auto page not on screen) presses are not forwarded; releases always are,
 // so the phone never keeps a key held down.
 //
-// Split-screen mode (2026-11-12, user: "pressing BACK right after fixes it"): iDrive also sees every tilt RIGHT and puts its
-// focus into the split screen (menu on the right), also in the full-width modes where the split screen is behind the
-// picture. When a tilt right is released while Android Auto is on screen (any picture mode), nbt_knob answers it with a BACK sent to the HMI as if the controller had sent it (the one place this
-// program sends anything). Car-tested with nbt_key: this controller speaks the older CCS protocol, E5/01 fkt C20 from
-// 3002 to 2025, one event per message, [2] = message counter; the BACK copies the controller's addresses and continues
-// its counter. Only for C20 controllers (C46/C47 ones: not implemented). The BACK arrives here too: it is not forwarded
-// to the phone (600 ms window).
-//
 // Steering wheel roller (2026-11-12, user: phone audio over AUX, so the wheel's skip buttons did nothing): MOST FBlock
 // 0x15 instance 02, op Status, src 3002, one byte each (car trace 2026-11-12, every message arrives twice, once per HMI
 // receiver):
@@ -169,79 +161,6 @@ void forward(const char* line, size_t n) {
 }
 
 long long nowMs() { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (long long)t.tv_sec * 1000 + t.tv_nsec / 1000000; }
-
-// --- BACK after a tilt right (split-screen mode), see the header ---
-pthread_mutex_t g_backMx = PTHREAD_MUTEX_INITIALIZER;
-uint16_t g_ccsSrc = 0, g_ccsDst = 0;   // addresses of the controller's last C20
-uint8_t g_ccsCounter = 0;              // its last counter
-bool g_tiltRightDown = false;
-bool g_backPending = false;            // tilt right released: the main loop sends BACK
-long long g_ignoreBackUntil = 0;       // our own BACK coming back: not for the phone
-// BACK guard (2026-11-17, test): iDrive's BACK goes back in its history and leaves Android Auto; bringing the page back
-// with a focus event per BACK made iDrive ignore the event after a burst (car log 2026-11-17, as on 2026-11-07). A BACK
-// pressed while iDrive's focus is in the split screen only brings the focus back (car: our BACK after a tilt right).
-// So on the driver's BACK press, while Android Auto is on screen, nbt_knob sends a tilt right (press + release) at once:
-// if iDrive acts on the BACK release, the focus is in the split screen by then and BACK just returns it. Our own tilt
-// is neither answered with a BACK nor sent to the phone. /fs/ram3/nbt-aa-guard tells the plugin to wait for it.
-// NBT_BACK_GUARD=0 off. Car 2026-11-17: works (iDrive acts on the BACK release).
-// Tilt left (2026-11-17, test): iDrive treats it as "back" too, but climbs one of the 8 nested hold levels per tilt (car
-// log: level 7 -> 0, then the entry page and one hold event). The same guard on the tilt left press: if iDrive acts on
-// the tilt release with its focus in the split screen, no level is used. NBT_TILT_GUARD=0 off.
-// Car 2026-11-17: the focus went into the split screen (its options entry showed) and came back only sometimes, slowly.
-// So the driver's tilt left release is now answered with a BACK, exactly like the tilt right fix: the focus returns at
-// once. Our own tilt coming back (press, then release, within 300 ms) is recognised in order, so the driver's release
-// is not mistaken for ours.
-bool g_backGuard = true;
-bool g_tiltGuard = true;
-bool g_guardPending = false;
-bool g_guardTiltLeft = false;          // the guard was for a tilt left: its release gets a BACK
-int g_ownTiltStage = 0;                // our guard tilt coming back: 2 = its press next, 1 = its release next
-long long g_ownTiltUntil = 0;
-long long g_ignoreTiltUntil = 0;       // our tilt right: not for the phone (onKnob)
-
-bool sessionRunning();
-// the controller tricks (BACK guard, tilt left guard, BACK after tilt right) only while the Android Auto picture is on
-// screen AND a phone session runs (user 2026-11-17: not in the Android Auto menus while no phone is connected)
-bool aaActive() { return access("/fs/ram3/nbt-aa-hidden", F_OK) != 0 && sessionRunning(); }
-
-void onC20(const nbt::most::View& m, void*) {
-    if (m.len < 7) return;
-    pthread_mutex_lock(&g_backMx);
-    if (m.data[2] != 0xFF) { g_ccsSrc = m.src; g_ccsDst = m.dst; g_ccsCounter = m.data[2]; }
-    const long long tm = nowMs();
-    if (g_backGuard && m.data[5] == 0x00 && m.data[3] == 1 && (m.data[6] & 0x02) && tm >= g_ignoreBackUntil &&
-        aaActive())
-        g_guardPending = true;                                         // the driver's BACK press: tilt right now
-    if (m.data[5] == 0x1D && g_ownTiltStage && tm < g_ownTiltUntil) {   // our own guard tilt coming back
-        if (g_ownTiltStage == 2 && m.data[3] == 1 && m.data[4] == 2) { g_ownTiltStage = 1; pthread_mutex_unlock(&g_backMx); return; }
-        if (g_ownTiltStage == 1 && m.data[3] == 0) { g_ownTiltStage = 0; pthread_mutex_unlock(&g_backMx); return; }
-    }
-    if (tm >= g_ownTiltUntil) g_ownTiltStage = 0;
-    if (g_tiltGuard && m.data[5] == 0x1D && m.data[3] == 1 && m.data[4] == 8 && aaActive()) {
-        g_guardPending = true;                                         // the driver's tilt left press: the same guard
-        g_guardTiltLeft = true;
-    } else if (m.data[5] == 0x1D && m.data[3] == 0 && g_guardTiltLeft) {
-        g_guardTiltLeft = false;                                       // its release: BACK, as after a tilt right
-        if (aaActive()) g_backPending = true;
-    }
-    if (m.data[5] == 0x1D && m.data[3] == 1 && m.data[4] == 2) g_tiltRightDown = true;
-    else if (m.data[5] == 0x1D && m.data[3] == 0 && g_tiltRightDown) {
-        g_tiltRightDown = false;
-        if (aaActive()) g_backPending = true;   // Android Auto on screen
-    }
-    pthread_mutex_unlock(&g_backMx);
-}
-
-uint8_t nextCounter(uint8_t c) { c = (uint8_t)(c + 1); return c == 0xFF ? 0 : c; }   // 0xFF = "ignore" (firmware)
-
-nbt::most::Msg backMsg(uint16_t src, uint16_t dst, uint8_t counter, bool down) {
-    nbt::most::Msg m;
-    m.txType = 0; m.varTag = 1; m.varVal = 0;      // as nbt_hwvideo sends (vehicle-tested)
-    m.dst = dst; m.src = src; m.fblock = 0xE5; m.inst = 0x01; m.fkt = 0xC20; m.opType = 0xC; m.hdrTag = 0xFFFFu;
-    const uint8_t d[7] = { 0x01, 0x1D, counter, (uint8_t)(down ? 1 : 0), 0x00, 0x00, 0x02 };   // hard key, sensor BACK
-    m.data.assign(d, d + 7);
-    return m;
-}
 
 // --- steering wheel roller -> media keys (see the header) ---
 unsigned wheelKey(const char* name, unsigned dflt) {
@@ -511,7 +430,8 @@ bool g_navOpensAa = true;
 int g_prevMedia = -1;           // -1 = not read yet (the first read is only the starting point)
 long long g_mediaNextCheck = 0;
 bool g_navAudio = true;
-bool g_navAudioPending = false;  // NAV pressed while Android Auto was on screen; under g_backMx
+pthread_mutex_t g_navAudioMx = PTHREAD_MUTEX_INITIALIZER;
+bool g_navAudioPending = false;  // NAV pressed while Android Auto was on screen
 
 void playSwitchIfNeeded(nbt::most::Client& most) {
     if (!g_playAux) return;
@@ -528,10 +448,10 @@ void playSwitchIfNeeded(nbt::most::Client& most) {
 
 // main thread: NAV pressed while Android Auto was on screen -> Android Auto audio / play-pause (see the header)
 void navAudioIfNeeded(nbt::most::Client& most) {
-    pthread_mutex_lock(&g_backMx);
+    pthread_mutex_lock(&g_navAudioMx);
     const bool go = g_navAudioPending;
     g_navAudioPending = false;
-    pthread_mutex_unlock(&g_backMx);
+    pthread_mutex_unlock(&g_navAudioMx);
     if (!go || !sessionRunning()) return;
     const int st = mediaState();
     const bool onAux = g_lastSource == (int)g_auxSource;
@@ -570,76 +490,23 @@ void favouritesIfNeeded(nbt::most::Client& most) {
     }
 }
 
-nbt::most::Msg tiltRightMsg(uint16_t src, uint16_t dst, uint8_t counter, bool down) {
-    nbt::most::Msg m = backMsg(src, dst, counter, down);
-    m.data[4] = down ? 0x02 : 0x00; m.data[5] = 0x1D; m.data[6] = 0x01;   // car trace: 01 1d c 01 02 1d 01 / 01 1d c 00 00 1d 01
-    return m;
-}
-
-// main thread: the tilt right of the BACK guard
-void sendGuardIfPending(nbt::most::Client& most) {
-    pthread_mutex_lock(&g_backMx);
-    if (!g_guardPending) { pthread_mutex_unlock(&g_backMx); return; }
-    g_guardPending = false;
-    const uint16_t src = g_ccsSrc, dst = g_ccsDst;
-    const uint8_t c1 = nextCounter(g_ccsCounter), c2 = nextCounter(c1);
-    g_ccsCounter = c2;
-    g_ignoreTiltUntil = nowMs() + 600;
-    g_ownTiltStage = 2; g_ownTiltUntil = nowMs() + 300;
-    pthread_mutex_unlock(&g_backMx);
-    if (!src || !dst) { pthread_mutex_lock(&g_backMx); g_ownTiltStage = 0; pthread_mutex_unlock(&g_backMx); return; }
-    if (FILE* f = fopen("/fs/ram3/nbt-aa-guard", "w")) fclose(f);
-    most.send(tiltRightMsg(src, dst, c1, true));
-    usleep(30000);
-    most.send(tiltRightMsg(src, dst, c2, false));
-    printf("[Knob] BACK guard: tilt right to iDrive (%04X->%04X, counters %02x %02x)\n", src, dst, c1, c2);
-}
-
-// main thread: never send from the DSI callback thread
-void sendBackIfPending(nbt::most::Client& most) {
-    pthread_mutex_lock(&g_backMx);
-    if (!g_backPending) { pthread_mutex_unlock(&g_backMx); return; }
-    g_backPending = false;
-    const uint16_t src = g_ccsSrc, dst = g_ccsDst;
-    const uint8_t c1 = nextCounter(g_ccsCounter), c2 = nextCounter(c1);
-    g_ccsCounter = c2;
-    g_ignoreBackUntil = nowMs() + 600;
-    pthread_mutex_unlock(&g_backMx);
-    if (!src || !dst) return;
-    printf("[Knob] tilt right: BACK to iDrive (%04X->%04X, counters %02x %02x)\n", src, dst, c1, c2);
-    most.send(backMsg(src, dst, c1, true));
-    usleep(100000);
-    most.send(backMsg(src, dst, c2, false));
-}
-
 void onKnob(const nbt::car::CcsEvent& ev, void*) {
     char line[48];
     int n;
-    if (!strcmp(ev.what, "TILT_RIGHT")) {
-        pthread_mutex_lock(&g_backMx);
-        const bool ours = nowMs() < g_ignoreTiltUntil;
-        pthread_mutex_unlock(&g_backMx);
-        if (ours) { printf("[Knob] TILT_RIGHT %s: our own (BACK guard), not for the phone\n", ev.down ? "down" : "up"); return; }
-    }
-    if (ev.keycode == nbt::AAK_BACK) {
-        pthread_mutex_lock(&g_backMx);
-        const bool ours = nowMs() < g_ignoreBackUntil;
-        pthread_mutex_unlock(&g_backMx);
-        if (ours) { printf("[Knob] %s %s: our own BACK, not for the phone\n", ev.what, ev.down ? "down" : "up"); return; }
-        // the driver's BACK while Android Auto is on screen (2026-11-17): iDrive goes back in its own history and leaves
-        // the page; this flag tells the HMI plugin to bring Android Auto back (aa_entry_plugin, Checker)
-        if (ev.down && access("/fs/ram3/nbt-aa-hidden", F_OK) != 0) {
-            int fd = open("/fs/ram3/nbt-aa-back", O_WRONLY | O_CREAT | O_TRUNC, 0644);
-            if (fd >= 0) close(fd);
-        }
+    // iDrive can navigate back on either input; keep it in projection if the input was meant for the phone.
+    if (ev.kind == 1 && ev.down && !ev.cancel &&
+        (ev.keycode == nbt::AAK_BACK || !strcmp(ev.what, "TILT_LEFT")) &&
+        access(NBT_AA_HIDDEN_FILE, F_OK) != 0) {
+        int fd = open("/fs/ram3/nbt-aa-back", O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        if (fd >= 0) close(fd);
     }
     // NAV opens Android Auto (user 2026-11-17): iDrive still gets the key and opens its navigation, the show request
     // (HMI plugin, checked every 250 ms) brings Android Auto back over it. NBT_NAV_OPENS_AA=0: NAV stays with iDrive.
     if (!ev.keycode && ev.kind == 1 && ev.down && !ev.cancel && g_navOpensAa && !strcmp(ev.what, "NAV") && sessionRunning()) {
-        if (g_navAudio && aaActive()) {                             // already in Android Auto: its audio (main thread)
-            pthread_mutex_lock(&g_backMx);
+        if (g_navAudio && access(NBT_AA_HIDDEN_FILE, F_OK) != 0) {  // already in Android Auto: its audio (main thread)
+            pthread_mutex_lock(&g_navAudioMx);
             g_navAudioPending = true;
-            pthread_mutex_unlock(&g_backMx);
+            pthread_mutex_unlock(&g_navAudioMx);
         }
         if (FILE* s = fopen("/fs/ram3/nbt-aa-show", "w")) fclose(s);
         printf("[Knob] NAV: Android Auto to the front (show request)\n");
@@ -881,7 +748,6 @@ int main(int argc, char** argv) {
     static nbt::most::Client most;
     static nbt::car::CcsInput ccs;
     if (!ccs.attach(most, nbt::car::readCcsConfig(), &onKnob, NULL)) return 3;
-    if (!most.addRoute(0xE5, 0x01, 0xC20, 0xC, &onC20, NULL)) printf("[Knob] no room for the split-screen BACK route\n");
     g_wheelUp = wheelKey("NBT_WHEEL_UP", 88); g_wheelDown = wheelKey("NBT_WHEEL_DOWN", 87); g_wheelPush = wheelKey("NBT_WHEEL_PUSH", 85);
     if (!trace && access("/var/opt/hmi/data/rw/NbtAndroidAutoRT/wheel-off", F_OK) != 0) {
         loadMflMap();
@@ -895,8 +761,6 @@ int main(int argc, char** argv) {
     g_playAux = wheelKey("NBT_PLAY_AUX", 1) != 0 && !trace;
     g_navOpensAa = wheelKey("NBT_NAV_OPENS_AA", 1) != 0 && !trace;
     g_navAudio = wheelKey("NBT_NAV_AUDIO", 1) != 0 && !trace;
-    g_backGuard = wheelKey("NBT_BACK_GUARD", 1) != 0 && !trace;
-    g_tiltGuard = wheelKey("NBT_TILT_GUARD", 1) != 0 && !trace;
     {
         const char* v = getenv("NBT_AUX_SOURCE");
         if (v && *v) g_auxSource = (unsigned)strtoul(v, 0, 16) & 0xFF;
@@ -935,7 +799,6 @@ int main(int argc, char** argv) {
         usleep(20000);
         if (most.state() != nbt::most::kUp) subscribed = false;
         else if (!subscribed) subscribed = sourceNotification(most, true);   // answered with the current source
-        if (!trace) { sendGuardIfPending(most); sendBackIfPending(most); }
         favouritesIfNeeded(most);
         playSwitchIfNeeded(most);
         navAudioIfNeeded(most);

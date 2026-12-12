@@ -95,28 +95,28 @@ int main(int argc, char** argv)
     require_test(capture_pid > 0 && old_http > 0, "spawn original session");
     g_last_report = LLONG_MAX / 2;
     require_test(pthread_create(&writer, NULL, fake_writer, &writer_args) == 0, "start fake video writer");
-    ok = recover_video_chain(&http, &decoder, &hwv, &capture, 0, 0, 0, 0, 1, 1, "session");
+    ok = recover_video_chain(&http, &decoder, &hwv, &capture, 0, 0, 0, 1, 1, "session");
     require_test(pthread_join(writer, &thread_result) == 0, "join fake writer");
     passed = ok && !thread_result && alive(&capture) && capture.pid == capture_pid &&
              alive(&http) && http.pid != old_http && alive(&decoder);
     writer_args.generation = 2;
     writer_args.outcome = "failed";
     require_test(pthread_create(&writer, NULL, fake_writer, &writer_args) == 0, "start failed recovery writer");
-    ok = recover_video_chain(&http, &decoder, &hwv, &capture, 0, 0, 0, 0, 1, 2, "session");
+    ok = recover_video_chain(&http, &decoder, &hwv, &capture, 0, 0, 0, 1, 2, "session");
     require_test(pthread_join(writer, &thread_result) == 0, "join failed recovery writer");
     passed = passed && !ok && !thread_result && alive(&capture) && capture.pid == capture_pid;
     old_http = http.pid;
     end(&http);
     require_test(video_recovery_publish(test_control, "session", generation, "pause") &&
                  video_recovery_publish(test_status, "session", generation, "fault"), "publish stale video state");
-    ok = prepare_video_chain(&http, &decoder, &hwv, &capture, 0, 0, 0, 0, 1, &generation, 1);
+    ok = prepare_video_chain(&http, &decoder, &hwv, &capture, 0, 0, 0, 1, &generation, 1);
     passed = passed && ok && generation == 4 && alive(&capture) && capture.pid == capture_pid &&
              alive(&http) && http.pid != old_http && alive(&decoder) &&
              access(test_control, F_OK) && access(test_status, F_OK);
     writer_args.generation = 3;
     writer_args.kill_pid = capture_pid;
     require_test(pthread_create(&writer, NULL, fake_writer, &writer_args) == 0, "start USB loss simulation");
-    ok = recover_video_chain(&http, &decoder, &hwv, &capture, 0, 0, 0, 0, 1, 3, "session");
+    ok = recover_video_chain(&http, &decoder, &hwv, &capture, 0, 0, 0, 1, 3, "session");
     require_test(pthread_join(writer, &thread_result) == 0, "join USB loss simulation");
     passed = passed && !ok && !thread_result && !alive(&capture);
     end(&http);

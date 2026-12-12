@@ -16,7 +16,7 @@
  * nbt_knob and nbt_cluster run only during a connection attempt/session.
  *
  * Behaviour switches are files in the runtime directory (written by boot.sh / the HMI plugin):
- *   center800   phone canvas 800x480 1:1 in the middle of the display      split800  same, at the left edge
+ *   center800   phone canvas 800x480 1:1 in the middle of the display
  *   anamorph    phone canvas 800x480 stretched 1.6x horizontally ("wide")  res720    1280x720 canvas, cropped
  *   gate.mode   only touch the phone after the HMI page was opened
  *   bt-audio    Bluetooth sound instead of Android Auto sound
@@ -1015,12 +1015,11 @@ static void hmi_visible(void)
     (void)r;
 }
 
-/* nbt_hwvideo for one session; viewport x,y,w,h on the 1280x480 display: centred (240,0) or left edge (0,0, iDrive
- * stays visible). restart > 0: a later attempt in the same session (own log file). */
-static Child start_hwvideo(int center, int right, unsigned session, unsigned restart)
+/* nbt_hwvideo for one session; restart > 0: a later attempt in the same session (own log file). */
+static Child start_hwvideo(int center, unsigned session, unsigned restart)
 {
     char* args[] = {"./nbt_hwvideo", "--rows", "480", center ? "--viewport" : 0,
-                    right ? "0,0,800,480" : "240,0,800,480", right ? "--keep-hmi" : 0, 0};
+                    "240,0,800,480", 0};
     char hwname[48];
     Child c;
     if (restart)
@@ -1034,7 +1033,7 @@ static Child start_hwvideo(int center, int right, unsigned session, unsigned res
 }
 
 static int start_video_chain(Child* http, Child* decoder, Child* hwv, Child* capture,
-                             int center, int ana, int right, int res720,
+                             int center, int ana, int res720,
                              unsigned session, unsigned generation)
 {
     char *http_args[] = {"./fifo_http", "annexb.fifo", "http.ready", 0};
@@ -1062,7 +1061,7 @@ static int start_video_chain(Child* http, Child* decoder, Child* hwv, Child* cap
         (capture && !alive(capture)))
         return 0;
     if (!generation || access("/fs/ram3/nbt-aa-hidden", F_OK))
-        *hwv = start_hwvideo(center, right, session, generation);
+        *hwv = start_hwvideo(center, session, generation);
     return 1;
 }
 
@@ -1074,7 +1073,7 @@ static int video_recovery_failed(const char* token, unsigned generation, const c
 }
 
 static int recover_video_chain(Child* http, Child* decoder, Child* hwv, Child* capture,
-                               int center, int ana, int right, int res720,
+                               int center, int ana, int res720,
                                unsigned session, unsigned generation, const char* token)
 {
     long long limit = ms() + 5000;
@@ -1104,7 +1103,7 @@ static int recover_video_chain(Child* http, Child* decoder, Child* hwv, Child* c
     drain(fifo);
     close(fifo);
     if (!alive(capture) || stopping ||
-        !start_video_chain(http, decoder, hwv, capture, center, ana, right, res720,
+        !start_video_chain(http, decoder, hwv, capture, center, ana, res720,
                            session, generation))
         return video_recovery_failed(token, generation, "start_children", 0);
     if (!video_recovery_publish(NBT_VIDEO_CONTROL, token, generation, "ready"))
@@ -1132,7 +1131,7 @@ static int recover_video_chain(Child* http, Child* decoder, Child* hwv, Child* c
 }
 
 static int prepare_video_chain(Child* http, Child* decoder, Child* hwv, Child* capture,
-                               int center, int ana, int right, int res720, unsigned session,
+                               int center, int ana, int res720, unsigned session,
                                unsigned* generation, int restart)
 {
     int fifo;
@@ -1148,7 +1147,7 @@ static int prepare_video_chain(Child* http, Child* decoder, Child* hwv, Child* c
     drain(fifo);
     close(fifo);
     return alive(capture) && !stopping &&
-           start_video_chain(http, decoder, hwv, capture, center, ana, right, res720, session, ++*generation);
+           start_video_chain(http, decoder, hwv, capture, center, ana, res720, session, ++*generation);
 }
 
 /* ---- main ------------------------------------------------------------------------------------------------------------ */
@@ -1169,7 +1168,7 @@ int main(int argc, char** argv)
     long long stale_usb_until = -1;
     UsbDev stale_usb = {0, 0, 0, 0};
     int recovered = 0; /* pid of a native_service whose stale lock we took over */
-    int gate = 0, res720 = 0, center = 0, ana = 0, right = 0; /* mode switches */
+    int gate = 0, res720 = 0, center = 0, ana = 0; /* mode switches */
     unsigned session = 0;
     char bus_text[16], device_text[16];
 
@@ -1275,11 +1274,6 @@ int main(int argc, char** argv)
          * shown 1:1 in the middle of the 1280x480 display (black bars of 240 px left and right). No scaling at all: as sharp as
          * the video path allows (the capture is 800x480 anyway), instead of 800x300 stretched 1.6x both ways. */
         center = access("center800", F_OK) == 0;
-        /* split800 (user idea 2026-11-08): same 1:1 picture at the LEFT edge (0..799); iDrive stays visible on the right
-         * 480 px, exactly where its own split screen (480x480 windows) sits. This is the "16:9" mode of the HMI page. */
-        right = !center && access("split800", F_OK) == 0;
-        if (right)
-            center = 1;
         if (center) {
             res720 = 0;
             setenv("NBT_VID_RES", "1", 1);
@@ -1407,7 +1401,7 @@ int main(int argc, char** argv)
                     setenv("NBT_AOA_PRODUCT", "2d01", 1);
                 else
                     unsetenv("NBT_AOA_PRODUCT");
-                video_started = start_video_chain(&http, &decoder, &hwv, NULL, center, ana, right, res720, session, 0);
+                video_started = start_video_chain(&http, &decoder, &hwv, NULL, center, ana, res720, session, 0);
             }
 
             /* step 4: the Android Auto session itself */
@@ -1522,7 +1516,7 @@ int main(int argc, char** argv)
                                                                 sizeof(state)) &&
                                             seen == video_generation && !strcmp(state, "fault");
                                 if (!usb_recovering ||
-                                    !prepare_video_chain(&http, &decoder, &hwv, &capture, center, ana, right, res720,
+                                    !prepare_video_chain(&http, &decoder, &hwv, &capture, center, ana, res720,
                                                          session, &video_generation, ended != NULL || fault)) {
                                     fprintf(stderr, "native_service: cannot prepare video for USB recovery\n");
                                     recovery_failed = 1;
@@ -1556,7 +1550,7 @@ int main(int argc, char** argv)
                                        ended ? ended->name : "fifo_peer", ended ? (long)ended->started_pid : 0L,
                                        ended ? ended->status : -1, ms());
                                 if ((last_video_recovery && ms() - last_video_recovery < 10000) ||
-                                    !recover_video_chain(&http, &decoder, &hwv, &capture, center, ana, right,
+                                    !recover_video_chain(&http, &decoder, &hwv, &capture, center, ana,
                                                          res720, session, ++video_generation, video_token)) {
                                     recovery_failed = 1;
                                     break;
@@ -1589,7 +1583,7 @@ int main(int argc, char** argv)
                                      hwv.status >= 0 && WIFEXITED(hwv.status) ? WEXITSTATUS(hwv.status) : -1);
                             plog_line("nbt_hwvideo ended (exit %s): starting it again", line, session);
                             incident("no-picture", line, 60000);
-                            hwv = start_hwvideo(center, right, session, ++hwv_restarts);
+                            hwv = start_hwvideo(center, session, ++hwv_restarts);
                             last_hwv = ms();
                         }
                         if (!unlink("stall")) { /* session saw no video for 15 s while the page was on screen */

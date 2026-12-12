@@ -10,12 +10,12 @@ OUT=$P/logs/cluster-trace.txt
 T=/fs/ram3/nbt-cluster-trace
 SECONDS_MAX=${1:-3600}
 mkdir -p $T $P/logs
-if test -e $T/running; then exit 0; fi     # one instance per boot (boot.sh may run again after a picture-mode change)
+if test -e $T/running; then exit 0; fi     # one instance per boot, even if the service restarts
 touch $T/running
 filter() {
   grep -i -e 'NEW WINDOW' -e 'Window .* created' -e 'destroy' -e 'zorder' -e 'visible' -e 'Desktop' -e 'display width' \
           -e 'GuidanceViewer' -e 'GuidingView' -e 'junction' -e 'kombi' -e 'cluster' -e 'apix' -e 'KD_' -e 'viewport' \
-          -e 'moveWindow' -e 'setWindow' -e 'MapViewer' -e 'Splitscreen'
+          -e 'moveWindow' -e 'setWindow' -e 'MapViewer'
 }
 echo "=== cluster trace start `date`, $SECONDS_MAX s" >> $OUT
 pidin arg 2>/dev/null | grep -i -e Navigation -e WalServer -e apix -e GuidanceViewer | grep -v grep >> $OUT

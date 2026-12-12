@@ -3,8 +3,10 @@
     "libAppFramework.A.so": [
       "_ZN3bmw11BasicStringIcEC1EPKc",
       "_ZN3bmw11BasicStringIcED1Ev",
+      "_ZN3bmw9PluginApp10addHandlerEjRKNS_8DelegateIbRKNS_6ParcelEvvvEE",
       "_ZN3bmw9PluginApp10addHandlerEjjRKNS_8DelegateIbRKNS_6ParcelEvvvEE",
       "_ZN3bmw9PluginApp11updateModelEjRKNS_6TextIDE",
+      "_ZN3bmw9PluginApp11updateModelEjb",
       "_ZN3bmw9PluginApp11updateModelEji",
       "_ZN3bmw9PluginApp12triggerEventEj",
       "_ZN3bmw9PluginApp33cdsAddPropertyChangedEventHandlerERNS_11BasicStringIcEEjRKNS_8DelegateIbRKNS1_ItEEvvvEE",
@@ -130,6 +132,18 @@
       "provider": "libCoreFramework.A.so",
       "runtime": "used-by-existing-plugin"
     },
+    "_ZN3bmw9PluginApp10addHandlerEjRKNS_8DelegateIbRKNS_6ParcelEvvvEE": {
+      "availability": "layout-partial",
+      "declaration": "void addHandler(unsigned, const ActionDelegate&)",
+      "evidence": [
+        "toolchain/framework-api/README.md:Original NBT checkbox imports",
+        "src/idrive/aa_entry_plugin.cpp:create"
+      ],
+      "header": "bmw/hmi.hpp",
+      "notes": "hmi-checkbox",
+      "provider": "libAppFramework.A.so",
+      "runtime": "offline-reviewed-original-nbt-checkbox"
+    },
     "_ZN3bmw9PluginApp10addHandlerEjjRKNS_8DelegateIbRKNS_6ParcelEvvvEE": {
       "availability": "layout-partial",
       "declaration": "void addHandler(unsigned, unsigned, const ActionDelegate&)",
@@ -151,6 +165,18 @@
       "notes": "hmi",
       "provider": "libAppFramework.A.so",
       "runtime": "used-by-existing-plugin"
+    },
+    "_ZN3bmw9PluginApp11updateModelEjb": {
+      "availability": "caller-supported",
+      "declaration": "void updateModel(unsigned, bool)",
+      "evidence": [
+        "toolchain/framework-api/README.md:Original NBT checkbox imports",
+        "src/idrive/aa_entry_plugin.cpp:Entry::syncBootSetting"
+      ],
+      "header": "bmw/hmi.hpp",
+      "notes": "hmi-checkbox",
+      "provider": "libAppFramework.A.so",
+      "runtime": "offline-reviewed-original-nbt-checkbox"
     },
     "_ZN3bmw9PluginApp11updateModelEji": {
       "availability": "caller-supported",
@@ -268,6 +294,13 @@
       "runtime": "Existing usage is a review baseline, not target qualification for new features or firmware.",
       "signature": "Inherited declarations match existing repository callers; symbol names do not prove return types.",
       "threading": "Existing HMI dispatch lifecycle only; thread safety and new lifecycle transitions are not established."
+    },
+    "hmi-checkbox": {
+      "layout": "Pinned original-NBT x86 provider and the existing two-word ActionDelegate only.",
+      "ownership": "The action registration copies the delegate; its receiver must outlive the live plugin's dispatch.",
+      "runtime": "Offline approval for the native first-session checkbox, not vehicle validation or approval for other firmware.",
+      "signature": "The provider copies the callback object and stub and passes the callback its Parcel by reference. Boolean model updates forward the model ID and an unsigned boolean byte; neither registration nor update consumes a return value.",
+      "threading": "Register in the existing plugin factory; update from the existing HMI focus, poll, and action callbacks only."
     },
     "hmi-teardown": {
       "layout": "Pinned original-NBT x86 provider and the existing PluginApp and BasicString declarations only.",

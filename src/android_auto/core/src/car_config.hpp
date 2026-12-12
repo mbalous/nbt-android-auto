@@ -173,8 +173,8 @@ inline void displaySize(int& w, int& h) {
 }
 
 // The carplay.ini coding is the factory CarPlay PICTURE size, which on some cars is smaller than the panel:
-// 1180_480 on MINI, and a non-full-screen CarPlay coding (picture on the left ~2/3, iDrive's split screen on the
-// right) on some F-series NBT Evo cars, where Android Auto then filled only that part of the screen (user photo,
+// 1180_480 on MINI, and a non-full-screen CarPlay coding (picture on the left ~2/3) on some F-series NBT Evo
+// cars, where Android Auto then filled only that part of the screen (user photo,
 // 2026-10-29). When the display is at least as large as the coded picture in both directions, use the display.
 // With no coded size at all (no carplay.ini: CarPlay was never coded, issue #169, or a file without [Screen]) the
 // display is the only source: without it such a car got the 1280x480 default and, on a larger panel, a picture in the

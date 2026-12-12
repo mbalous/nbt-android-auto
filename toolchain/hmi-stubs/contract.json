@@ -4,8 +4,10 @@
     "libAppFramework.A.so": [
       "_ZN3bmw11BasicStringIcEC1EPKc",
       "_ZN3bmw11BasicStringIcED1Ev",
+      "_ZN3bmw9PluginApp10addHandlerEjRKNS_8DelegateIbRKNS_6ParcelEvvvEE",
       "_ZN3bmw9PluginApp10addHandlerEjjRKNS_8DelegateIbRKNS_6ParcelEvvvEE",
       "_ZN3bmw9PluginApp11updateModelEjRKNS_6TextIDE",
+      "_ZN3bmw9PluginApp11updateModelEjb",
       "_ZN3bmw9PluginApp11updateModelEji",
       "_ZN3bmw9PluginApp12triggerEventEj",
       "_ZN3bmw9PluginApp33cdsAddPropertyChangedEventHandlerERNS_11BasicStringIcEEjRKNS_8DelegateIbRKNS1_ItEEvvvEE",

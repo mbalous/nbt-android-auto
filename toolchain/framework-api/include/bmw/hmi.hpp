@@ -44,7 +44,9 @@ public:
     void post(Runnable*, unsigned);
     void triggerEvent(unsigned);
     void updateModel(unsigned, const TextID&);
+    void updateModel(unsigned, bool);
     void updateModel(unsigned, int);
+    void addHandler(unsigned, const ActionDelegate&);
     void addHandler(unsigned, unsigned, const ActionDelegate&);
     void cdsAddPropertyChangedEventHandler(BasicString<char>&, unsigned, const CdsDelegate&);
     void cdsRemovePropertyChangedEventHandler(BasicString<char>&);

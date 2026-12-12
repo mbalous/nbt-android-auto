@@ -76,17 +76,15 @@ rm -f $R/gate.mode
 if test -e $P/gate-on; then touch $R/gate.mode; echo 'gate on'; fi
 DPI=140
 if test -f $P/vid.dpi; then DPI=`sed 1q $P/vid.dpi`; fi
-# picture mode (car-tested 2026-11-08), one flag file in $P, none = classic 800x300 stretched to the whole display:
+# picture mode (car-tested 2026-11-08), optional flag file in $P:
 #   anamorph   whole 800x480 canvas, phone told pixels are 1.6x wide, stretched to 1280 horizontally only
 #   center800  whole 800x480 canvas 1:1 in the middle, black bars left/right
-#   split800   whole 800x480 canvas 1:1 at the left edge, iDrive split screen visible on the right
 # These modes use the full 800x480 canvas: DPI 150 by default (the 800x300 DPI of 100 would make everything tiny),
 # own value in $P/mode.dpi.
-# Default without any flag: anamorph ("Breitbild" in the Android Auto page, which writes split800 or anamorph);
-# $P/classic restores the old 800x300 picture.
-rm -f $R/center800 $R/anamorph $R/split800
+# Default without any flag: anamorph. $P/classic restores the old 800x300 picture.
+rm -f $R/center800 $R/anamorph
 MODE=anamorph
-for m in split800 center800 anamorph classic; do
+for m in center800 anamorph classic; do
   if test -e $P/$m; then MODE=$m; break; fi
 done
 if test $MODE != classic; then

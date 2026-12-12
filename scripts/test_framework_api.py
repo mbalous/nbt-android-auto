@@ -163,6 +163,12 @@ class FrameworkApiTests(unittest.TestCase):
             }
             self.assertLessEqual(teardown, set(reviewed["imports"][provider]))
             self.assertTrue(teardown.isdisjoint(reviewed["unreviewed"][provider]))
+            checkbox = {
+                "_ZN3bmw9PluginApp10addHandlerEjRKNS_8DelegateIbRKNS_6ParcelEvvvEE",
+                "_ZN3bmw9PluginApp11updateModelEjb",
+            }
+            self.assertLessEqual(checkbox, set(reviewed["imports"][provider]))
+            self.assertTrue(checkbox.isdisjoint(reviewed["unreviewed"][provider]))
             extra = "_ZN3bmw9PluginApp5startEv"
             output = plugin(extra)
             with self.assertRaisesRegex(ValueError, "consumer contract"):

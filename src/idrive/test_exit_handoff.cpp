@@ -36,7 +36,7 @@ static pid_t spawn(const char*, int, const int*, const struct inheritance*, char
     return 123;
 }
 static std::string test_dir;
-static bool fail_marker_sync, fail_marker_unlink;
+static bool fail_marker_sync, fail_marker_unlink, fail_boot_unlink;
 static std::string test_path(const char* path)
 {
     const char prefix[] = "/fs/ram3/";
@@ -63,7 +63,8 @@ static int test_fsync(int fd)
 }
 static int test_unlink(const char* path)
 {
-    if (fail_marker_unlink && test_path(path) == test_dir + "/plugin-init.pending") {
+    if ((fail_marker_unlink && test_path(path) == test_dir + "/plugin-init.pending") ||
+        (fail_boot_unlink && test_path(path) == test_dir + "/start-at-boot.off")) {
         errno = EACCES;
         return -1;
     }
@@ -90,6 +91,9 @@ static unsigned constructions;
 static std::vector<std::string> subscriptions, removals;
 static unsigned stops, stopped_after_removals;
 static bool parcel_focus;
+static std::vector<bool> boot_model_values;
+static unsigned registered_action;
+static bmw::ActionDelegate registered_delegate;
 namespace bmw {
 template<class T> BasicString<T>::BasicString(const T* data) : data_(const_cast<T*>(data)) {}
 template<class T> BasicString<T>::BasicString(const BasicString& other) : data_(other.data_) {}
@@ -102,6 +106,7 @@ void PluginApp::post(Runnable*, unsigned) { ++posts; }
 void PluginApp::triggerEvent(unsigned event) { events.push_back(event); }
 void PluginApp::updateModel(unsigned, int) {}
 void PluginApp::updateModel(unsigned, const TextID&) {}
+void PluginApp::updateModel(unsigned id, bool value) { if(id==kBootModel)boot_model_values.push_back(value); }
 void PluginApp::cdsAddPropertyChangedEventHandler(BasicString<char>& key, unsigned, const CdsDelegate&)
 {
     subscriptions.push_back(*reinterpret_cast<char* const*>(&key));
@@ -111,6 +116,11 @@ void PluginApp::cdsRemovePropertyChangedEventHandler(BasicString<char>& key)
     removals.push_back(*reinterpret_cast<char* const*>(&key));
 }
 void PluginApp::stop() { ++stops; stopped_after_removals = removals.size(); }
+void PluginApp::addHandler(unsigned id, const ActionDelegate& handler)
+{
+    registered_action=id;
+    registered_delegate=handler;
+}
 void PluginApp::addHandler(unsigned, unsigned, const ActionDelegate&) {}
 bool Parcel::readBool(bool& value) const { value = parcel_focus; return true; }
 TextID::TextID(unsigned) {}
@@ -212,6 +222,58 @@ int main(int argc, char** argv)
     e.target.run();
     require(!e.exitPending && !exists(kLeave), "explicit show cancels pending exit");
 
+    Entry after_back;
+    after_back.app = &app;
+    write_file(kBackKey, "");
+    const size_t before_back = events.size();
+    after_back.checker.run();
+    require(events.size() == before_back + 1 && events.back() == kEvPoolFirst &&
+            !exists(kBackKey) && !exists(kHidden), "recover projection focus after physical BACK");
+
+    Entry settings;
+    settings.app = settings.target.app = &app;
+    settings.showUntilMs = now_ms() + 4000;
+    settings.showRetryAtMs = now_ms() + 1000;
+    write_file(kShowRequest, "");
+    bmw::Parcel focus;
+    parcel_focus = true;
+    const size_t before_settings = events.size();
+    Entry::entryFocus(&settings, focus);
+    require(settings.entryFocused && settings.target.target == kHoldState && exists(kRequest) &&
+            exists(kHidden) && !exists(kShowRequest) && !settings.showUntilMs && !settings.showRetryAtMs,
+            "opening settings with a live session hides projection and cancels queued reopens");
+    settings.visibleMask = 1;
+    settings.checker.run();
+    settings.run();
+    require(events.size() == before_settings, "settings do not redirect to projection on a focus check or status poll");
+    require(boot_model_values.size() == 1 && boot_model_values.back(), "missing flag initializes checkbox as checked");
+    const unsigned before_toggle = posts;
+    require(Entry::bootToggle(&settings, focus) && exists(kBootOff) && !boot_model_values.back(),
+            "unchecking persists the preference and updates the boolean model");
+    fail_boot_unlink = true;
+    require(!Entry::bootToggle(&settings, focus) && exists(kBootOff) && !boot_model_values.back(),
+            "a failed save restores the checkbox to the persisted value");
+    fail_boot_unlink = false;
+    require(Entry::bootToggle(&settings, focus) && !exists(kBootOff) && boot_model_values.back(),
+            "checking removes the flag and updates the boolean model");
+    require(settings.entryFocused && posts == before_toggle && events.size() == before_settings,
+            "changing the checkbox does not navigate away");
+    parcel_focus = false;
+    Entry::entryFocus(&settings, focus);
+    require(!Entry::bootToggle(&settings, focus) && !exists(kBootOff), "ignore checkbox actions outside settings");
+    parcel_focus = true;
+    sysAskFocus(&settings, focus);
+    write_file(kShowRequest, "");
+    settings.target.run();
+    require(events.size() == before_settings && exists(kHidden) && !exists(kShowRequest),
+            "a show request cannot interrupt a settings subpage");
+    parcel_focus = false;
+    sysAskFocus(&settings, focus);
+    parcel_focus = true;
+    Entry::holdFocus(&settings.slots[0], focus);
+    require(!settings.settingsFocused() && !exists(kHidden), "selecting the projection state restores the picture");
+    g_cds.scheduled = false;
+
     test_unlink(kState);
     write_file(kBoot, "");
     constructions = posts = spawn_count = 0;
@@ -227,9 +289,9 @@ int main(int argc, char** argv)
     fail_marker_sync = false;
     require(test_unlink(kFactoryPending) == 0, "clear failed guard marker");
     bmw::IPluginApp* plugin = create(dispatcher, "test", bundle, bundle);
-    require(plugin && constructions == 1 && !exists(kFactoryPending) && posts == 0 && spawn_count == 0,
+    require(plugin && constructions == 1 && !exists(kFactoryPending) && posts == 0 && spawn_count == 0 &&
+            registered_action == kBootAction && registered_delegate.object == &entry && registered_delegate.stub,
             "successful factory clears the marker without starting background work");
-    bmw::Parcel focus;
     parcel_focus = false;
     Entry::entryFocus(&entry, focus);
     Entry::holdFocus(&entry.slots[0], focus);
@@ -237,11 +299,14 @@ int main(int argc, char** argv)
     parcel_focus = true;
     Entry::entryFocus(&entry, focus);
     require(spawn_count == 1 && g_cds.scheduled, "opening the page starts the service and subscriptions");
+    require(registered_delegate.stub(registered_delegate.object, focus) && exists(kBootOff) &&
+            !boot_model_values.back(), "the registered checkbox delegate handles the live entry's action");
+    require(test_unlink(kBootOff) == 0, "restore the default setting for the next factory");
     const unsigned after_open = posts;
     Entry::entryFocus(&entry, focus);
     require(spawn_count == 1 && posts == after_open, "repeated focus does not duplicate launch or subscriptions");
-    g_lastMode = 0;
-    restartService(NULL);
+    g_lastRestart = 0;
+    restartService();
     require(spawn_count == 2 && spawn_command.find("sh /var/opt/hmi/data/rw/NbtAndroidAutoRT/boot.sh") !=
             std::string::npos, "fallback restart command is not truncated");
     FILE* shell = popen("sh -n", "w");
