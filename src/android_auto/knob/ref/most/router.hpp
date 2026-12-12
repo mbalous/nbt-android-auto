@@ -35,15 +35,11 @@ public:
         return false;
     }
 
-    // Runs every match and returns how many ran.
-    int dispatch(const View& m) const {
-        int ran = 0;
+    void dispatch(const View& m) const {
         for (int i = 0; i < n_; ++i) {
             if (!matches(routes_[i], m)) continue;
             routes_[i].h(m, routes_[i].user);
-            ++ran;
         }
-        return ran;
     }
 
     int size() const { return n_; }

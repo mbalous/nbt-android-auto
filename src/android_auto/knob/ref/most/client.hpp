@@ -3,12 +3,10 @@
 #ifndef MOST_CLIENT_HPP
 #define MOST_CLIENT_HPP
 
-// The daemon's one client on MOSTSubSystem.DSYSMOSTServer 4.5. It observes: consumers add routes for the messages they
-// want, and nothing is ever sent to a function block. There is no public send; the private DsiClient only registers.
-// This folder is the library: no Android Auto code, no environment reads, no consumer names.
+// Shared client for DSYSMOSTServer. Consumers add routes for the messages they want.
 //
 // What reaches a route depends on the message class (most/msg.hpp): normal and noinfo messages as they are, segments only
-// once joined, and transmit status not at all. All of them are counted.
+// once joined, and transmit status not at all.
 //
 // Handlers run on the DSI callback thread, one after the other, and everything behind them waits. The DSI library
 // queues between its receiver thread and this one with no bound seen, so a slow handler costs late events and memory in
@@ -49,18 +47,6 @@ typedef void (*LinkCb)(LinkState s, void* user);    // on the DSI callback threa
 typedef void (*TapCb)(const View& m, MsgClass c, void* user);
 typedef void (*InfoTapCb)(uint32_t id, const uint8_t* p, uint32_t len, void* user);
 
-// Totals since start().
-struct ClientStats {
-    uint32_t msgs;            // parsed messages
-    uint32_t normal, seg, txStatus, noInfo;
-    uint32_t routed;          // messages that reached at least one handler, a joined message counting once
-    uint32_t routedNonNormal; // messages a route wants, in any class other than normal
-    uint32_t joined;          // segmented messages joined and handed on
-    uint32_t segLost;         // segments a route wants that could not be joined: no first segment, or over the cap
-    uint32_t bad;             // frames that did not parse
-    uint32_t longestHandlerMs;
-};
-
 class Client {
 public:
     enum { kMaxKeys = 16, kMaxLinkListeners = 4 };
@@ -77,16 +63,11 @@ public:
     bool send(const Msg& m);
     unsigned deviceId() const;
     bool setInfoTap(InfoTapCb cb, void* user);
-    void setRawLog(bool on);                  // log every raw DSI event (very noisy)
 
     // Opens the DSI connection. With no consumer attached it does nothing and returns true. False: DSI open failed.
     bool start(const char* clientName);
 
     LinkState state() const;
-    ClientStats stats() const;
-
-    // One line with the counters since the last call, so a silent client still shows. From main's loop, every 60 s.
-    void logHealth();
 
 private:
     static void attachedTramp(DsiClient* c, void* self);
@@ -112,7 +93,6 @@ private:
     InfoTapCb infoTap_;
     void* infoTapUser_;
     bool started_;
-    bool rawLog_;
     char name_[32];
 
     // Callback thread only.
@@ -121,7 +101,7 @@ private:
     unsigned firstSeen_[kNoInfo + 1];
     unsigned routedNonNormalLogged_;
 
-    // Under lock_: the callback thread writes, logHealth and the getters read.
+    // Under lock_: the callback thread writes; send() and the getters read.
     mutable pthread_mutex_t lock_;
     LinkState state_;
     bool attached_;
@@ -131,10 +111,6 @@ private:
     bool haveComm_;
     uint32_t comm_;
     bool commOkSeen_;
-    ClientStats total_;
-    ClientStats lastHealth_;
-    uint32_t longestWindowMs_;
-    uint32_t lastHealthMs_;
 };
 
 } // namespace most

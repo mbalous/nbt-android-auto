@@ -69,24 +69,6 @@ inline bool parseView(const uint8_t* p, size_t len, View& m) {
     return true;
 }
 
-// The owning form, for the tools and for building messages.
-inline bool parseMessage(const uint8_t* p, size_t len, Msg& m) {
-    View v;
-    if (!parseView(p, len, v)) return false;
-    m.txType = v.txType;
-    m.varTag = v.varTag;
-    m.varVal = v.varVal;
-    m.dst    = v.dst;
-    m.src    = v.src;
-    m.fblock = v.fblock;
-    m.inst   = v.inst;
-    m.fkt    = v.fkt;
-    m.opType = v.op;
-    m.hdrTag = v.hdrTag;
-    m.data.assign(v.data, v.data + v.len);
-    return true;
-}
-
 // What a received message is, by the vendor client's test (informationProcessMessage, 0x10c1b8):
 //   varVal 19, 20, 21 with txType 1: first, middle and last segment of a longer message
 //   varVal 4..9: reverses the dispatch direction, inferred to be the transmit status of a sent message
