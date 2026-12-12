@@ -9,7 +9,9 @@
       "_ZN3bmw9PluginApp11updateModelEji",
       "_ZN3bmw9PluginApp12triggerEventEj",
       "_ZN3bmw9PluginApp33cdsAddPropertyChangedEventHandlerERNS_11BasicStringIcEEjRKNS_8DelegateIbRKNS1_ItEEvvvEE",
+      "_ZN3bmw9PluginApp36cdsRemovePropertyChangedEventHandlerERNS_11BasicStringIcEE",
       "_ZN3bmw9PluginApp4postEPNS_8RunnableEj",
+      "_ZN3bmw9PluginApp4stopEv",
       "_ZN3bmw9PluginAppC1ERNS_11IDispatcherENS_11BasicStringIcEERKNS_6BundleES7_",
       "_ZN3bmw9PluginAppD1Ev"
     ],

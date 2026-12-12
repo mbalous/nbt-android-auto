@@ -47,6 +47,8 @@ public:
     void updateModel(unsigned, int);
     void addHandler(unsigned, unsigned, const ActionDelegate&);
     void cdsAddPropertyChangedEventHandler(BasicString<char>&, unsigned, const CdsDelegate&);
+    void cdsRemovePropertyChangedEventHandler(BasicString<char>&);
+    void stop();
 private:
     uint32_t opaque_[1024];  // caller-allocated size used by this repository; not a recovered complete definition
 };
