@@ -20,7 +20,7 @@
 // Needs LD_LIBRARY_PATH=/opt/sys/lib:/lib:/usr/lib (DSI and WAL libraries).
 #include "most/client.hpp"
 #include "parking_video.hpp"
-#include <atomic>
+#include <pthread.h>
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <signal.h>
@@ -107,11 +107,24 @@ void onInfo(uint32_t id, const uint8_t* p, uint32_t len, void*) {
 // replies of VideoApp to OUR requests (dst = our device): ResultAck (op D) of BuildVideoConnection / StartVideo, errors
 // (op 9 ErrorAck, op F Error), and the CurrentVideoSource status we ask for every 5 s
 volatile int g_ack060 = 0, g_ackC01 = 0, g_err = 0;
-std::atomic<int> g_curSrc(-1);
+int g_curSrc = -1;
+pthread_mutex_t g_sourceLock = PTHREAD_MUTEX_INITIALIZER;
+int currentSource() {
+    pthread_mutex_lock(&g_sourceLock);
+    const int result = g_curSrc;
+    pthread_mutex_unlock(&g_sourceLock);
+    return result;
+}
+void setCurrentSource(int source) {
+    pthread_mutex_lock(&g_sourceLock);
+    g_curSrc = source;
+    pthread_mutex_unlock(&g_sourceLock);
+}
 volatile unsigned g_myDev = 0;
 void onReply(const nbt::most::View& m, nbt::most::MsgClass, void*) {
     if (m.fblock != 0xD7 && m.fblock != 0xD8) return;
-    if (m.fblock == 0xD8 && m.fkt == 0xC05 && m.op == 0xC && m.len >= 1 && (!g_myDev || m.dst == g_myDev)) g_curSrc = m.data[0];
+    if (m.fblock == 0xD8 && m.fkt == 0xC05 && m.op == 0xC && m.len >= 1 && g_myDev && m.dst == g_myDev)
+        setCurrentSource(m.data[0]);
     if (g_myDev && m.dst != g_myDev) return;
     if (m.op == 0xD || m.op == 0xF || m.op == 0x9) {
         printf("[hw] reply %02X fkt=%03X op=%X len=%u%s\n", m.fblock, m.fkt, m.op, (unsigned)m.len, m.op == 0xD ? "" : " (ERROR)");
@@ -142,6 +155,64 @@ bool parkingActive(parking_video::Parking& parking) {
                    carProperty("/fs/ram3/nbt-aa-pdc", "PDCStatus"));
     return parking.active();
 }
+
+struct VideoConnection {
+    nbt::most::Client& most;
+    const uint16_t aD7, aD8;
+    const int* vp;
+    unsigned h;
+    parking_video::Parking parking;
+
+    VideoConnection(nbt::most::Client& client, uint16_t master, uint16_t sink, const int* viewport)
+        : most(client), aD7(master), aD8(sink), vp(viewport),
+          h(0x0101 + (unsigned)(getpid() & 0x3f) * 8) {}
+
+    bool parked() { return parkingActive(parking); }
+    void querySource() {
+        const uint8_t empty = 0;
+        most.send(req(aD8, 0xD8, 0xC05, 0x1, &empty, 0));
+    }
+    bool canAcquire() {
+        const int src = currentSource();
+        return !g_stop && !parked() && src >= 0 && !parking_video::foreignSource(src) &&
+               access("/fs/ram3/nbt-aa-hidden", F_OK) != 0;
+    }
+    bool settle(long long ms, bool waitForAck) {
+        const long long deadline = nowMs() + ms;
+        while (canAcquire()) {
+            if ((waitForAck && g_ack060 && g_ackC01) || nowMs() >= deadline) return true;
+            usleep(20000);
+        }
+        return false;
+    }
+    bool acquire() {
+        if (!canAcquire()) return false;
+        const unsigned handle = ++h;
+        uint8_t b[8];
+        g_ack060 = g_ackC01 = 0;
+        be16(b, handle); b[2] = 0x16; b[3] = 0x01;
+        most.send(req(aD7, 0xD7, 0x060, 0x6, b, 4));
+        if (!settle(300, false)) return false;
+        b[0] = 0x16; b[1] = 0;
+        most.send(req(aD8, 0xD8, 0xC05, 0x0, b, 2));
+        querySource();
+        if (!settle(150, false)) return false;
+        be16(b, 0); be16(b + 2, 0); be16(b + 4, 800); be16(b + 6, 480);
+        most.send(req(aD8, 0xD8, 0xC03, 0x0, b, 8));
+        if (!settle(150, false)) return false;
+        be16(b, handle);
+        most.send(req(aD8, 0xD8, 0xC01, 0x6, b, 2));
+        if (!settle(1500, true)) return false;
+        if (!g_ack060 && !g_ackC01) {
+            printf("[hw] no VideoApp acknowledgement for handle %u\n", handle);
+            return false;
+        }
+        be16(b, (uint16_t)vp[0]); be16(b + 2, (uint16_t)vp[1]);
+        be16(b + 4, (uint16_t)vp[2]); be16(b + 6, (uint16_t)vp[3]);
+        most.send(req(aD8, 0xD8, 0xC04, 0x0, b, 8));
+        return true;
+    }
+};
 }
 
 int main(int argc, char** argv) {
@@ -187,50 +258,8 @@ int main(int argc, char** argv) {
     if (!walInit()) printf("[hw] WAL control unavailable: picture may stay behind iDrive\n");
 
     g_myDev = most.deviceId();
-    unsigned h = 0x0101 + (unsigned)(getpid() & 0x3f) * 8;   // sender handles, a fresh pair for every attempt
-    uint8_t b[8];
-    parking_video::Parking parking;
+    VideoConnection video(most, aD7, aD8, vp);
     parking_video::Visibility visibility;
-    const auto querySource = [&]() { most.send(req(aD8, 0xD8, 0xC05, 0x1, b, 0)); };
-    const auto canAcquire = [&]() {
-        const int src = g_curSrc.load();
-        return !g_stop && !parkingActive(parking) && src >= 0 && !parking_video::foreignSource(src) &&
-               access("/fs/ram3/nbt-aa-hidden", F_OK) != 0;
-    };
-    const auto settle = [&](long long ms, bool waitForAck) {
-        const long long deadline = nowMs() + ms;
-        while (canAcquire()) {
-            if ((waitForAck && g_ack060 && g_ackC01) || nowMs() >= deadline) return true;
-            usleep(20000);
-        }
-        return false;
-    };
-    const auto acquire = [&]() {
-        if (!canAcquire()) return false;
-        const unsigned handle = ++h;
-        g_ack060 = g_ackC01 = 0;
-        be16(b, handle); b[2] = 0x16; b[3] = 0x01;
-        most.send(req(aD7, 0xD7, 0x060, 0x6, b, 4));
-        if (!settle(300, false)) return false;
-        b[0] = 0x16; b[1] = 0;
-        most.send(req(aD8, 0xD8, 0xC05, 0x0, b, 2));
-        querySource();
-        if (!settle(150, false)) return false;
-        be16(b, 0); be16(b + 2, 0); be16(b + 4, 800); be16(b + 6, 480);
-        most.send(req(aD8, 0xD8, 0xC03, 0x0, b, 8));
-        if (!settle(150, false)) return false;
-        be16(b, handle);
-        most.send(req(aD8, 0xD8, 0xC01, 0x6, b, 2));
-        if (!settle(1500, true)) return false;
-        if (!g_ack060 && !g_ackC01) {
-            printf("[hw] no VideoApp acknowledgement for handle %u\n", handle);
-            return false;
-        }
-        be16(b, (uint16_t)vp[0]); be16(b + 2, (uint16_t)vp[1]);
-        be16(b + 4, (uint16_t)vp[2]); be16(b + 6, (uint16_t)vp[3]);
-        most.send(req(aD8, 0xD8, 0xC04, 0x0, b, 8));
-        return true;
-    };
     bool shown = false, connected = false, wasParking = false;
     long long nextPoll = 0, nextTry = 0, nextApply = 0, refreshUntil = 0;
     int lastSource = -1;
@@ -238,17 +267,18 @@ int main(int argc, char** argv) {
     while (!g_stop) {
         const long long t = nowMs();
         const bool page = access("/fs/ram3/nbt-aa-hidden", F_OK) != 0;
-        const bool parked = parkingActive(parking);
+        const bool parked = video.parked();
         if (parked != wasParking) {
             printf("[hw] parking %s (gear=%d pdc=%d, Android Auto page=%d)\n",
-                   parked ? "priority" : "released; waiting for VideoApp source", parking.gear, parking.pdc, page);
+                   parked ? "priority" : "released; waiting for VideoApp source",
+                   video.parking.gear, video.parking.pdc, page);
             if (!parked) {
-                g_curSrc.store(-1);
+                setCurrentSource(-1);
                 nextPoll = 0;
             }
             wasParking = parked;
         }
-        const int src = g_curSrc.load();
+        const int src = currentSource();
         const bool foreign = parking_video::foreignSource(src);
         if (src != lastSource) {
             printf("[hw] VideoApp source %d -> %d (parking=%d)\n", lastSource, src, parked);
@@ -260,7 +290,7 @@ int main(int argc, char** argv) {
         }
         if (t >= nextPoll) {
             nextPoll = t + (parked || src != parking_video::kProjectionSource ? 250 : 1000);
-            querySource();
+            video.querySource();
         }
         if (foreign || src == 0) connected = false;
         const bool visible = visibility.show(t, page, shown, parked || foreign || src < 0 || !connected);
@@ -273,8 +303,8 @@ int main(int argc, char** argv) {
             shown = visible;
             nextApply = t + 2000;
         }
-        if (!connected && !parked && canAcquire() && t >= nextTry) {
-            connected = acquire();
+        if (!connected && !parked && video.canAcquire() && t >= nextTry) {
+            connected = video.acquire();
             if (connected) refreshUntil = nowMs() + 12000;
             nextTry = nowMs() + 2000;
         }
@@ -284,8 +314,9 @@ int main(int argc, char** argv) {
     unlink("/fs/ram3/nbt-aa-preempted");
     walShow(false);
     dmShow(false, height);
-    be16(b, h + 1); most.send(req(aD8, 0xD8, 0xC02, 0x6, b, 2)); usleep(300000);
-    be16(b, h + 1); b[2] = 0x16; b[3] = 0x01; most.send(req(aD7, 0xD7, 0x061, 0x6, b, 4)); usleep(300000);
+    uint8_t b[4];
+    be16(b, video.h + 1); most.send(req(aD8, 0xD8, 0xC02, 0x6, b, 2)); usleep(300000);
+    be16(b, video.h + 1); b[2] = 0x16; b[3] = 0x01; most.send(req(aD7, 0xD7, 0x061, 0x6, b, 4)); usleep(300000);
     b[0] = 0; b[1] = 0; most.send(req(aD8, 0xD8, 0xC05, 0x0, b, 2)); usleep(300000);
     printf("[hw] video connection removed\n");
     _exit(0);
