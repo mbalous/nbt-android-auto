@@ -9,6 +9,9 @@ The session uses the pinned NBT-AAD protocol core with the Mbed TLS backend and 
 `tls-allow-date-errors` switch relaxes only date checks. See [development](DEVELOPMENT.md) for builds and offline
 protocol tests. Simulated-phone tests do not establish vehicle or phone compatibility.
 
+If iDrive shows "Set the date and time in iDrive," correct the head unit's clock. This message identifies a
+not-yet-valid certificate rejection with a clock set before 2020; it does not bypass certificate verification.
+
 ## Interpreting dropout diagnostics
 
 The iDrive entry page shows USB, version negotiation, TLS and service discovery as wired setup progresses.
@@ -23,11 +26,14 @@ the individual helper binaries.
 
 Correlate `AA_USB_CAPTURE_TARGET session=...` in the capture log with
 `AA_VIDEO_RECOVERY session=... generation=...` and the matching `fifo-http-<session>.<generation>.log`.
+Within one session log, `attempt=...` distinguishes USB capture attempts from one another.
 Compare the earliest monotonic `uptime_ms` events before interpreting the later `AA_VIDEO_CAPTURE_STOP`,
 `AA_USB_CANCEL`, or supervisor reset as the cause. `AA_USB_*_CANCELLED` describes intentional shutdown;
 `AA_USB_*_FAILED` reports the transfer phase, completion result and raw status. `actual_valid=0` means
 the reported byte count is not trusted. `DEV_NOANSWER` does not prove a physical unplug, and partial or
-indeterminate USB transfers are not replayed.
+indeterminate USB transfers are not replayed. `ENODEV` from capture or reset means the current USB attachment
+is unusable. Recovery waits for fresh enumeration rather than retrying the stale handle; a read timeout alone
+does not establish that the attachment is gone.
 
 The video chain can make one video-only restart per incident while keeping USB capture alive. `paused`, `opened`,
 and `running` record progress; `running` follows delivery of codec configuration and an IDR frame. A failed

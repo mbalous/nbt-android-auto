@@ -48,7 +48,7 @@ class AASession {
 public:
     enum EndReason {
         kEndUnknown, kEndCancelled, kEndTransport, kEndTimeout,
-        kEndProtocol, kEndVersionRefused, kEndTls, kEndPeerVerification, kEndPeerExit
+        kEndProtocol, kEndVersionRefused, kEndTls, kEndPeerVerification, kEndClockInvalid, kEndPeerExit
     };
     enum SetupStage { kSetupVersion = 1, kSetupTls, kSetupDiscovery };
     typedef void (*SetupStageCallback)(SetupStage stage, void* user_data);

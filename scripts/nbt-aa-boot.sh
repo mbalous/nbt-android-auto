@@ -157,7 +157,8 @@ capture_usb_events() {
     umask 077
     {
       if test -f "$L/usb-events.txt"; then tail -280 "$L/usb-events.txt" | cut -c 1-200; fi
-      printf '\n%s phase=%s session=%s-%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$phase" "$SERVICE_PID" "$session_id"
+      echo
+      echo "$(date '+%Y-%m-%d %H:%M:%S') phase=$phase session=$SERVICE_PID-$session_id"
       sloginfo 2>/dev/null | awk '/EHCI|OHCI|CLASS_|Removal Callback|error control urb/ { print substr($0, 1, 200) }' | tail -40
     } > "$L/.usb-events-$SERVICE_PID.tmp" &&
       mv "$L/.usb-events-$SERVICE_PID.tmp" "$L/usb-events.txt"
@@ -170,11 +171,11 @@ record_service_run() {
     umask 077
     mkdir -p "$H" || exit 1
     {
-      printf 'service=%s started=%s\n' "$SERVICE_PID" "$RUN_STARTED"
+      echo "service=$SERVICE_PID started=$RUN_STARTED"
       if test -f "$RUN_FILE"; then
         sed -n '2,25p' "$RUN_FILE" | sed '/^--- recent events ---$/,$d' | tail -19
       fi
-      printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$note"
+      echo "$(date '+%Y-%m-%d %H:%M:%S') $note"
       echo '--- recent events ---'
       if test -f "$P/events.log"; then
         awk '/ session=[0-9]+ (session end:|session running|service stop)/ { print substr($0, 1, 240) }' \
@@ -209,11 +210,11 @@ finish_watch() {
 trap 'finish_watch; exit 0' TERM INT
   while kill -0 "$SERVICE_PID" 2>/dev/null; do
     status=$(cat "$R/status.txt" 2>/dev/null)
-    owner=$(printf '%s\n' "$status" | sed -n 's/^pid=//p')
-    s=$(printf '%s\n' "$status" | sed '/^pid=/d' | tr '\n' ' ')
+    owner=$(echo "$status" | sed -n 's/^pid=//p')
+    s=$(echo "$status" | sed '/^pid=/d' | tr '\n' ' ')
     if test "$owner" = "$SERVICE_PID" && test "$s" != "$last"; then
       last="$s"
-      session=$(printf '%s\n' "$status" | sed -n 's/^session=//p')
+      session=$(echo "$status" | sed -n 's/^session=//p')
       case "$session" in ''|*[!0-9]*) session='' ;; esac
       running=''
       case "$s" in state=running\ *) running=$session ;; esac

@@ -7,7 +7,7 @@ struct fixture {
     char events[8], guards[8], observations[8], notifications[8];
     int stable[8], actions[8], sessions, guard_count, observation_count, action_count, notify_count, prepare_count;
     char prepare_result;
-    int unavailable_step;
+    int unavailable_step, stale_step;
 };
 
 static void require_test(int condition, const char* message)
@@ -27,11 +27,15 @@ static int run_session(void* context, char* event, int* stable)
     return *event == NBT_CAPTURE_END_PEER_EXIT ? 0 : 3;
 }
 
-static int action(void* context, int step)
+static enum wired_action_result action(void* context, int step)
 {
     struct fixture* f = (struct fixture*)context;
     f->actions[f->action_count++] = step;
-    return step != f->unavailable_step;
+    if (step == f->unavailable_step)
+        return WIRED_ACTION_FAILED;
+    if (step == f->stale_step)
+        return WIRED_ACTION_REENUMERATE;
+    return WIRED_ACTION_COMPLETED;
 }
 
 static char guard(void* context)
@@ -65,6 +69,7 @@ static struct fixture fixture(void)
     struct fixture f;
     memset(&f, 0, sizeof(f));
     f.unavailable_step = -1;
+    f.stale_step = -1;
     return f;
 }
 
@@ -116,6 +121,25 @@ int main(void)
     wired_recovery_run(&ops, &f, &terminal);
     require_test(f.sessions == 2 && f.action_count == 2 && f.observation_count == 1,
                  "unavailable reset stops the episode");
+
+    f = fixture();
+    f.events[0] = f.events[1] = NBT_CAPTURE_END_TIMEOUT;
+    f.stale_step = 1;
+    wired_recovery_run(&ops, &f, &terminal);
+    require_test(f.sessions == 2 && f.action_count == 2 && f.observation_count == 1 &&
+                 terminal == NBT_CAPTURE_END_USB_STALE, "reset ENODEV hands off without reusing the attachment");
+
+    f = fixture();
+    f.events[0] = NBT_CAPTURE_END_USB_STALE;
+    wired_recovery_run(&ops, &f, &terminal);
+    require_test(f.sessions == 1 && !f.action_count && terminal == NBT_CAPTURE_END_USB_STALE,
+                 "transfer ENODEV never attempts recovery on the stale handle");
+
+    f = fixture();
+    f.events[0] = NBT_CAPTURE_END_CLOCK;
+    wired_recovery_run(&ops, &f, &terminal);
+    require_test(f.sessions == 1 && !f.action_count && terminal == NBT_CAPTURE_END_CLOCK,
+                 "clock correction, not USB recovery, is needed after a date failure");
 
     f = fixture();
     f.events[0] = NBT_CAPTURE_END_TRANSPORT;

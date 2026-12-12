@@ -3,9 +3,15 @@
 
 #include "aa_video_capture.h"
 
+enum wired_action_result {
+    WIRED_ACTION_FAILED,
+    WIRED_ACTION_COMPLETED,
+    WIRED_ACTION_REENUMERATE
+};
+
 struct wired_recovery_ops {
     int (*session)(void*, char*, int*);
-    int (*action)(void*, int);
+    enum wired_action_result (*action)(void*, int);
     char (*guard)(void*);
     char (*observe)(void*);
     int (*notify)(void*, char);
@@ -38,10 +44,14 @@ static inline int wired_recovery_run(const struct wired_recovery_ops* ops, void*
             *terminal = NBT_CAPTURE_END_UNKNOWN;
             break;
         }
-        if (!ops->action(context, step++)) {
-            interrupted = ops->guard(context);
-            if (interrupted) *terminal = interrupted;
-            break;
+        {
+            enum wired_action_result action = ops->action(context, step++);
+            if (action != WIRED_ACTION_COMPLETED) {
+                interrupted = ops->guard(context);
+                if (interrupted) *terminal = interrupted;
+                else if (action == WIRED_ACTION_REENUMERATE) *terminal = NBT_CAPTURE_END_USB_STALE;
+                break;
+            }
         }
         interrupted = ops->observe(context);
         if (interrupted) {

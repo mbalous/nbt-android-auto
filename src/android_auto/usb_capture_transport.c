@@ -19,7 +19,7 @@ static long long usb_transport_now(void)
     return (long long)t.tv_sec * 1000 + t.tv_nsec / 1000000;
 }
 
-static const char* usb_transport_session_id(void)
+const char* usb_transport_session_id(void)
 {
     const char* id = getenv("NBT_AA_VIDEO_SESSION");
     return id && *id ? id : "none";
@@ -160,12 +160,13 @@ void capture_usb_close(struct capture_usb* c)
 }
 
 int capture_usb_open(struct capture_usb* c, struct usbd_device* device, const usbd_device_instance_t* instance,
-                     unsigned read_size, unsigned (*removal)(void*, long long*), void* context)
+                     unsigned read_size, unsigned attempt, unsigned (*removal)(void*, long long*), void* context)
 {
     struct usbd_desc_node *iface = NULL, *ep = NULL;
     usbd_descriptors_t *ed, *bin = NULL, *bout = NULL;
     int i, rc, outcome = -1;
     memset(c, 0, sizeof(*c));
+    c->attempt = attempt;
     c->removal_snapshot = removal;
     c->removal_context = context;
     if (!removal || !read_size || read_size > NBT_CAPTURE_MAX_TRANSFER) return -1;
@@ -176,14 +177,14 @@ int capture_usb_open(struct capture_usb* c, struct usbd_device* device, const us
         if (ed->endpoint.bEndpointAddress & USB_ENDPOINT_IN) bin = ed; else bout = ed;
     }
     if (!bin || !bout) goto failed;
-    if (usbd_open_pipe(device, bin, &c->pipe[1]) != EOK) {
+    if ((rc = usbd_open_pipe(device, bin, &c->pipe[1])) != EOK) {
         c->pipe[1] = NULL;
-        outcome = 0;
+        outcome = rc == ENODEV ? CAPTURE_USB_OPEN_STALE : 0;
         goto failed;
     }
-    if (usbd_open_pipe(device, bout, &c->pipe[0]) != EOK) {
+    if ((rc = usbd_open_pipe(device, bout, &c->pipe[0])) != EOK) {
         c->pipe[0] = NULL;
-        outcome = 0;
+        outcome = rc == ENODEV ? CAPTURE_USB_OPEN_STALE : 0;
         goto failed;
     }
     rc = usb_transfer_lifecycle_init(&c->lifecycle);
@@ -207,15 +208,15 @@ int capture_usb_open(struct capture_usb* c, struct usbd_device* device, const us
     }
     if (!c->out_max_packet || !c->urb[0] || !c->urb[1] || !c->dma[0] || !c->dma[1])
         goto failed;
-    printf("AA_USB_CAPTURE_TARGET session=%s bus=%u device=%u generation=%u in=0x%02x out=0x%02x "
+    printf("AA_USB_CAPTURE_TARGET session=%s attempt=%u bus=%u device=%u generation=%u in=0x%02x out=0x%02x "
            "read_size=%u in_max_packet=%u out_max_packet=%u uptime_ms=%lld\n",
-           usb_transport_session_id(), (unsigned)instance->path, (unsigned)instance->devno,
+           usb_transport_session_id(), attempt, (unsigned)instance->path, (unsigned)instance->devno,
            (unsigned)instance->generation, (unsigned)bin->endpoint.bEndpointAddress,
            (unsigned)bout->endpoint.bEndpointAddress, c->capacity[1],
            usb_packet_size((unsigned)bin->endpoint.wMaxPacketSize), c->out_max_packet, usb_transport_now());
     return 1;
 failed:
-    printf("AA_USB_CAPTURE_START_FAILED outcome=%d\n", outcome);
+    printf("AA_USB_CAPTURE_START_FAILED session=%s attempt=%u outcome=%d\n", usb_transport_session_id(), attempt, outcome);
     capture_usb_close(c);
     return outcome;
 }
@@ -257,6 +258,10 @@ int capture_transfer(void* context,int input,unsigned char* data,unsigned* size)
                                  elapsed_ms, rc, completion_rc, status);
         if (interrupted)
             c->diagnostics[input].interruptions = usb_diag_saturate_add(c->diagnostics[input].interruptions);
+        if (!ok && !interrupted) {
+            c->stale_device |= rc == ENODEV || completion_rc == ENODEV;
+            c->timed_out |= rc == ETIMEDOUT || completion_rc == ETIMEDOUT;
+        }
         c->observation[input].in_flight = 0;
         pthread_mutex_unlock(&c->diagnostics_mutex);
     }
@@ -264,11 +269,11 @@ int capture_transfer(void* context,int input,unsigned char* data,unsigned* size)
         const long long failed_at_ms = usb_transport_now();
         long long removal_ms;
         unsigned removal_seen = c->removal_snapshot(c->removal_context, &removal_ms);
-        printf("AA_USB_%s_%s session=%s rc=%d status=%08x bytes=%u completion_rc=%d requested=%u "
+        printf("AA_USB_%s_%s session=%s attempt=%u rc=%d status=%08x bytes=%u completion_rc=%d requested=%u "
                "phase=%u submitted=%d callback=%d class=%s actual_valid=%d retry=0 "
                "elapsed_ms=%lld uptime_ms=%lld removal_seen=%u removal_ms=%lld\n",
                input?"IN":"OUT",interrupted?"INTERRUPTED_OUTCOME_UNKNOWN":"FAILED",
-               usb_transport_session_id(),rc,(unsigned)status,(unsigned)actual,completion_rc,*size,phase,
+               usb_transport_session_id(),c->attempt,rc,(unsigned)status,(unsigned)actual,completion_rc,*size,phase,
                phase >= USB_TRANSFER_PHASE_CALLBACK,completion_rc != -1,
                usb_diag_status_class(completion_rc, status), completion_rc == EOK,
                began_ms >= 0 && failed_at_ms >= began_ms ? failed_at_ms - began_ms : -1,
@@ -295,17 +300,21 @@ int capture_transfer(void* context,int input,unsigned char* data,unsigned* size)
         usb_transfer_diag_zlp(&c->diagnostics[0], zlp_ok || interrupted);
         if (interrupted)
             c->diagnostics[0].interruptions = usb_diag_saturate_add(c->diagnostics[0].interruptions);
+        if (!zlp_ok && !interrupted) {
+            c->stale_device |= zlp_rc == ENODEV || zlp_completion_rc == ENODEV;
+            c->timed_out |= zlp_rc == ETIMEDOUT || zlp_completion_rc == ETIMEDOUT;
+        }
         c->observation[0].in_flight = 0;
         pthread_mutex_unlock(&c->diagnostics_mutex);
         if (!zlp_ok) {
             const long long failed_at_ms = usb_transport_now();
             long long removal_ms;
             unsigned removal_seen = c->removal_snapshot(c->removal_context, &removal_ms);
-            printf("AA_USB_OUT_%s session=%s rc=%d status=%08x bytes=%u completion_rc=%d requested=0 "
+            printf("AA_USB_OUT_%s session=%s attempt=%u rc=%d status=%08x bytes=%u completion_rc=%d requested=0 "
                    "phase=%u submitted=%d callback=%d class=%s actual_valid=%d retry=0 "
                    "uptime_ms=%lld removal_seen=%u removal_ms=%lld\n",
                    interrupted ? "INTERRUPTED_OUTCOME_UNKNOWN" : "FAILED",
-                   usb_transport_session_id(),zlp_rc, (unsigned)zlp_status, (unsigned)zlp_actual, zlp_completion_rc,
+                   usb_transport_session_id(),c->attempt,zlp_rc, (unsigned)zlp_status, (unsigned)zlp_actual, zlp_completion_rc,
                    zlp_phase,zlp_phase >= USB_TRANSFER_PHASE_CALLBACK,zlp_completion_rc != -1,
                    usb_diag_status_class(zlp_completion_rc, zlp_status), zlp_completion_rc == EOK,
                    failed_at_ms, removal_seen, removal_ms);

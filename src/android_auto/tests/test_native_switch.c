@@ -25,11 +25,31 @@ static void test_retry_admission(void)
         !usb_session_failed(1, NBT_CAPTURE_END_PEER_VERIFICATION) ||
         !usb_session_failed(0, NBT_CAPTURE_END_REMOVED) ||
         usb_session_failed(1, NBT_CAPTURE_END_REMOVED) ||
+        usb_session_failed(1, NBT_CAPTURE_END_USB_STALE) ||
+        usb_session_failed(1, NBT_CAPTURE_END_CLOCK) ||
         usb_session_failed(1, NBT_CAPTURE_END_CANCELLED) ||
         usb_session_failed(1, NBT_CAPTURE_END_PEER_EXIT) ||
         usb_session_failed(1, NBT_CAPTURE_END_UNSUPPORTED)) {
         fprintf(stderr, "unexpected USB session outcome\n");
         exit(1);
+    }
+    {
+        const UsbDev previous = {2, 3, 0x2717, 0xff40};
+        found_v = previous.v;
+        found_p = previous.p;
+        if (fresh_usb_status(PHONE_ACCESSORY, 1, 2, &previous, 4999, 5000) != FRESH_USB_WAIT ||
+            fresh_usb_status(PHONE_NONE, 1, 2, &previous, 4999, 5000) != FRESH_USB_WAIT ||
+            fresh_usb_status(PHONE_NORMAL, 1, 3, &previous, 4999, 5000) != FRESH_USB_WAIT ||
+            fresh_usb_status(PHONE_NORMAL, 1, 2, &previous, 4999, 5000) != FRESH_USB_RESUME ||
+            fresh_usb_status(PHONE_NONE, 0, 2, &previous, 4999, 5000) != FRESH_USB_RESUME ||
+            fresh_usb_status(PHONE_NORMAL, 1, 2, &previous, 5000, 5000) != FRESH_USB_EXPIRED ||
+            fresh_usb_status(PHONE_INVENTORY_ERROR, 0, 2, &previous, 5000, 5000) != FRESH_USB_EXPIRED ||
+            !wait_for_clock(PHONE_ACCESSORY, 1, 946684800) ||
+            wait_for_clock(PHONE_ACCESSORY, 1, 1577836800) ||
+            wait_for_clock(PHONE_NONE, 0, 946684800)) {
+            fprintf(stderr, "incorrect retry admission after a stale USB handle or bad clock\n");
+            exit(1);
+        }
     }
 }
 
@@ -163,6 +183,20 @@ static void test_readiness_channel(void)
         read_capture_events(p[0], &ready, &terminal) != (CAPTURE_SETUP_CHANGED | 1) ||
         !ready || terminal != NBT_CAPTURE_END_TRANSPORT || g_wired_stage) {
         fprintf(stderr, "setup events must advance, reset on recovery, and ignore stale progress after readiness\n");
+        exit(1);
+    }
+    terminal = 0;
+    ready = 0;
+    if (write(p[1], "tK", 2) != 2 ||
+        read_capture_events(p[0], &ready, &terminal) != CAPTURE_SETUP_CHANGED ||
+        terminal != NBT_CAPTURE_END_CLOCK || g_wired_stage) {
+        fprintf(stderr, "bad clock must be accepted as a terminal setup event\n");
+        exit(1);
+    }
+    terminal = 0;
+    if (write(p[1], "G", 1) != 1 || read_capture_events(p[0], &ready, &terminal) != 0 ||
+        terminal != NBT_CAPTURE_END_USB_STALE) {
+        fprintf(stderr, "stale attachment must be accepted as a distinct terminal event\n");
         exit(1);
     }
     close(p[0]);

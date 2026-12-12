@@ -14,6 +14,54 @@ SOURCE = Path(__file__).resolve().parents[1] / "src"
 
 
 class DiagnosticToolTests(unittest.TestCase):
+    def test_nbt_watcher_tracks_owned_session_without_printf(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            package, ram = work / "package", work / "ram"
+            (package / "logs").mkdir(parents=True)
+            (package / "extended-log-history").touch()
+            (ram / "nbt-aa-native").mkdir(parents=True)
+            script = work / "boot.sh"
+            script.write_text((SOURCE.parent / "scripts/nbt-aa-boot.sh").read_text()
+                              .replace("/var/opt/hmi/data/rw/NbtAndroidAutoRT", str(package))
+                              .replace("/fs/ram3", str(ram)))
+            driver = r'''
+script=$1
+fixture_status=$2/nbt-aa-native/status.txt
+set -- --watch "$$"
+iteration=0
+printf() { echo 'unexpected printf' >&2; exit 99; }
+sloginfo() { :; }
+sleep() {
+    iteration=$((iteration + 1))
+    case "$iteration" in
+        1) echo "pid=$$
+state=running
+session=7" > "$fixture_status" ;;
+        2) echo "pid=$$
+state=draining
+session=7" > "$fixture_status" ;;
+        *) kill -TERM "$$" ;;
+    esac
+}
+echo "pid=1
+state=running
+session=99" > "$fixture_status"
+. "$script"
+'''
+            result = subprocess.run(["sh", "-c", driver, "watch-test", str(script), str(ram)],
+                                    capture_output=True, text=True, check=True, timeout=10)
+            self.assertNotIn("unexpected printf", result.stderr)
+            states = (package / "logs/states.txt").read_text()
+            self.assertIn("state=running session=7", states)
+            self.assertIn("state=draining session=7", states)
+            self.assertNotIn("session=99", states)
+            context = (package / "logs/usb-events.txt").read_text()
+            self.assertRegex(context, r"phase=start session=\d+-7")
+            self.assertRegex(context, r"phase=end session=\d+-7")
+            history, = (package / "history").glob("run-*.txt")
+            self.assertIn("watch ended", history.read_text())
+
     def test_loader_guards(self):
         with tempfile.TemporaryDirectory() as directory:
             work = Path(directory)

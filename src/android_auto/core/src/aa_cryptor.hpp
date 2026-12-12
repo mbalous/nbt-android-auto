@@ -6,6 +6,7 @@
 #define AA_CRYPTOR_HPP
 #include <stdint.h>
 #include <stddef.h>
+#include <time.h>
 #include <vector>
 
 namespace nbt {
@@ -22,6 +23,7 @@ public:
     bool decrypt(const uint8_t* data, size_t n, std::vector<uint8_t>& out);
     const char* lastError() const { return error_; }
     bool peerVerificationFailed() const;
+    bool peerNotYetValidWithBadClock(time_t now) const;
     size_t pendingOut() const;
 private:
     struct State;

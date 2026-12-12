@@ -152,12 +152,12 @@ static void test_peer_pin(void) {
     for (unsigned i = 0; i < 32; ++i) sprintf(pin+7+i*2,"%02x",digest[i]);
     mbedtls_x509_crt_free(&certificate);
     /* Also exercise expired/future leaves, and ensure the date opt-in does not bypass the trust chain. */
-    for (unsigned mode = 0; mode < 10; ++mode) {
+    for (unsigned mode = 0; mode < 11; ++mode) {
         char selected[72]; strcpy(selected,pin);
         if (mode == 1) selected[7] = selected[7] == '0' ? '1' : '0';
         if (mode >= 3) strcpy(selected,"chain");
         setenv("NBT_AA_TLS_PEER",selected,1);
-        setenv("NBT_AA_TLS_CA",mode == 2 || mode == 4 || mode == 7 ? "lab-client.pem" : "lab-ca.pem",1);
+        setenv("NBT_AA_TLS_CA",mode == 2 || mode == 4 || mode == 7 || mode == 10 ? "lab-client.pem" : "lab-ca.pem",1);
         setenv("NBT_AA_TLS_ALLOW_DATE_ERRORS",mode == 6 || mode == 7 || mode == 9 ? "1" : "0",1);
         if (mode >= 5) setenv("TEST_SERVER_CERT", mode >= 8 ? "lab-server-future.pem" : "lab-server-expired.pem", 1);
         else unsetenv("TEST_SERVER_CERT");
@@ -184,6 +184,10 @@ static void test_peer_pin(void) {
         require(mode == 0 || mode == 3 || mode == 6 || mode == 9 ? ok && !server_result && crypt.isHandshakeComplete() :
             !ok && !crypt.isHandshakeComplete(),"pin/chain enforcement");
         require(crypt.peerVerificationFailed() == !ok, "peer verification failure classified");
+        require(crypt.peerNotYetValidWithBadClock(946684800) == (mode == 8),
+                "only a not-yet-valid trusted peer and a pre-2020 clock produce the clock verdict");
+        require(!crypt.peerNotYetValidWithBadClock(1577836800) && !crypt.peerNotYetValidWithBadClock(-1),
+                "current and unavailable clocks do not produce a clock verdict");
         release(server); free(carrier);
     }
     const char* invalid[] = {"sha256:","sha256:00", "sha256:zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"};
