@@ -2,6 +2,9 @@
 // No USB/display access and no listening network socket.
 #define NBT_TLS_PEER_ONLY
 #include "test_tls_memory.cpp"
+#include "aa_keys.hpp"
+#include "aa_manifest.hpp"
+#include "aa_proto.hpp"
 #include "aa_session.hpp"
 #include <sys/socket.h>
 #include <sys/select.h>
@@ -136,6 +139,33 @@ static Bytes receive_encrypted(int fd, peer* server, unsigned channel) {
     require(n > 0, "phone TLS read");
     return Bytes(plain, plain + n);
 }
+static uint32_t discovery_channels(const Bytes& discovery) {
+    uint32_t channels = 0;
+    nbt::proto::PbReader reader(&discovery[2], discovery.size() - 2);
+    nbt::proto::PbField field;
+    while (reader.next(field)) {
+        if (field.num != 1 || field.wire != nbt::proto::WIRE_LENGTH) continue;
+        nbt::proto::PbReader service(field.data, field.len);
+        nbt::proto::PbField descriptor;
+        while (service.next(descriptor)) {
+            if (descriptor.num == 1 && descriptor.wire == nbt::proto::WIRE_VARINT && descriptor.value < 32)
+                channels |= uint32_t(1) << descriptor.value;
+        }
+        require(service.ok(), "well-formed discovery channel");
+    }
+    require(reader.ok(), "well-formed service discovery");
+    return channels;
+}
+
+static bool input_event_has_field(const Bytes& event, unsigned number) {
+    if (event.size() <= 2 || message(event) != 0x8001) return false;
+    nbt::proto::PbReader reader(&event[2], event.size() - 2);
+    nbt::proto::PbField field;
+    while (reader.next(field))
+        if (field.num == number && field.wire == nbt::proto::WIRE_LENGTH) return true;
+    return false;
+}
+
 static void on_audio(uint8_t channel, const uint8_t* pcm, size_t size, uint64_t pts, void* ctx) {
     require(channel == 9 && size == 4 && pts == 42 && pcm[0] == 0x12 && pcm[3] == 0x78,
             "PCM callback preserves channel/payload/timestamp");
@@ -427,6 +457,7 @@ int main() {
 
     // Reuse the SAME session object after both failed and fully authenticated sessions.
     for (unsigned scenario = 0; scenario < 4; ++scenario) {
+        setenv("NBT_SDR_DROP", scenario == 0 ? "2,4" : "none", 1);
         peer* server = (peer*)calloc(1, sizeof(peer));
         peer* carrier = (peer*)calloc(1, sizeof(peer));
         require(server && carrier, "allocate phone");
@@ -436,10 +467,26 @@ int main() {
         send_encrypted(fd, server, carrier, 0, msg(5));
         Bytes discovery = receive_encrypted(fd, server, 0);
         require(message(discovery) == 6 && discovery.size() > 100, "encrypted service discovery body");
+        const uint32_t secondary = (1u << nbt::AA_CH_CLUSTER_VIDEO) | (1u << nbt::AA_CH_CLUSTER_INPUT) |
+                                   (1u << nbt::AA_CH_AUX_VIDEO) | (1u << nbt::AA_CH_AUX_INPUT);
+        const uint32_t channels = discovery_channels(discovery);
+        require((channels & secondary) == (scenario == 0 ? 0u : secondary),
+                "secondary display and input endpoints are advertised together");
+        require(channels & (1u << nbt::AA_CH_MAIN_INPUT), "main input remains advertised");
         wait_ready(ready, scenario + 1);
         if (scenario == 0) {
             send_encrypted(fd, server, carrier, 0, msg(5));
             require(message(receive_encrypted(fd, server, 0)) == 6, "duplicate discovery response");
+            send_encrypted(fd, server, carrier, nbt::AA_CH_MAIN_INPUT, msg(0x8002));
+            require(message(receive_encrypted(fd, server, nbt::AA_CH_MAIN_INPUT)) == 0x8003, "main input binds");
+            send_frame(fd, 0, 3, msg(11));
+            require(message(receive_frame(fd).data) == 12, "binding handler finished before posting input");
+            session.postRelativeEvent(nbt::AAK_ROTARY_CONTROLLER, -1);
+            require(input_event_has_field(receive_encrypted(fd, server, nbt::AA_CH_MAIN_INPUT), 6),
+                    "rotary event reaches the phone on the bound main channel");
+            session.postKeyEvent(nbt::AAK_DPAD_CENTER, true);
+            require(input_event_has_field(receive_encrypted(fd, server, nbt::AA_CH_MAIN_INPUT), 4),
+                    "button event reaches the phone on the bound main channel");
             Bytes pcm = msg(0); pcm.resize(10, 0); pcm[9] = 42;
             pcm.push_back(0x12); pcm.push_back(0x34); pcm.push_back(0x56); pcm.push_back(0x78);
             send_encrypted(fd, server, carrier, 9, pcm);
@@ -472,6 +519,7 @@ int main() {
             require(session.endReason() == nbt::AASession::kEndPeerExit, "phone ByeBye is a normal exit");
         release(server); free(carrier);
     }
+    unsetenv("NBT_SDR_DROP");
     require(audio_calls == 1, "only authenticated PCM delivered");
     puts("AA_PROTOCOL_SIMULATOR_OK handshakes=4 discovery=4 PCM=1 phone-status ping bye tamper repeated-auth plaintext-rejection reconnect");
     test_video_flow();
