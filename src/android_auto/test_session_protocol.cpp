@@ -5,6 +5,7 @@
 #include "aa_session.hpp"
 #include <sys/socket.h>
 #include <sys/select.h>
+#include <fcntl.h>
 #include <signal.h>
 #include <errno.h>
 #include <pthread.h>
@@ -139,6 +140,29 @@ static void on_audio(uint8_t channel, const uint8_t* pcm, size_t size, uint64_t 
     require(channel == 9 && size == 4 && pts == 42 && pcm[0] == 0x12 && pcm[3] == 0x78,
             "PCM callback preserves channel/payload/timestamp");
     ++*(unsigned*)ctx;
+}
+struct ReadyEvents {
+    pthread_mutex_t mutex;
+    unsigned count;
+    ReadyEvents() : count(0) { pthread_mutex_init(&mutex, NULL); }
+    ~ReadyEvents() { pthread_mutex_destroy(&mutex); }
+    unsigned get() {
+        pthread_mutex_lock(&mutex);
+        unsigned value = count;
+        pthread_mutex_unlock(&mutex);
+        return value;
+    }
+};
+static void on_ready(uint64_t output_bytes, void* ctx) {
+    ReadyEvents* events = static_cast<ReadyEvents*>(ctx);
+    require(output_bytes > 0, "readiness identifies the discovery response boundary");
+    pthread_mutex_lock(&events->mutex);
+    ++events->count;
+    pthread_mutex_unlock(&events->mutex);
+}
+static void wait_ready(ReadyEvents& events, unsigned count) {
+    for (unsigned i = 0; i < 200 && events.get() < count; ++i) usleep(10000);
+    require(events.get() == count, "one readiness event after service discovery");
 }
 struct PhoneCalls {
     pthread_mutex_t mutex;
@@ -290,10 +314,12 @@ int main() {
     setenv("NBT_RX_TIMEOUT_S", "10", 1);
     nbt::AASession session;
     unsigned audio_calls = 0;
+    ReadyEvents ready;
     PhoneCalls phone_calls;
+    session.setReadyCallback(on_ready, &ready);
     session.setAudioFrameCallback(on_audio, &audio_calls);
     session.setPhoneCallCallback(on_phone, &phone_calls);
-    for (unsigned scenario = 0; scenario < 8; ++scenario) {
+    for (unsigned scenario = 0; scenario < 10; ++scenario) {
         int fd = begin(session);
         switch (scenario) {
         case 0: send_frame(fd, 0, 3, version(1, 0xffff)); break;
@@ -303,13 +329,56 @@ int main() {
         case 4: send_frame(fd, 0, 3, msg(5)); break;
         case 5: send_frame(fd, 9, 3, msg(0)); break;
         case 6: send_frame(fd, 32, 3, msg(0x8001)); break;
-        case 7: send_frame(fd, 0, 0x0b, msg(5)); break;
+        case 7: {
+            const uint8_t invalid_flags[] = {0, 0x13, 0, 8};
+            send_bytes(fd, Bytes(invalid_flags, invalid_flags + sizeof(invalid_flags)));
+            break;
+        }
+        case 8: {
+            const uint8_t oversized[] = {0, 1, 0, 2, 0, 0x80, 0, 1};
+            send_bytes(fd, Bytes(oversized, oversized + sizeof(oversized)));
+            break;
+        }
+        case 9: send_frame(fd, 0, 2, version()); break;
         }
         expect_closed(session, fd);
+        require(session.endReason() == (scenario < 2 ? nbt::AASession::kEndVersionRefused :
+                                                       nbt::AASession::kEndProtocol),
+                "version refusal and protocol rejection have distinct outcomes");
+        require(ready.get() == 0, "failed setup does not report readiness");
     }
     int fd = begin(session);
+    send_frame(fd, 6, 0x0b, msg(5));
+    {
+        const uint8_t stale_first[] = {6, 0x09, 0, 2, 0, 0, 0, 4, 0xaa, 0xbb};
+        send_bytes(fd, Bytes(stale_first, stale_first + sizeof(stale_first)));
+    }
+    send_frame(fd, 6, 0x0a, msg(5));
+    send_frame(fd, 0, 3, version());
+    require(message(receive_frame(fd).data) == 3, "stale encrypted frames preserve version alignment");
+    send_frame(fd, 0, 0x0b, msg(5));
+    expect_closed(session, fd);
+    fd = begin(session);
+    {
+        const uint8_t combined[] = {6, 0x0b, 0, 2, 0xaa, 0xbb,
+                                    0, 3, 0, 8, 0, 2, 0, 1, 0, 7, 0, 0};
+        require(write(fd, combined, sizeof(combined)) == (ssize_t)sizeof(combined),
+                "write coalesced stale and version frames");
+    }
+    require(message(receive_frame(fd).data) == 3, "coalesced version bytes survive stale frame drain");
+    send_frame(fd, 0, 0x0b, msg(5));
+    expect_closed(session, fd);
+    fd = begin(session);
+    for (unsigned i = 0; i < 16; ++i) send_frame(fd, 6, 0x0b, msg(5));
+    {
+        const uint8_t header[] = {6, 0x0b, 0, 2};
+        send_bytes(fd, Bytes(header, header + sizeof(header)));
+    }
+    expect_closed(session, fd);
+    fd = begin(session);
     unsetenv("NBT_AA_TLS_CERT");
     send_frame(fd, 0, 3, version()); expect_closed(session, fd);
+    require(session.endReason() == nbt::AASession::kEndTls, "TLS setup failure is distinct");
     configure_identity();
     fd = begin(session);
     send_frame(fd, 0, 3, version());
@@ -324,6 +393,36 @@ int main() {
         send_frame(fd, 0, 3, bad);
         expect_closed(session, fd);
     }
+    {
+        nbt::AASession bounded;
+        bounded.setSetupTimeoutMs(750);
+        fd = begin(bounded);
+        send_frame(fd, 0, 3, version());
+        require(message(receive_frame(fd).data) == 3, "ClientHello before setup deadline");
+        const uint8_t partial[] = {0, 3};
+        send_bytes(fd, Bytes(partial, partial + sizeof(partial)));
+        expect_closed(bounded, fd);
+        require(bounded.endReason() == nbt::AASession::kEndTimeout, "setup deadline reports timeout");
+    }
+    {
+        nbt::AASession cancelled;
+        fd = begin(cancelled);
+        cancelled.stop();
+        close(fd);
+        require(cancelled.endReason() == nbt::AASession::kEndCancelled, "local stop is distinct from failure");
+    }
+    {
+        int pair[2];
+        require(socketpair(AF_UNIX, SOCK_STREAM, 0, pair) == 0, "high descriptor socketpair");
+        int high = fcntl(pair[0], F_DUPFD, FD_SETSIZE);
+        require(high >= FD_SETSIZE, "allocate descriptor above select limit");
+        close(pair[0]);
+        nbt::AASession bounded;
+        require(bounded.start(high), "start with high descriptor");
+        require(message(receive_frame(pair[1]).data) == 1, "version request before descriptor rejection");
+        expect_closed(bounded, pair[1]);
+        require(bounded.endReason() == nbt::AASession::kEndTransport, "high descriptor fails safely");
+    }
     puts("AA_PROTOCOL_NEGATIVE_OK cases=12");
 
     // Reuse the SAME session object after both failed and fully authenticated sessions.
@@ -333,10 +432,14 @@ int main() {
         require(server && carrier, "allocate phone");
         server->other = carrier; initialize(server, 1, NULL);
         fd = begin(session); negotiate(fd, server, carrier);
+        require(ready.get() == scenario, "TLS alone does not report readiness");
         send_encrypted(fd, server, carrier, 0, msg(5));
         Bytes discovery = receive_encrypted(fd, server, 0);
         require(message(discovery) == 6 && discovery.size() > 100, "encrypted service discovery body");
+        wait_ready(ready, scenario + 1);
         if (scenario == 0) {
+            send_encrypted(fd, server, carrier, 0, msg(5));
+            require(message(receive_encrypted(fd, server, 0)) == 6, "duplicate discovery response");
             Bytes pcm = msg(0); pcm.resize(10, 0); pcm[9] = 42;
             pcm.push_back(0x12); pcm.push_back(0x34); pcm.push_back(0x56); pcm.push_back(0x78);
             send_encrypted(fd, server, carrier, 9, pcm);
@@ -350,6 +453,7 @@ int main() {
             send_frame(fd, 0, 3, ping);
             Frame pong = receive_frame(fd); ping[1] = 12;
             require(pong.channel == 0 && pong.flags == 3 && pong.data == ping, "ping timestamp echo");
+            require(ready.get() == 1, "duplicate discovery reports readiness once");
             pthread_mutex_lock(&phone_calls.mutex);
             require(phone_calls.count == 2 && phone_calls.active == 1 && !phone_calls.in_call,
                     "phone status dispatched without AV response");
@@ -364,6 +468,8 @@ int main() {
             send_frame(fd, 0, 3, msg(5)); // Applications require authenticated encryption.
         }
         expect_closed(session, fd);
+        if (scenario == 0)
+            require(session.endReason() == nbt::AASession::kEndPeerExit, "phone ByeBye is a normal exit");
         release(server); free(carrier);
     }
     require(audio_calls == 1, "only authenticated PCM delivered");

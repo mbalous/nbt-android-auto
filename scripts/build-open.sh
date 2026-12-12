@@ -51,13 +51,14 @@ if want nbt_android_auto; then
   echo "== nbt_android_auto"
   cd $A
   $CC -Wall -Wextra -DNBT_AA_TLS_HANDSHAKE -DNBT_AA_CAPTURE -c nbt_android_auto.c -o $W/nbt_android_auto.o
+  $CC -Wall -Wextra -c usb_capture_transport.c -o $W/usb_capture_transport.o
   $CXX $AAINC aa_video_capture.cpp aa_audio.cpp aa_media_out.cpp tls_usb_probe.cpp \
-    $W/nbt_android_auto.o $W/core/aa_cryptor.o $W/libnbt_aa_core.a \
+    $W/nbt_android_auto.o $W/usb_capture_transport.o $W/core/aa_cryptor.o $W/libnbt_aa_core.a \
     $TLSLIBS -lsocket -lm -lusbdi $LIBS -o $OUT/nbt_android_auto
   cd $W
 fi
 cd $A
-if want native_service; then echo "== native_service"; $CC -O2 -Wall -Wextra nbt_native_service.c $LIBS -o $OUT/native_service; fi
+if want native_service; then echo "== native_service"; $CC -O2 -Wall -Wextra nbt_native_service.c -lsocket $LIBS -o $OUT/native_service; fi
 if want decode_runner; then echo "== decode_runner"; $CXX -O2 -Wextra -DNBT_OPEN_TOOLCHAIN nbt_decode_runner.cpp $LIBS -o $OUT/decode_runner; fi
 if want fifo_http; then echo "== fifo_http"; $CXX -O0 -Wextra nbt_fifo_http.cpp -lsocket $LIBS -o $OUT/fifo_http; fi
 if want accessory_window; then echo "== accessory_window"; $CC -Wall -Wextra accessory_window.c $LIBS -o $OUT/accessory_window; fi

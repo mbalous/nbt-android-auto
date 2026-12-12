@@ -78,6 +78,32 @@ void test_diagnostic_capture()
     expect_end(index[0]);
 }
 
+void test_session_readiness()
+{
+    Capture c;
+    require(!session_ready_delivered(&c, 100), "USB output alone is not session readiness");
+    session_ready(100, &c);
+    require(!session_ready_delivered(&c, 99), "partial USB output is not readiness");
+    require(session_ready_delivered(&c, 100), "discovery response delivered before readiness");
+    require(!setup_timed_out(1000, 35999, false), "setup is allowed before its deadline");
+    require(setup_timed_out(1000, 36000, false), "setup fails after its deadline");
+    require(!setup_timed_out(1000, 36000, true), "established sessions are not setup limited");
+    require(setup_timed_out(1000, -1, false), "clock failure cannot leave setup unbounded");
+    require(!session_stable(1000, 30999, true) && session_stable(1000, 31000, true) &&
+            !session_stable(1000, 31000, false) && !session_stable(1000, -1, true),
+            "only a sustained authenticated session resets recovery budget");
+    require(capture_end_event(false, true, true, false, nbt::AASession::kEndCancelled) ==
+            NBT_CAPTURE_END_REMOVED, "USB removal is distinct from cancellation");
+    require(capture_end_event(true, false, true, false, nbt::AASession::kEndTransport) ==
+            NBT_CAPTURE_END_CANCELLED, "local cancellation does not trigger stale recovery");
+    require(capture_end_event(false, false, false, false, nbt::AASession::kEndTls) ==
+            NBT_CAPTURE_END_TLS, "TLS failure remains distinct");
+    require(capture_end_event(false, false, false, false, nbt::AASession::kEndPeerVerification) ==
+            NBT_CAPTURE_END_PEER_VERIFICATION, "peer verification failure remains distinct");
+    require(capture_end_event(false, false, true, false, nbt::AASession::kEndPeerVerification) ==
+            NBT_CAPTURE_END_PEER_VERIFICATION, "verification failure is never recovered as a transport failure");
+}
+
 void expect_live_output(Capture& c, const std::vector<uint8_t>& expected)
 {
     int data[2];
@@ -548,6 +574,7 @@ int main()
     alarm(25);
     signal(SIGPIPE, SIG_IGN);
     require(setenv("NBT_AA_PAD", "24", 1) == 0, "set test padding");
+    test_session_readiness();
     test_diagnostic_capture();
     test_live_stream();
     test_trailing_delimiter();

@@ -12,6 +12,8 @@ class UsbBundleTests(unittest.TestCase):
         for directory in ("diagnostics", "."):
             files = {}
             aa_usb_bundle.add_usb_headers(files, directory)
+            path = str(Path(directory) / "usb_capture_transport.c")
+            self.assertEqual(files[path], (aa_usb_bundle.SOURCE / "usb_capture_transport.c").read_bytes())
             for name in re.findall(rb'^\s*#\s*include\s*"([^"]+)"', source, re.M):
                 path = str(Path(directory) / name.decode("ascii"))
                 self.assertEqual(files[path], (aa_usb_bundle.SOURCE / name.decode("ascii")).read_bytes())

@@ -108,8 +108,9 @@ class SessionPackageTests(unittest.TestCase):
             copy_list = re.search(r"for f in (.+); do", boot).group(1).split()
             self.assertIn(executable, copy_list)
             service = (ROOT / "src/android_auto/nbt_native_service.c").read_text()
-            for option in ("--switch-aa", "--capture-video"):
-                self.assertIn('{"./' + executable + '", "' + option + '"', service)
+            self.assertIn('{"./' + executable + '"', service)
+            for option in ("--connect-wired", "--capture-video"):
+                self.assertIn('"' + option + '"', service)
 
             class Nbt:
                 def __init__(self):

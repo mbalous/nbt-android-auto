@@ -455,6 +455,8 @@ struct Capture {
     long long max_usb_in_ms, max_usb_to_socket_ms, max_usb_out_ms;
     long long usb_in_started, usb_to_socket_started, usb_out_started;
     bool live, native_focus_pending, trailing_aud;
+    uint64_t ready_offset;
+    bool ready_pending;
     std::string video_token;
     const char* video_control;
     const char* video_status;
@@ -465,13 +467,72 @@ struct Capture {
                 read_size(NBT_CAPTURE_MAX_TRANSFER), bytes(0), frames(0), configs(0), frame_limit(300), received(0),
                 max_usb_in_ms(0), max_usb_to_socket_ms(0), max_usb_out_ms(0),
                 usb_in_started(-1), usb_to_socket_started(-1), usb_out_started(-1),
-                live(false), native_focus_pending(false), trailing_aud(false), video_control(NBT_VIDEO_CONTROL),
+                live(false), native_focus_pending(false), trailing_aud(false), ready_offset(0), ready_pending(false),
+                video_control(NBT_VIDEO_CONTROL),
                 video_status(NBT_VIDEO_STATUS), session(0)
     {
         pthread_mutex_init(&mutex, 0);
     }
     ~Capture() { pthread_mutex_destroy(&mutex); }
 };
+
+void session_ready(uint64_t output_bytes, void* context)
+{
+    Capture* c = static_cast<Capture*>(context);
+    pthread_mutex_lock(&c->mutex);
+    c->ready_offset = output_bytes;
+    c->ready_pending = true;
+    pthread_mutex_unlock(&c->mutex);
+}
+
+bool session_ready_delivered(Capture* c, uint64_t delivered)
+{
+    pthread_mutex_lock(&c->mutex);
+    const bool ready = c->ready_pending && delivered >= c->ready_offset;
+    pthread_mutex_unlock(&c->mutex);
+    return ready;
+}
+
+bool setup_timed_out(long long start, long long now, bool ready)
+{
+    return !ready && (now < 0 || now < start || now - start >= 35000);
+}
+
+bool session_stable(long long ready_at, long long now, bool ready)
+{
+    return ready && ready_at >= 0 && now >= ready_at && now - ready_at >= 30000;
+}
+
+char capture_end_event(bool cancelled, bool removed, bool pump_error, bool setup_timeout,
+                       nbt::AASession::EndReason reason)
+{
+    if (cancelled) return NBT_CAPTURE_END_CANCELLED;
+    if (removed) return NBT_CAPTURE_END_REMOVED;
+    if (reason == nbt::AASession::kEndPeerVerification) return NBT_CAPTURE_END_PEER_VERIFICATION;
+    if (setup_timeout) return NBT_CAPTURE_END_TIMEOUT;
+    if (pump_error) return NBT_CAPTURE_END_TRANSPORT;
+    switch (reason) {
+    case nbt::AASession::kEndCancelled: return NBT_CAPTURE_END_CANCELLED;
+    case nbt::AASession::kEndTransport: return NBT_CAPTURE_END_TRANSPORT;
+    case nbt::AASession::kEndTimeout: return NBT_CAPTURE_END_TIMEOUT;
+    case nbt::AASession::kEndProtocol: return NBT_CAPTURE_END_PROTOCOL;
+    case nbt::AASession::kEndVersionRefused: return NBT_CAPTURE_END_VERSION;
+    case nbt::AASession::kEndTls: return NBT_CAPTURE_END_TLS;
+    case nbt::AASession::kEndPeerExit: return NBT_CAPTURE_END_PEER_EXIT;
+    default: return NBT_CAPTURE_END_UNKNOWN;
+    }
+}
+
+bool notify_capture_event(int fd, char event)
+{
+    ssize_t n;
+    do {
+        n = write(fd, &event, 1);
+    } while (n < 0 && errno == EINTR);
+    if (n == 1) return true;
+    printf("AA_CAPTURE_EVENT_ERROR event=%c errno=%d\n", event, errno);
+    return false;
+}
 
 // Annex-B access unit contains an IDR slice (NAL type 5)?
 bool has_nal(const uint8_t* p, size_t n, unsigned type)
@@ -1220,8 +1281,11 @@ void handle_input(int fd, InputLines& in, nbt::AASession& session)
 // 3 = failure.
 extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_cancel cancel,
                                      nbt_capture_stop_requested stop_requested, nbt_capture_snapshot snapshot,
-                                     void* context, const char* prefix, unsigned read_size)
+                                     void* context, const char* prefix, unsigned read_size, char* terminal_event,
+                                     int* stable_ready)
 {
+    if (terminal_event) *terminal_event = NBT_CAPTURE_END_UNKNOWN;
+    if (stable_ready) *stable_ready = 0;
     if (!transfer || !prefix || !*prefix || strlen(prefix) > 200 || !read_size || read_size > NBT_CAPTURE_MAX_TRANSFER)
         return 2;
     if (geteuid() == 0 && strncmp(prefix, "/fs/ram3/nbt-aa-", sizeof("/fs/ram3/nbt-aa-") - 1))
@@ -1272,7 +1336,6 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
             c.video_token = video_token;
         c.frame_limit = ~0u;
         seconds = 0;
-        live_stop = 0;
         signal(SIGTERM, stop_live);
         signal(SIGINT, stop_live);
     } else
@@ -1304,8 +1367,10 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
         return 3;
     }
     nbt::AASession session;
+    session.setSetupTimeoutMs(30000u);
     session.setVideoFrameCallback(video, &c);
     session.setCodecConfigCallback(config, &c);
+    session.setReadyCallback(session_ready, &c);
     bool media_audio_started = false;
     if (c.live) {
         c.session = &session;
@@ -1418,6 +1483,25 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
     const char* bye_reason = 0;
     const char* stop_reason = start < 0 ? "clock_error" : "session_inactive";
     bool pump_error = start < 0;
+    bool usb_removed = false, setup_timeout = false;
+    uint64_t delivered = 0;
+    bool ready_published = false;
+    long long ready_at = -1;
+    int ready_fd = -1;
+    const char* ready_text = getenv("NBT_AA_READY_FD");
+    if (ready_text) {
+        char* end = 0;
+        errno = 0;
+        long value = strtol(ready_text, &end, 10);
+        if (errno || !*ready_text || *end || value < 3 || value > 0x7fffffffL ||
+            fcntl((int)value, F_GETFD) < 0) {
+            printf("AA_READY_ERROR invalid descriptor\n");
+            pump_error = true;
+            stop_reason = "ready_descriptor";
+        } else {
+            ready_fd = (int)value;
+        }
+    }
     // Freeze watch (user report: "the Android Auto screen freezes sometimes"): no new video frame for 15 s while the
     // page is on screen -> AA_STALL in this log and the flag file below; native_service saves an incident snapshot.
     // (The phone may also send nothing for a still screen, so this is evidence for the log, not an action.)
@@ -1426,15 +1510,36 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
     bool stall_reported = false;
 
     // ---- main loop: socket pair -> USB, controller FIFO -> session, focus and shutdown handling ----
-    while (start >= 0 && session.isActive()) {
+    while (start >= 0 && !pump_error && session.isActive()) {
         pthread_mutex_lock(&c.mutex);
         const bool output_error = c.error;
         const bool frame_limit = c.frames >= c.frame_limit;
         pthread_mutex_unlock(&c.mutex);
         if (stop_requested && stop_requested(context)) {
             stop_reason = "usb_removed";
+            usb_removed = true;
             pump_error = true;
             break;
+        }
+        if (!live_stop && !bye_until && setup_timed_out(start, now_ms(), ready_published)) {
+            printf("AA_CAPTURE_PUMP_ERROR operation=setup_timeout\n");
+            stop_reason = "setup_timeout";
+            setup_timeout = true;
+            pump_error = true;
+            break;
+        }
+        if (!ready_published && !live_stop && !bye_until && !output_error && !frame_limit &&
+            session_ready_delivered(&c, delivered)) {
+            if (ready_fd >= 0) {
+                if (!notify_capture_event(ready_fd, NBT_CAPTURE_READY)) {
+                    stop_reason = "ready_notify";
+                    pump_error = true;
+                    break;
+                }
+            }
+            ready_published = true;
+            ready_at = now_ms();
+            printf("AA_SESSION_READY discovery_response_delivered=1\n");
         }
         if (!bye_until) {
             const int signo = live_stop;
@@ -1539,6 +1644,12 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
             }
         }
         fd_set fds;
+        if (c.socket >= FD_SETSIZE || input >= FD_SETSIZE) {
+            printf("AA_CAPTURE_PUMP_ERROR operation=select_descriptor_limit\n");
+            stop_reason = "socket_select_limit";
+            pump_error = true;
+            break;
+        }
         FD_ZERO(&fds);
         FD_SET(c.socket, &fds);
         if (input >= 0 && !bye_until)
@@ -1578,6 +1689,7 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
                 pump_error = true;
                 break;
             }
+            delivered += size;
         }
     }
 
@@ -1600,6 +1712,13 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
         cancel(context, clean_shutdown);
     nbt::mediaout::stop();   // before the session: its writer reports consumed audio to the session
     session.stop();
+    if (terminal_event)
+        *terminal_event = capture_end_event(live_stop != 0, usb_removed, pump_error, setup_timeout,
+                                           session.endReason());
+    if (stable_ready) {
+        const long long now = now_ms();
+        *stable_ready = session_stable(ready_at, now, ready_published);
+    }
     aa_audio::shutdown(); // after the session thread ended: no more frames come in
     if (c.live) {
         unlink("/fs/ram3/nbt-aa-native/nav.state");
@@ -1625,4 +1744,14 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
     printf("AA_VIDEO_CAPTURE_END frames=%u configs=%u bytes=%llu invalid=%d no_display=1 result=%d\n", c.frames,
            c.configs, (unsigned long long)c.bytes, c.error, result);
     return result;
+}
+
+extern "C" int nbt_video_capture_stopped(void)
+{
+    return live_stop != 0;
+}
+
+extern "C" void nbt_video_capture_request_stop(void)
+{
+    live_stop = 1;
 }

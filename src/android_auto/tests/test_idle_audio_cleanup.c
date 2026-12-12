@@ -27,14 +27,6 @@ static unsigned fake_sleep(unsigned seconds)
     return 0;
 }
 
-static FILE* fake_popen(const char* command, const char* mode)
-{
-    (void)command;
-    (void)mode;
-    return tmpfile();
-}
-
-static int fake_pclose(FILE* file) { return fclose(file); }
 static uid_t fake_geteuid(void) { return 0; }
 static int fake_system(const char* command)
 {
@@ -47,8 +39,6 @@ static int fake_system(const char* command)
 
 #define clock_gettime fake_clock_gettime
 #define sleep fake_sleep
-#define popen fake_popen
-#define pclose fake_pclose
 #define geteuid fake_geteuid
 #define system fake_system
 #define main native_service_main
@@ -70,6 +60,10 @@ int main(int argc, char** argv)
     FILE* file;
     char* service_argv[] = {"native_service", NULL};
     int fail_lease;
+    if (!strcmp(argv[0], "usb")) {
+        puts("USB 0");
+        return 0;
+    }
     if (strstr(argv[0], "accessory_window")) {
         if (getenv("TEST_LEASE_FAIL"))
             return 0;
@@ -85,7 +79,8 @@ int main(int argc, char** argv)
     executable[length] = 0;
     require_test(!mkdir(RUNTIME_DIR, 0700) && !chdir(RUNTIME_DIR), "create private runtime");
     require_test(!symlink(executable, "accessory_window") && !symlink(executable, "nbt_hwvideo") &&
-                 !symlink(executable, "audioconn"), "create fake executables");
+                 !symlink(executable, "audioconn") && !symlink(executable, "usb") &&
+                 !setenv("PATH", RUNTIME_DIR, 1), "create fake executables");
     file = fopen("audio-route.built", "w");
     require_test(file && fputs("0xb8\n", file) >= 0 && !fclose(file), "create pending route");
     if (fail_lease) {
