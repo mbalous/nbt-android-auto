@@ -135,6 +135,8 @@ int main(int argc, char** argv)
     require(readStatus(&running) == kTxtVideoUnconfirmed && running, "handshake is not picture readiness");
     write_file(kState, "state=unsupported_device\nphone=1\nsetup=discovery\n");
     require(readStatus(&running) == kTxtUnsupported && !running, "terminal status wins over stale setup");
+    write_file(kState, "state=clock_invalid\nphone=1\nsetup=tls\n");
+    require(readStatus(&running) == kTxtClockInvalid && !running, "show the clock error instead of TLS progress");
     write_file(kState, "state=running phone=1\n");
     require(readStatus(&running) == kTxtRunning && running, "older supervisor keeps its connected status");
     bmw::IDispatcher dispatcher;

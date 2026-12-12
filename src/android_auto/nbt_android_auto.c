@@ -333,7 +333,7 @@ static int tls_inspect(struct usbd_urb* urb, struct usbd_pipe* input,
     printf("AA_TLS_CAPTURE_END bytes=%u authenticated=0 no_auth_complete=1 no_projection=1\n", total);
     return total ? 0 : 3;
 }
-static int version_probe(struct usbd_device* device, const usbd_device_instance_t* instance, int inspect_tls,
+static int version_probe(struct usbd_device* device, const usbd_device_instance_t* instance, int inspect_tls, unsigned attempt,
                          char* terminal, int* stable_ready) {
     struct usbd_desc_node *iface = NULL, *ep = NULL;
     usbd_descriptors_t *ed, *bin = NULL, *bout = NULL;
@@ -344,6 +344,7 @@ static int version_probe(struct usbd_device* device, const usbd_device_instance_
     _Uint32t status, actual;
     int i, rc, result = 3;
 #ifndef NBT_AA_CAPTURE
+    (void)attempt;
     (void)terminal;
     (void)stable_ready;
 #else
@@ -351,7 +352,7 @@ static int version_probe(struct usbd_device* device, const usbd_device_instance_
         struct capture_usb c;
         const char* small_rx = getenv("NBT_AA_USB_RX_16K");
         unsigned read_size = small_rx && !strcmp(small_rx, "1") ? 16384U : NBT_CAPTURE_MAX_TRANSFER;
-        int opened = capture_usb_open(&c, device, instance, read_size, removal_snapshot, NULL);
+        int opened = capture_usb_open(&c, device, instance, read_size, attempt, removal_snapshot, NULL);
         if (opened == 1) {
             long long removal_ms;
             unsigned removal_seen;
@@ -359,9 +360,16 @@ static int version_probe(struct usbd_device* device, const usbd_device_instance_
                                            &c, getenv("NBT_AA_CAPTURE_PREFIX"), read_size, terminal, stable_ready);
             capture_diagnostics(&c, "SUMMARY");
             removal_seen = removal_snapshot(NULL, &removal_ms);
-            printf("AA_USB_CAPTURE_STOP uptime_ms=%lld removal_seen=%u removal_ms=%lld result=%d\n",
-                   monotonic_ms(), removal_seen, removal_ms, result);
+            if (terminal && (*terminal == NBT_CAPTURE_END_TRANSPORT || *terminal == NBT_CAPTURE_END_TIMEOUT)) {
+                if (c.stale_device) *terminal = NBT_CAPTURE_END_USB_STALE;
+                else if (c.timed_out) *terminal = NBT_CAPTURE_END_TIMEOUT;
+            }
+            printf("AA_USB_CAPTURE_STOP session=%s attempt=%u uptime_ms=%lld removal_seen=%u removal_ms=%lld result=%d event=%c\n",
+                   usb_transport_session_id(), attempt, monotonic_ms(), removal_seen, removal_ms, result,
+                   terminal && *terminal ? *terminal : '-');
             capture_usb_close(&c);
+        } else if (opened == CAPTURE_USB_OPEN_STALE && terminal) {
+            *terminal = NBT_CAPTURE_END_USB_STALE;
         } else if (!opened && terminal) {
             *terminal = NBT_CAPTURE_END_TRANSPORT;
         }
@@ -416,6 +424,7 @@ struct wired_session {
     struct usbd_device* device;
     const usbd_device_instance_t* instance;
     int event_fd;
+    unsigned attempt;
 };
 
 static char wired_guard(void* context) {
@@ -445,12 +454,12 @@ static int wired_session_run(void* context, char* terminal, int* stable_ready) {
     *terminal = wired_guard(context);
     if (*terminal) return 3;
     *terminal = NBT_CAPTURE_END_UNKNOWN;
-    return version_probe(s->device, s->instance, 4, terminal, stable_ready);
+    return version_probe(s->device, s->instance, 4, ++s->attempt, terminal, stable_ready);
 }
 
-static int wired_action(void* context, int step) {
+static enum wired_action_result wired_action(void* context, int step) {
     struct wired_session* s = (struct wired_session*)context;
-    if (wired_guard(context)) return 0;
+    if (wired_guard(context)) return WIRED_ACTION_FAILED;
     if (step == 0) {
         struct usbd_desc_node* node = NULL;
         usbd_descriptors_t* descriptor;
@@ -472,28 +481,32 @@ static int wired_action(void* context, int step) {
         if (buffer) usbd_free(buffer);
         if (pipe) usbd_close_pipe(pipe);
         alarm(0);
-        printf("AA_USB_RECOVERY step=reswitch outcome=%d\n", outcome);
-        return 1;
+        printf("AA_USB_RECOVERY session=%s attempt=%u step=reswitch outcome=%d pipe_rc=%d\n",
+               usb_transport_session_id(), s->attempt, outcome, rc);
+        if (rc == ENODEV || outcome == AOA_EXIT_START_UNKNOWN) return WIRED_ACTION_REENUMERATE;
+        return outcome == AOA_EXIT_STARTED ? WIRED_ACTION_COMPLETED : WIRED_ACTION_FAILED;
     } else {
         void* self = dlopen(NULL, RTLD_NOW);
         int (*reset_device)(struct usbd_device*) =
             self ? (int (*)(struct usbd_device*))dlsym(self, "usbd_reset_device") : NULL;
         int rc;
         if (!reset_device) {
-            puts("AA_USB_RECOVERY step=reset unavailable");
+            printf("AA_USB_RECOVERY session=%s attempt=%u step=reset unavailable\n",
+                   usb_transport_session_id(), s->attempt);
             if (self) dlclose(self);
-            return 0;
+            return WIRED_ACTION_FAILED;
         }
         if (wired_guard(context)) {
             if (self) dlclose(self);
-            return 0;
+            return WIRED_ACTION_FAILED;
         }
         alarm(10);
         rc = reset_device(s->device);
         alarm(0);
-        printf("AA_USB_RECOVERY step=reset rc=%d\n", rc);
+        printf("AA_USB_RECOVERY session=%s attempt=%u step=reset rc=%d\n", usb_transport_session_id(), s->attempt, rc);
         if (self) dlclose(self);
-        return 1;
+        if (rc == ENODEV) return WIRED_ACTION_REENUMERATE;
+        return rc == EOK ? WIRED_ACTION_COMPLETED : WIRED_ACTION_FAILED;
     }
 }
 
@@ -505,7 +518,7 @@ static char wired_observe(void* context) {
         const long long now = monotonic_ms();
         if (interrupted) return interrupted;
         if (now < start) return NBT_CAPTURE_END_UNKNOWN;
-        if (now - start >= 5000) return 0;
+        if (now - start >= NBT_USB_RECOVERY_OBSERVE_MS) return 0;
         usleep(50000);
     }
 }
@@ -646,6 +659,7 @@ static int wired_capture(struct usbd_device* device, const usbd_device_instance_
     session.device = device;
     session.instance = instance;
     session.event_fd = fd;
+    session.attempt = 0;
     signal(SIGPIPE, SIG_IGN);
     if (getenv("NBT_AA_LIVE_FIFO"))
         result = wired_recovery_run(&ops, &session, &terminal);
@@ -798,7 +812,7 @@ int main(int argc, char** argv) {
                 break;
             }
 #endif
-            result = version_probe(device, &instance, inspecting, NULL, NULL);
+            result = version_probe(device, &instance, inspecting, 1, NULL, NULL);
             break;
         }
         if (resetting) {

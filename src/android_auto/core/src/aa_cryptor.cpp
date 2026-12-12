@@ -170,6 +170,10 @@ bool AACryptor::init() {
 }
 
 bool AACryptor::peerVerificationFailed() const { return error_code_ == MBEDTLS_ERR_X509_CERT_VERIFY_FAILED; }
+bool AACryptor::peerNotYetValidWithBadClock(time_t now) const {
+    return state_ && peerVerificationFailed() && now >= 0 && now < 1577836800 /* 2020-01-01 UTC */ &&
+           mbedtls_ssl_get_verify_result(&state_->ssl) == MBEDTLS_X509_BADCERT_FUTURE;
+}
 bool AACryptor::isHandshakeComplete() const { return state_ && state_->complete && !state_->failed; }
 size_t AACryptor::pendingOut() const { return state_ ? state_->output.size() : 0; }
 bool AACryptor::feed(const uint8_t* data, size_t n) {

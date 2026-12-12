@@ -518,6 +518,7 @@ char capture_end_event(bool cancelled, bool removed, bool pump_error, bool setup
 {
     if (cancelled) return NBT_CAPTURE_END_CANCELLED;
     if (removed) return NBT_CAPTURE_END_REMOVED;
+    if (reason == nbt::AASession::kEndClockInvalid) return NBT_CAPTURE_END_CLOCK;
     if (reason == nbt::AASession::kEndPeerVerification) return NBT_CAPTURE_END_PEER_VERIFICATION;
     if (setup_timeout) return NBT_CAPTURE_END_TIMEOUT;
     if (pump_error) return NBT_CAPTURE_END_TRANSPORT;

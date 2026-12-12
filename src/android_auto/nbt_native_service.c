@@ -694,7 +694,7 @@ static int read_capture_events(int fd, int* ready, char* terminal)
                 result = (result & ~1) | 4;
             } else if (event == NBT_CAPTURE_PREPARE && !*ready && !*terminal && !(result & 8)) {
                 result |= 8;
-            } else if (event && !*terminal && strchr("UCDTOPVLFBI", event)) {
+            } else if (event && !*terminal && strchr("UCDGTOPVLFKBI", event)) {
                 *terminal = event;
                 g_wired_stage = 0;
             } else if (event == NBT_CAPTURE_STEP_VERSION || event == NBT_CAPTURE_STEP_TLS ||
@@ -784,7 +784,23 @@ static int usb_retry_blocked(int* failed, int type, int phone_present)
 static int usb_session_failed(int capture_ended, char terminal)
 {
     return !capture_ended || (terminal != NBT_CAPTURE_END_CANCELLED && terminal != NBT_CAPTURE_END_REMOVED &&
+                              terminal != NBT_CAPTURE_END_USB_STALE && terminal != NBT_CAPTURE_END_CLOCK &&
                               terminal != NBT_CAPTURE_END_PEER_EXIT && terminal != NBT_CAPTURE_END_UNSUPPORTED);
+}
+
+static int wait_for_fresh_usb(int type, int phone_present, int bus, const UsbDev* previous)
+{
+    /* The stale handle was in accessory mode. A unique normal-mode phone, or
+     * an empty inventory before the next attach, demonstrates a transition. */
+    if (type == PHONE_NONE && !phone_present)
+        return 0;
+    return type != PHONE_NORMAL || bus != previous->bus ||
+           (previous->v && (found_v != previous->v || found_p != previous->p));
+}
+
+static int wait_for_clock(int type, int phone_present, time_t now)
+{
+    return (type != PHONE_NONE || phone_present) && now >= 0 && now < 1577836800 /* 2020-01-01 UTC */;
 }
 
 static int read_usb_inventory(char* output, size_t capacity)
@@ -1140,8 +1156,11 @@ int main(int argc, char** argv)
     Child cluster = {0, -1, 0, 0}; /* nbt_cluster: instrument-cluster navigation */
     Child hwv = {0, -1, 0, 0};     /* nbt_hwvideo: shows the video window in front of iDrive */
     (void)argv;
-    int lock = -1, bus, device, type, result = 0;
+    int lock = -1, bus = -1, device, type, result = 0;
     int retry = 0;
+    int clock_invalid = 0;
+    long long stale_usb_until = -1;
+    UsbDev stale_usb = {0, 0, 0, 0};
     int recovered = 0; /* pid of a native_service whose stale lock we took over */
     int gate = 0, res720 = 0, center = 0, ana = 0, right = 0; /* mode switches */
     unsigned session = 0;
@@ -1300,10 +1319,38 @@ int main(int argc, char** argv)
             if (stopping)
                 break;
             if (type == PHONE_INVENTORY_ERROR) {
+                if (stale_usb_until >= 0) {
+                    const long long now = ms();
+                    if (now < 0 || now >= stale_usb_until) {
+                        stale_usb_until = -1;
+                        retry = 1;
+                    }
+                }
                 g_wired_stage = 0;
-                report("connecting", session);
+                report(clock_invalid ? "clock_invalid" : "connecting", session);
                 sleep(1);
                 continue;
+            }
+            if (clock_invalid) {
+                clock_invalid = wait_for_clock(type, g_phone_present, time(NULL));
+                if (clock_invalid && type != PHONE_NONE) {
+                    report("clock_invalid", session);
+                    sleep(1);
+                    continue;
+                }
+            }
+            if (stale_usb_until >= 0) {
+                const long long now = ms();
+                if (!wait_for_fresh_usb(type, g_phone_present, bus, &stale_usb)) {
+                    stale_usb_until = -1;
+                } else if (now >= 0 && now < stale_usb_until) {
+                    report(type == PHONE_NONE ? "several_devices" : "connecting", session);
+                    sleep(1);
+                    continue;
+                } else {
+                    stale_usb_until = -1;
+                    retry = 1;
+                }
             }
             if (!type) {
                 (void)usb_retry_blocked(&retry, type, g_phone_present);
@@ -1553,8 +1600,21 @@ int main(int argc, char** argv)
                             plog_line("session still running%s", 0, session);
                         }
                     }
-                    if (!stopping)
+                    if (!stopping) {
                         retry = usb_session_failed(ended == &capture, terminal_event);
+                        if (ended == &capture && terminal_event == NBT_CAPTURE_END_CLOCK)
+                            clock_invalid = 1;
+                        if (ended == &capture && terminal_event == NBT_CAPTURE_END_USB_STALE) {
+                            const long long now = ms();
+                            if (now >= 0) {
+                                stale_usb_until = now + NBT_USB_RECOVERY_OBSERVE_MS;
+                                stale_usb.bus = bus;
+                                stale_usb.v = type == PHONE_NORMAL ? found_v : 0;
+                                stale_usb.p = type == PHONE_NORMAL ? found_p : 0;
+                            } else
+                                retry = 1;
+                        }
+                    }
                     if (!stopping && terminal_event == NBT_CAPTURE_END_UNSUPPORTED && type == PHONE_NORMAL) {
                         ignore_dev(bus, device, found_v, found_p);
                         report("unsupported_device", session);
@@ -1615,6 +1675,8 @@ int main(int argc, char** argv)
                     usleep(20000);
             }
             end(&decoder);
+            if (clock_invalid && !stopping)
+                report("clock_invalid", session);
             unlink("http.ready");
             /* Clear only the FIFO bytes left by this completed session. */
             {

@@ -62,6 +62,8 @@ static int fake_connect_extra, fake_bad_filter;
 static uint32_t fake_read_pause_ms;
 static int fake_pipe_opens, fake_pipe_closes, fake_reset_count, fake_capture_count, fake_missing_endpoints;
 static int fake_open_failure;
+static int fake_reset_error, fake_capture_enodev;
+static unsigned fake_first_attempt = 1;
 static int fake_alloc_call, fake_alloc_failure, fake_allocated, fake_freed;
 static char fake_capture_events[3];
 static int fake_capture_ready[3];
@@ -178,6 +180,7 @@ int usbd_reset_device(struct usbd_device* device)
 {
     (void)device;
     ++fake_reset_count;
+    if (fake_reset_error) return fake_reset_error;
     gone = 1;
     return EOK;
 }
@@ -188,7 +191,14 @@ int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_cancel canc
 {
     const char* text = getenv("NBT_AA_READY_FD");
     char ready = NBT_CAPTURE_READY;
-    (void)transfer; (void)cancel; (void)stop_requested; (void)snapshot; (void)context; (void)prefix; (void)read_size;
+    struct capture_usb* transport = (struct capture_usb*)context;
+    (void)transfer; (void)cancel; (void)stop_requested; (void)snapshot; (void)prefix; (void)read_size;
+    if (transport->attempt != fake_first_attempt + (unsigned)fake_capture_count) {
+        fprintf(stderr, "incorrect USB capture attempt number\n");
+        exit(1);
+    }
+    if (fake_capture_enodev)
+        transport->stale_device = 1;
     if (fake_capture_ready[fake_capture_count] && text && write(atoi(text), &ready, 1) != 1) return 3;
     *terminal = fake_capture_events[fake_capture_count++];
     *stable = 0;
@@ -367,7 +377,7 @@ static void test_transport_open_cleanup(void)
         reset_fake();
         fake_pipe_opens = fake_pipe_closes = fake_open_failure = 0;
         fake_alloc_failure = failure;
-        require_test(capture_usb_open(&transport, &device, &instance, 16384, removal_snapshot, NULL) == -1,
+        require_test(capture_usb_open(&transport, &device, &instance, 16384, 1, removal_snapshot, NULL) == -1,
                      "allocation failure rejects transport");
         capture_usb_close(&transport);
         require_test(fake_allocated == fake_freed && fake_pipe_opens == fake_pipe_closes,
@@ -376,7 +386,7 @@ static void test_transport_open_cleanup(void)
     reset_fake();
     fake_pipe_opens = fake_pipe_closes = 0;
     fake_open_failure = 2;
-    require_test(capture_usb_open(&transport, &device, &instance, 16384, removal_snapshot, NULL) == 0 &&
+    require_test(capture_usb_open(&transport, &device, &instance, 16384, 1, removal_snapshot, NULL) == 0 &&
                  fake_pipe_opens == fake_pipe_closes, "second pipe failure closes the first pipe");
 }
 
@@ -546,7 +556,7 @@ static void test_owned_recovery(void)
     usbd_device_instance_t instance;
     int p[2], scenario;
     char fd_text[24];
-    static const char* const expected[] = {"RSNRB", "RSNRSD", "RSD", "F", "U", "SNRB"};
+    static const char* const expected[] = {"RSNRB", "RSNRSD", "RSD", "F", "U", "SNRB", "RSNRSG", "RG", "RSNRSL"};
     memset(&instance, 0, sizeof(instance));
     memset(&fake_in_desc, 0, sizeof(fake_in_desc));
     memset(&fake_out_desc, 0, sizeof(fake_out_desc));
@@ -554,7 +564,7 @@ static void test_owned_recovery(void)
     fake_in_desc.endpoint.bEndpointAddress = 0x81;
     fake_out_desc.endpoint.bEndpointAddress = 0x02;
     fake_in_desc.endpoint.wMaxPacketSize = fake_out_desc.endpoint.wMaxPacketSize = 512;
-    for (scenario = 0; scenario < 6; ++scenario) {
+    for (scenario = 0; scenario < 9; ++scenario) {
         struct event_receiver receiver;
         pthread_t thread;
         reset_fake();
@@ -565,12 +575,16 @@ static void test_owned_recovery(void)
         fake_pipe_opens = fake_pipe_closes = fake_reset_count = fake_capture_count = 0;
         fake_missing_endpoints = scenario == 4;
         fake_open_failure = scenario == 5;
+        fake_reset_error = scenario == 6 ? ENODEV : scenario == 8 ? EIO : 0;
+        fake_capture_enodev = scenario == 7;
+        fake_first_attempt = scenario == 5 ? 2 : 1;
         memset(fake_capture_events, 0, sizeof(fake_capture_events));
         memset(fake_capture_ready, 0, sizeof(fake_capture_ready));
         fake_capture_events[0] = scenario == 3 ? NBT_CAPTURE_END_PEER_VERIFICATION : NBT_CAPTURE_END_TRANSPORT;
         fake_capture_ready[0] = scenario != 3;
         if (scenario == 5) fake_capture_events[0] = NBT_CAPTURE_END_PEER_EXIT;
-        fake_capture_events[1] = scenario == 1 ? NBT_CAPTURE_END_TLS : NBT_CAPTURE_END_PEER_EXIT;
+        fake_capture_events[1] = scenario == 1 || scenario == 6 || scenario == 8 ?
+                                 NBT_CAPTURE_END_TLS : NBT_CAPTURE_END_PEER_EXIT;
         fake_capture_ready[1] = 1;
         if (scenario == 2) fake_remove_at_identity = 2;
         require_test(!socketpair(AF_UNIX, SOCK_STREAM, 0, p), "create recovery event channel");
@@ -603,12 +617,22 @@ static void test_owned_recovery(void)
         else if (scenario == 4)
             require_test(!fake_capture_count && !fake_start_count && !fake_reset_count,
                          "missing endpoints report an unknown terminal event");
-        else
+        else if (scenario == 5)
             require_test(fake_capture_count == 1 && fake_start_count == 1 && !fake_reset_count,
                          "pipe open failure recovers on the same attached device");
+        else if (scenario == 6)
+            require_test(fake_capture_count == 2 && fake_start_count == 1 && fake_reset_count == 1 && !gone,
+                         "reset ENODEV never reuses the handle or claims a removal callback");
+        else if (scenario == 7)
+            require_test(fake_capture_count == 1 && !fake_start_count && !fake_reset_count,
+                         "transfer ENODEV does not attempt another transaction on the handle");
+        else
+            require_test(fake_capture_count == 2 && fake_start_count == 1 && fake_reset_count == 1 && !gone,
+                         "a failed reset preserves the original TLS failure");
     }
     unsetenv("NBT_AA_READY_FD");
     unsetenv("NBT_AA_LIVE_FIFO");
+    fake_reset_error = fake_capture_enodev = 0;
     fake_clock_enabled = 0;
     found = gone = 0;
 }
@@ -753,7 +777,16 @@ int main(void)
     fake_read_pause_ms = 11000;
     args.size = sizeof(args.data);
     read_transfer(&args);
-    require_test(!args.result && fake_io_calls == 1, "a sustained read timeout still fails without replay");
+    require_test(!args.result && fake_io_calls == 1 && c.timed_out && !c.stale_device,
+                 "a sustained read timeout fails without replay or classification as a stale attachment");
+
+    reset_fake();
+    c.timed_out = 0;
+    fake_completion_rc = ENODEV;
+    args.size = sizeof(args.data);
+    read_transfer(&args);
+    require_test(!args.result && fake_io_calls == 1 && c.stale_device && !c.timed_out,
+                 "a status-query ENODEV marks a stale attachment, not a stalled read");
 
     reset_fake();
     fake_actual = 1;

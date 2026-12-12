@@ -98,6 +98,10 @@ void test_session_readiness()
             NBT_CAPTURE_END_CANCELLED, "local cancellation does not trigger stale recovery");
     require(capture_end_event(false, false, false, false, nbt::AASession::kEndTls) ==
             NBT_CAPTURE_END_TLS, "TLS failure remains distinct");
+    require(capture_end_event(false, false, true, true, nbt::AASession::kEndClockInvalid) ==
+            NBT_CAPTURE_END_CLOCK, "a bad-clock rejection takes precedence over setup transport errors");
+    require(capture_end_event(false, true, true, true, nbt::AASession::kEndClockInvalid) ==
+            NBT_CAPTURE_END_REMOVED, "observed removal takes precedence over a bad clock");
     require(capture_end_event(false, false, false, false, nbt::AASession::kEndPeerVerification) ==
             NBT_CAPTURE_END_PEER_VERIFICATION, "peer verification failure remains distinct");
     require(capture_end_event(false, false, true, false, nbt::AASession::kEndPeerVerification) ==
