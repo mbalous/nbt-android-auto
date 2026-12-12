@@ -665,8 +665,12 @@ namespace {
 int dropListedChannels(std::vector<AaChannel>& channels, const int* ids, size_t nids, const char* list) {
     int removed = 0;
     for (size_t i = 0; i < channels.size();) {
+        const int id = channels[i].id;
+        // A phone can bind a secondary input instead of main input even if its display was dropped.
+        const int display = id == AA_CH_CLUSTER_INPUT ? AA_CH_CLUSTER_VIDEO :
+                            id == AA_CH_AUX_INPUT ? AA_CH_AUX_VIDEO : id;
         bool drop = false;
-        for (size_t k = 0; k < nids; ++k) if (ids[k] == channels[i].id) drop = true;
+        for (size_t k = 0; k < nids; ++k) if (ids[k] == id || ids[k] == display) drop = true;
         if (drop) {
             printf("[SDR] dropped channel %d (NBT_SDR_DROP=%s)\n", channels[i].id, list);
             channels.erase(channels.begin() + i);
