@@ -279,6 +279,11 @@ static void test_video_flow() {
 
 int main() {
     alarm(90); signal(SIGPIPE, SIG_IGN); setvbuf(stdout, NULL, _IOLBF, 0);
+    setenv("NBT_BT_ADDR", "aa-bb-cc-dd-ee-ff", 1);
+    nbt::SdrIdentity identity;
+    identity.loadEnv();
+    require(identity.btAdapterAddress == "aa-bb-cc-dd-ee-ff", "explicit Bluetooth address preserved");
+    unsetenv("NBT_BT_ADDR");
     check((int)psa_crypto_init(), "PSA init");
     configure_identity();
     // Longer than our two-second negative-test deadline: EOF must come from rejection.

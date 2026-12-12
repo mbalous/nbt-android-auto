@@ -24,7 +24,7 @@ fi
 NBT="169.254.199.99"
 RELEASE="$REPO/.local/release-payload/NBT-AndroidAuto-Python-2026.11.10.2/payload"
 NBT_AAD="$REPO/.local/reference-nbt-aad"
-NBT_AAD_REV="cd1d9f87e330f90109068d8ccc3f7fd61f945d89"
+NBT_AAD_REV="4b7da807df9bf8312009559b19004e323d1ba620"
 INSTALLER="$REPO/installer/nbt_aa_installer.py"
 PAYLOAD="$REPO/installer/payload"
 STAMP="$PAYLOAD/.built-by-open-toolchain"
