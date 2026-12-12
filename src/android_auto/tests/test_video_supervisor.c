@@ -16,6 +16,12 @@ static void require_test(int ok, const char* message)
     }
 }
 
+static int create_marker(const char* path)
+{
+    int fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0600);
+    return fd >= 0 && close(fd) == 0;
+}
+
 struct writer_args { unsigned generation; const char* outcome; pid_t kill_pid; };
 
 static void* fake_writer(void* context)
@@ -62,17 +68,23 @@ int main(int argc, char** argv)
     ssize_t length;
     void* thread_result;
     struct writer_args writer_args = {1, "running", 0};
-    (void)argc;
     if (strstr(argv[0], "fifo_http")) {
-        int ready = open("http.ready", O_WRONLY | O_CREAT | O_TRUNC, 0600);
-        if (ready < 0)
-            return 2;
-        close(ready);
+        if (argc > 1) {
+            if (argc != 4 || !access("fail-listener", F_OK) ||
+                !access(argv[2], F_OK) || !access(argv[3], F_OK))
+                return 2;
+            usleep(300000);
+            if (!create_marker(argv[3]))
+                return 2;
+        }
         for (;;)
             pause();
     }
-    if (strstr(argv[0], "decode_runner") && argc > 1 && (argc != 5 || strcmp(argv[4], "screen")))
-        return 2;
+    if (strstr(argv[0], "decode_runner") && argc > 1) {
+        if (argc != 5 || strcmp(argv[4], "screen") || access(HTTP_LISTENING_FILE, F_OK) ||
+            !create_marker(HTTP_READY_FILE))
+            return 2;
+    }
     if (strstr(argv[0], "decode_runner") || strstr(argv[0], "nbt_hwvideo") || strstr(argv[0], "/capture"))
         for (;;)
             pause();
@@ -94,6 +106,8 @@ int main(int argc, char** argv)
     old_http = http.pid;
     require_test(capture_pid > 0 && old_http > 0, "spawn original session");
     g_last_report = LLONG_MAX / 2;
+    require_test(create_marker(HTTP_LISTENING_FILE) && create_marker(HTTP_READY_FILE),
+                 "seed stale readiness markers from the original session");
     require_test(pthread_create(&writer, NULL, fake_writer, &writer_args) == 0, "start fake video writer");
     ok = recover_video_chain(&http, &decoder, &hwv, &capture, 0, 0, 0, 1, 1, "session");
     require_test(pthread_join(writer, &thread_result) == 0, "join fake writer");
@@ -123,8 +137,18 @@ int main(int argc, char** argv)
     end(&decoder);
     end(&hwv);
     end(&capture);
+
+    require_test(create_marker("fail-listener"), "simulate early listener failure");
+    ok = start_video_chain(&http, &decoder, &hwv, NULL, 0, 0, 0, 2, 0);
+    require_test(!ok && !decoder.pid && access("decoder-2.0.log", F_OK) &&
+                 access(HTTP_LISTENING_FILE, F_OK) && access(HTTP_READY_FILE, F_OK),
+                 "a failed listener must not start a decoder or reuse stale readiness");
+    end(&http);
+    unlink("fail-listener");
+    unlink("fifo-http-2.0.log");
     unlink("annexb.fifo");
-    unlink("http.ready");
+    unlink(HTTP_READY_FILE);
+    unlink(HTTP_LISTENING_FILE);
     unlink(test_control);
     unlink(test_status);
     unlink("old-http.log");

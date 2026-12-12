@@ -9,7 +9,7 @@ public:
     enum Action { none, focus_off, focus_on };
     KeyframeAsk() : pending_(false), asked_(false), off_ms_(0) {}
 
-    Action step(long long now, bool wanted, bool can_ask, bool can_restore) {
+    Action step(long long now, bool wanted, bool can_ask, bool can_restore, bool urgent = false) {
         if (now < 0 && pending_ && can_restore) {
             pending_ = false;
             return focus_on;
@@ -22,7 +22,7 @@ public:
             pending_ = false;
             return focus_on;
         }
-        if (!wanted || !can_ask || (asked_ && now - off_ms_ < 10000))
+        if (!wanted || !can_ask || (!urgent && asked_ && now - off_ms_ < 10000))
             return none;
         asked_ = pending_ = true;
         off_ms_ = now;

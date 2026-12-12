@@ -4,9 +4,9 @@
  * program bridges the two: it waits for exactly one client on 127.0.0.1:18765, answers its request with an endless
  * "video/h264" response and then copies everything that arrives in the FIFO to that client.
  *
- * Usage: fifo_http <h264 fifo> <ready file>
- *   <ready file> is created (must not exist yet) once the client is connected, so the service knows the player is
- *   reading.
+ * Usage: fifo_http <h264 fifo> <ready file> <listening file>
+ *   <listening file> is created after listen(); <ready file> is created once the player is connected.
+ *   Neither file may exist at startup.
  *
  * Exit codes: 0 = stopped normally, 2 = bad arguments or setup error, 3 = client error.
  * Buffering is bounded: data is read in 64 KiB chunks and a send that cannot make progress for 2 s ends the stream
@@ -100,7 +100,7 @@ int main(int argc, char** argv)
     sockaddr_in addr = {};
     const char* header = "HTTP/1.0 200 OK\r\nContent-Type: video/h264\r\nConnection: close\r\n\r\n";
 
-    if (argc != 3)
+    if (argc != 4)
         return 2;
     signal(SIGTERM, stopped);
     signal(SIGINT, stopped);
@@ -108,19 +108,31 @@ int main(int argc, char** argv)
 
     /* O_RDWR keeps the FIFO open even while no writer is attached, so reads never see EOF between sessions */
     fifo = open(argv[1], O_RDWR | O_NONBLOCK);
-    if (fifo < 0)
+    if (fifo < 0) {
+        perror("fifo_http: open FIFO");
         return 2;
+    }
 
     /* listen on loopback only, accept exactly one client, then stop listening */
     server = socket(AF_INET, SOCK_STREAM, 0);
-    if (server < 0)
+    if (server < 0) {
+        perror("fifo_http: socket");
         return 2;
+    }
     setsockopt(server, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
     addr.sin_family = AF_INET;
     addr.sin_port = htons(HTTP_PORT);
     addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    if (bind(server, reinterpret_cast<const sockaddr*>(&addr), sizeof(addr)) || listen(server, 1))
+    if (bind(server, reinterpret_cast<const sockaddr*>(&addr), sizeof(addr)) || listen(server, 1)) {
+        perror("fifo_http: start listener");
         return 2;
+    }
+    int listening = open(argv[3], O_WRONLY | O_CREAT | O_EXCL, 0600);
+    if (listening < 0) {
+        perror("fifo_http: publish listening marker");
+        return 2;
+    }
+    close(listening);
     client = accept(server, 0, 0);
     close(server);
     if (client < 0)
@@ -155,8 +167,10 @@ int main(int argc, char** argv)
     /* tell the service that the player is connected */
     {
         int ready = open(argv[2], O_WRONLY | O_CREAT | O_EXCL, 0600);
-        if (ready < 0)
+        if (ready < 0) {
+            perror("fifo_http: publish client ready marker");
             return 3;
+        }
         write(ready, "ready\n", 6);
         close(ready);
     }

@@ -65,6 +65,8 @@
 #endif
 #define CINEMO_LIBRARY_PATH "/opt/mm/lib/cinemo:/opt/mm/lib:/lib:/usr/lib"
 #define SYSTEM_LIBRARY_PATH "/opt/sys/lib:/lib:/usr/lib"
+#define HTTP_LISTENING_FILE "http.listening"
+#define HTTP_READY_FILE "http.ready"
 
 static volatile sig_atomic_t stopping;
 
@@ -1032,11 +1034,32 @@ static Child start_hwvideo(int center, unsigned session, unsigned restart)
     return c;
 }
 
+static int wait_video_marker(const char* path, Child* http, Child* decoder, Child* capture,
+                             unsigned session, long long limit)
+{
+    while (!stopping && alive(http) && (!decoder || alive(decoder)) && (!capture || alive(capture))) {
+        long long now = ms();
+        if (now < 0 || now >= limit)
+            break;
+        if (!access(path, F_OK))
+            return 1;
+        if (errno != ENOENT) {
+            perror(path);
+            return 0;
+        }
+        keep_reported(session);
+        usleep(100000);
+    }
+    if (!stopping)
+        fprintf(stderr, "native_service: video startup failed waiting for %s\n", path);
+    return 0;
+}
+
 static int start_video_chain(Child* http, Child* decoder, Child* hwv, Child* capture,
                              int center, int ana, int res720,
                              unsigned session, unsigned generation)
 {
-    char *http_args[] = {"./fifo_http", "annexb.fifo", "http.ready", 0};
+    char *http_args[] = {"./fifo_http", "annexb.fifo", HTTP_READY_FILE, HTTP_LISTENING_FILE, 0};
     char *decoder_args[] = {"./decode_runner", "0", RUNTIME_DIR "/NmeCmdLine",
                             "http://127.0.0.1:18765/live.h264",
                             (center || ana) ? "screencenter" : res720 ? "screen720" : "screen", 0};
@@ -1044,21 +1067,24 @@ static int start_video_chain(Child* http, Child* decoder, Child* hwv, Child* cap
     long long limit;
     if (stopping)
         return 0;
-    unlink("http.ready");
+    if ((unlink(HTTP_READY_FILE) && errno != ENOENT) ||
+        (unlink(HTTP_LISTENING_FILE) && errno != ENOENT)) {
+        perror("native_service: clear video startup markers");
+        return 0;
+    }
+    limit = ms();
+    if (limit < 0) {
+        perror("native_service: video startup clock");
+        return 0;
+    }
+    limit += 10000;
     snprintf(name, sizeof(name), "fifo-http-%u.%u.log", session, generation);
     *http = spawn(http_args, 0, name);
-    if (stopping)
+    if (!wait_video_marker(HTTP_LISTENING_FILE, http, NULL, capture, session, limit) || stopping)
         return 0;
     snprintf(name, sizeof(name), "decoder-%u.%u.log", session, generation);
     *decoder = spawn(decoder_args, 0, name);
-    limit = ms() + 10000;
-    while (!stopping && access("http.ready", F_OK) && alive(http) && alive(decoder) &&
-           (!capture || alive(capture)) && ms() < limit) {
-        keep_reported(session);
-        usleep(100000);
-    }
-    if (stopping || access("http.ready", F_OK) || !alive(http) || !alive(decoder) ||
-        (capture && !alive(capture)))
+    if (!wait_video_marker(HTTP_READY_FILE, http, decoder, capture, session, limit) || stopping)
         return 0;
     if (!generation || access("/fs/ram3/nbt-aa-hidden", F_OK))
         *hwv = start_hwvideo(center, session, generation);
@@ -1672,7 +1698,8 @@ int main(int argc, char** argv)
             end(&decoder);
             if (clock_invalid && !stopping)
                 report("clock_invalid", session);
-            unlink("http.ready");
+            unlink(HTTP_READY_FILE);
+            unlink(HTTP_LISTENING_FILE);
             /* Clear only the FIFO bytes left by this completed session. */
             {
                 int fd = open("annexb.fifo", O_RDONLY | O_NONBLOCK);
@@ -1702,7 +1729,8 @@ int main(int argc, char** argv)
     end(&lease);
     unlink("input.fifo");
     unlink("annexb.fifo");
-    unlink("http.ready");
+    unlink(HTTP_READY_FILE);
+    unlink(HTTP_LISTENING_FILE);
     plog_line("service stop%s", 0, session);
     report("stopped", session);
     unlink(HMI_STATE_FILE);

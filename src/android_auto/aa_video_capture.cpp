@@ -1040,9 +1040,11 @@ void pause_live_writer(Capture* c)
 KeyframeAsk::Action keyframe_step(Capture* c, KeyframeAsk& ask, long long now, bool can_ask, bool can_restore)
 {
     pthread_mutex_lock(&c->queue.m);
+    const bool recovering = c->queue.need_idr;
     const KeyframeAsk::Action action = ask.step(now, c->queue.keyframe_wanted,
-                                               can_ask && !c->queue.paused && !c->queue.need_idr, can_restore);
-    if (action == KeyframeAsk::focus_off)
+                                               !c->queue.paused && (recovering ? can_restore : can_ask),
+                                               can_restore, recovering);
+    if (action == KeyframeAsk::focus_off || (recovering && action == KeyframeAsk::focus_on))
         c->queue.keyframe_wanted = false;
     pthread_mutex_unlock(&c->queue.m);
     return action;
@@ -1099,6 +1101,7 @@ bool video_writer_control(Capture* c, unsigned& generation, int& phase)
         pthread_mutex_lock(&c->queue.m);
         c->queue.paused = false;
         c->queue.need_idr = true;
+        c->queue.keyframe_wanted = true;
         pthread_mutex_unlock(&c->queue.m);
         phase = 2;
         return video_writer_status(c, generation, "opened");
@@ -1480,7 +1483,6 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
     }
     // While the page is hidden, native focus pauses video until projection is shown again.
     int shown_state = 1;
-    unsigned refreshed_generation = 0;
     long long next_focus_check = 0;
     FocusHandoff handoff;
     KeyframeAsk keyframe_ask;
@@ -1633,19 +1635,6 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
                 keyframe_ask.restored();
                 focus_posted = true;
             }
-            if (!c.video_token.empty() && visible && !handoff.pending && !native_requested) {
-                unsigned generation;
-                char state[32];
-                if (video_recovery_read(c.video_status, c.video_token.c_str(), &generation, state, sizeof(state)) &&
-                    generation > refreshed_generation && !strcmp(state, "opened")) {
-                    refreshed_generation = generation;
-                    session.postVideoFocus(true);
-                    keyframe_ask.restored();
-                    focus_posted = true;
-                    printf("AA_VIDEO_RECOVERY session=%s generation=%u state=focus_refresh uptime_ms=%lld\n",
-                           c.video_token.c_str(), generation, tm);
-                }
-            }
         }
         if (c.live && !bye_until && !handoff.pending && now_ms() >= next_focus_check && now_ms() - start >= 2000) {
             next_focus_check = now_ms() + 250;
@@ -1653,7 +1642,7 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
             if (post_page_focus(session, keyframe_ask, shown_state, visible))
                 focus_posted = true;
         }
-        if (keyframe_enabled && !bye_until && !focus_posted) {
+        if (c.live && !bye_until && !focus_posted) {
             const long long tm = now_ms();
             const bool visible = access("/fs/ram3/nbt-aa-hidden", F_OK) != 0;
             pthread_mutex_lock(&c.mutex);
@@ -1661,7 +1650,8 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
             pthread_mutex_unlock(&c.mutex);
             const bool safe_focus = visible && !handoff.pending && !native_requested;
             const KeyframeAsk::Action action = keyframe_step(&c, keyframe_ask, tm,
-                                                             safe_focus && tm >= start + 5000, safe_focus);
+                                                             keyframe_enabled && safe_focus && tm >= start + 5000,
+                                                             safe_focus);
             if (action != KeyframeAsk::none) {
                 session.postVideoFocus(action == KeyframeAsk::focus_on);
                 printf("AA_KEYFRAME_REQUEST focus=%s uptime_ms=%lld\n",
