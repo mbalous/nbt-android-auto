@@ -58,6 +58,34 @@ qualification. No API in this catalog certifies a feature safe for vehicle deplo
   Shared notes record layout, ownership/lifetime, threading/lifecycle, and runtime limitations without repeating
   the same claims on every method.
 
+### Original NBT teardown imports
+
+The approval is for the plugin's existing `destroy` hook and the exact `libAppFramework.A.so` SHA-256 in
+`declarations.json`. Reproduce the review with `readelf -Ws` and `objdump -dw --disassemble=<mangled-symbol>` on
+a matching local copy. The pinned ELF exports both as 32-bit x86 member functions. The bodies take the receiver
+as the first stack argument and neither establishes a consistent result or uses hidden result storage;
+the plugin consumes no result. The non-const CDS key reference is supported by the mangled type and by the
+second stack argument being passed by address.
+
+- `PluginApp::stop()` (`0x5afc`): the provider's complete-object destructor (`0x5d60`) calls it in applicable
+  states without reading a result, and skips it once stopped. The matching stock `HmiMain3D` capture (SHA-256
+  `554b67d4d6317cfb1715d544874fae8ddd2c975be503c9e2514e2dc2f3a0d693`) has a PLT relocation for the method
+  and references the entry alongside other lifecycle methods. It corroborates stock linkage, not the thread
+  identity of the plugin's destroy hook. The provider posts a handler stop message, clears queued handler work
+  when dispatching that message, and signals the stop semaphore through the completion callback. The caller
+  waits before completing the stop transition. Do not invoke the blocking call from work serviced by that
+  dispatcher, or while preventing the dispatcher from running.
+- `PluginApp::cdsRemovePropertyChangedEventHandler(BasicString<char>&)` (`0x4d94`): the provider forwards the
+  same key to its CDS interface and removes the matching entry, if present, from the delegate map used by
+  `invokeCDSUpdate`. This is the key-based counterpart to registration; the method does not establish an
+  in-flight callback barrier. Keep the receiver alive, pass a framework-constructed key for each registration
+  the app made, and remove those registrations before stopping and deleting it.
+
+The host fake checks the plugin's key selection, queued-work guards, and teardown order. It does not emulate the
+BMW dispatcher or establish thread safety for calls outside the framework lifecycle.
+
+### Build provenance
+
 Build provenance schema 2 binds the HMI plugin hash to its actual framework imports, unreviewed additions, and
 profile/declaration digests. Packaging rechecks these against the plugin and current metadata. The installer
 validates required metadata and payload hashes before connecting. Missing or old provenance is rejected.

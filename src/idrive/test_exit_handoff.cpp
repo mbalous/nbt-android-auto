@@ -87,11 +87,12 @@ static int test_stat(const char* path, struct stat* st) { return stat(test_path(
 static std::vector<unsigned> events;
 static unsigned posts;
 static unsigned constructions;
-static unsigned subscriptions, removals, stops, stopped_after_removals;
+static std::vector<std::string> subscriptions, removals;
+static unsigned stops, stopped_after_removals;
 static bool parcel_focus;
 namespace bmw {
-template<class T> BasicString<T>::BasicString(const T*) {}
-template<class T> BasicString<T>::BasicString(const BasicString&) {}
+template<class T> BasicString<T>::BasicString(const T* data) : data_(const_cast<T*>(data)) {}
+template<class T> BasicString<T>::BasicString(const BasicString& other) : data_(other.data_) {}
 template<class T> BasicString<T>::~BasicString() {}
 class IDispatcher {};
 class Bundle {};
@@ -101,9 +102,15 @@ void PluginApp::post(Runnable*, unsigned) { ++posts; }
 void PluginApp::triggerEvent(unsigned event) { events.push_back(event); }
 void PluginApp::updateModel(unsigned, int) {}
 void PluginApp::updateModel(unsigned, const TextID&) {}
-void PluginApp::cdsAddPropertyChangedEventHandler(BasicString<char>&, unsigned, const CdsDelegate&) { ++subscriptions; }
-void PluginApp::cdsRemovePropertyChangedEventHandler(BasicString<char>&) { ++removals; }
-void PluginApp::stop() { ++stops; stopped_after_removals = removals; }
+void PluginApp::cdsAddPropertyChangedEventHandler(BasicString<char>& key, unsigned, const CdsDelegate&)
+{
+    subscriptions.push_back(*reinterpret_cast<char* const*>(&key));
+}
+void PluginApp::cdsRemovePropertyChangedEventHandler(BasicString<char>& key)
+{
+    removals.push_back(*reinterpret_cast<char* const*>(&key));
+}
+void PluginApp::stop() { ++stops; stopped_after_removals = removals.size(); }
 void PluginApp::addHandler(unsigned, unsigned, const ActionDelegate&) {}
 bool Parcel::readBool(bool& value) const { value = parcel_focus; return true; }
 TextID::TextID(unsigned) {}
@@ -242,23 +249,33 @@ int main(int argc, char** argv)
             "fallback restart command has valid shell syntax");
     g_cds.run();
     g_cds.run();
-    require(subscriptions == 3, "CDS callback registers only once");
+    require(subscriptions.size() == 3, "CDS callback registers only once");
     const unsigned before_destroy = posts;
     destroy(plugin);
     destroy(plugin);
     g_cds.run();
     entry.target.run();
-    require(stops == 1 && removals == 3 && stopped_after_removals == 3 &&
-            posts == before_destroy && subscriptions == 3, "unsubscribe before stop and skip queued work after destroy");
+    require(stops == 1 && removals == subscriptions && stopped_after_removals == 3 &&
+            posts == before_destroy && subscriptions.size() == 3,
+            "unsubscribe exactly the registered keys before stop and skip queued work after destroy");
     fail_marker_unlink = true;
     plugin = create(dispatcher, "test", bundle, bundle);
     require(plugin && !entry.entryFocused && !g_entrySeen && exists(kFactoryPending),
             "a clear failure retains the initialized plugin and the marker");
     destroy(plugin);
-    require(stops == 2 && removals == 3, "stop even when CDS registration never ran");
+    require(stops == 2 && removals.size() == 3, "stop even when CDS registration was never scheduled");
     fail_marker_unlink = false;
     require(!create(dispatcher, "test", bundle, bundle) && constructions == 2 && exists(kFactoryPending),
             "teardown does not clear quarantine");
+    require(test_unlink(kFactoryPending) == 0, "clear quarantine before queued-registration test");
+    plugin = create(dispatcher, "test", bundle, bundle);
+    require(plugin != NULL, "recreate for queued CDS registration");
+    g_cds.start();
+    require(g_cds.scheduled && !g_cds.subscribed, "CDS registration is queued");
+    destroy(plugin);
+    g_cds.run();
+    require(stops == 3 && removals.size() == 3 && subscriptions.size() == 3,
+            "destroy skips removal for queued registration and the stale callback cannot subscribe");
     puts("iDrive exit handoff OK");
     return 0;
 }

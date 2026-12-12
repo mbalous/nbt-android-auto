@@ -156,6 +156,13 @@ class FrameworkApiTests(unittest.TestCase):
                 return output
             reviewed = api.review_plugin(plugin())
             self.assertEqual(reviewed["unreviewed"], expected_unreviewed)
+            provider = "libAppFramework.A.so"
+            teardown = {
+                "_ZN3bmw9PluginApp36cdsRemovePropertyChangedEventHandlerERNS_11BasicStringIcEE",
+                "_ZN3bmw9PluginApp4stopEv",
+            }
+            self.assertLessEqual(teardown, set(reviewed["imports"][provider]))
+            self.assertTrue(teardown.isdisjoint(reviewed["unreviewed"][provider]))
             extra = "_ZN3bmw9PluginApp5startEv"
             output = plugin(extra)
             with self.assertRaisesRegex(ValueError, "consumer contract"):
