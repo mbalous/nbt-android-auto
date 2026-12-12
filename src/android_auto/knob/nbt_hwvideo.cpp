@@ -14,7 +14,7 @@
 //      fill the 480 captured lines (rows=300: 800x768, the GPU then scales 800->1280: 1.6 in both directions)
 //   3. WAL: setVisible(0x41c, 1) and setZOrder(0x41c -> 1) (a SMALLER z is in front; the HMI window 0x100 has 256)
 // While /fs/ram3/nbt-aa-hidden exists (iDrive page on screen) the video window is hidden, without stopping anything.
-// SIGTERM: stop sequence (D8 C02 StopVideo, D7 061 RemoveVideoConnection, D8 C05 {00 00}) and DisplayManager invisible.
+// SIGTERM: hide projection and release its VideoApp connection only while the sink remains ours or free.
 //
 // usage: nbt_hwvideo [--rows N]      (N = content rows of the 800x480 phone canvas, default 300; 480 = whole frame)
 // Needs LD_LIBRARY_PATH=/opt/sys/lib:/lib:/usr/lib (DSI and WAL libraries).
@@ -161,16 +161,46 @@ struct VideoConnection {
     const uint16_t aD7, aD8;
     const int* vp;
     unsigned h;
+    bool attemptedConnection;
+    unsigned missingAcks;
     parking_video::Parking parking;
 
     VideoConnection(nbt::most::Client& client, uint16_t master, uint16_t sink, const int* viewport)
         : most(client), aD7(master), aD8(sink), vp(viewport),
-          h(0x0101 + (unsigned)(getpid() & 0x3f) * 8) {}
+          h(0x0101 + (unsigned)(getpid() & 0x3f) * 8), attemptedConnection(false), missingAcks(0) {}
 
     bool parked() { return parkingActive(parking); }
     void querySource() {
         const uint8_t empty = 0;
         most.send(req(aD8, 0xD8, 0xC05, 0x1, &empty, 0));
+    }
+    int freshSource() {
+        setCurrentSource(-1);
+        querySource();
+        for (int i = 0; i < 12 && currentSource() < 0; ++i) usleep(20000);
+        return currentSource();
+    }
+    void release() {
+        if (!attemptedConnection || parked()) return;
+        const int src = freshSource();
+        if (!parking_video::mayRemoveConnection(attemptedConnection, parked(), src)) {
+            printf("[hw] leave VideoApp unchanged during cleanup (source=%d)\n", src);
+            return;
+        }
+        uint8_t b[4];
+        const unsigned handle = ++h;
+        if (src == parking_video::kProjectionSource) {
+            be16(b, handle); most.send(req(aD8, 0xD8, 0xC02, 0x6, b, 2));
+            usleep(300000);
+        }
+        const int afterStop = freshSource();
+        if (!parking_video::mayRemoveConnection(true, parked(), afterStop)) return;
+        be16(b, handle); b[2] = 0x16; b[3] = 0x01;
+        if (most.send(req(aD7, 0xD7, 0x061, 0x6, b, 4))) {
+            attemptedConnection = false;
+            printf("[hw] requested removal of Android Auto's VideoApp connection (source=%d)\n", afterStop);
+            usleep(300000);
+        }
     }
     bool canAcquire() {
         const int src = currentSource();
@@ -191,7 +221,8 @@ struct VideoConnection {
         uint8_t b[8];
         g_ack060 = g_ackC01 = 0;
         be16(b, handle); b[2] = 0x16; b[3] = 0x01;
-        most.send(req(aD7, 0xD7, 0x060, 0x6, b, 4));
+        if (!most.send(req(aD7, 0xD7, 0x060, 0x6, b, 4))) return false;
+        attemptedConnection = true;
         if (!settle(300, false)) return false;
         b[0] = 0x16; b[1] = 0;
         most.send(req(aD8, 0xD8, 0xC05, 0x0, b, 2));
@@ -205,8 +236,10 @@ struct VideoConnection {
         if (!settle(1500, true)) return false;
         if (!g_ack060 && !g_ackC01) {
             printf("[hw] no VideoApp acknowledgement for handle %u\n", handle);
+            ++missingAcks;
             return false;
         }
+        missingAcks = 0;
         be16(b, (uint16_t)vp[0]); be16(b + 2, (uint16_t)vp[1]);
         be16(b + 4, (uint16_t)vp[2]); be16(b + 6, (uint16_t)vp[3]);
         most.send(req(aD8, 0xD8, 0xC04, 0x0, b, 8));
@@ -304,20 +337,18 @@ int main(int argc, char** argv) {
             nextApply = t + 2000;
         }
         if (!connected && !parked && video.canAcquire() && t >= nextTry) {
+            video.release();
             connected = video.acquire();
             if (connected) refreshUntil = nowMs() + 12000;
+            if (video.missingAcks >= 3) break;
             nextTry = nowMs() + 2000;
         }
         usleep(20000);
     }
-    // stop sequence
     unlink("/fs/ram3/nbt-aa-preempted");
-    walShow(false);
+    if (shown && !parking_video::foreignSource(currentSource()) && !video.parked()) walShow(false);
+    else if (g_hmi && g_blankHmi) g_setv(g_hmi, kHmiWindow, 1);
     dmShow(false, height);
-    uint8_t b[4];
-    be16(b, video.h + 1); most.send(req(aD8, 0xD8, 0xC02, 0x6, b, 2)); usleep(300000);
-    be16(b, video.h + 1); b[2] = 0x16; b[3] = 0x01; most.send(req(aD7, 0xD7, 0x061, 0x6, b, 4)); usleep(300000);
-    b[0] = 0; b[1] = 0; most.send(req(aD8, 0xD8, 0xC05, 0x0, b, 2)); usleep(300000);
-    printf("[hw] video connection removed\n");
-    _exit(0);
+    video.release();
+    _exit(video.missingAcks >= 3 ? 5 : 0);
 }

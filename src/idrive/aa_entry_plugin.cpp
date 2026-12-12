@@ -261,14 +261,14 @@ bool onGear(void*,const bmw::BasicString<unsigned short>& v){cdsLog("driving.gea
 // to /fs/ram3/nbt-aa-headlights, read by the session: headlights on = night.
 bool onHeadlights(void*,const bmw::BasicString<unsigned short>& v){cdsLog("controls.headlights","/fs/ram3/nbt-aa-headlights",v);return true;}
 bool g_pdcFromAa=false;   // the parking assistant came up over the Android Auto picture
+int g_lastPdc=-1;
 bool onPdc(void*,const bmw::BasicString<unsigned short>& v){
     cdsLog("sensors.PDCStatus","/fs/ram3/nbt-aa-pdc",v);
     char text[160];cdsText(v,text,sizeof(text));
     const char* d=text;while(*d&&(*d<'0'||*d>'9'))++d;
     const int st=*d?atoi(d):-1;
-    static int lastSt=-1;
-    if(st==lastSt)return true;
-    lastSt=st;
+    if((st!=1&&st!=2)||st==g_lastPdc)return true;
+    g_lastPdc=st;
     if(st==1){g_pdcFromAa=access(kHidden,F_OK)!=0;plog("parking assistant on, Android Auto was on screen",g_pdcFromAa?1:0);}
     else if(st==2&&g_pdcFromAa){
         g_pdcFromAa=false;
@@ -279,17 +279,29 @@ bool onPdc(void*,const bmw::BasicString<unsigned short>& v){
 class CdsSubscribe : public bmw::Runnable {
 public:
     bmw::PluginApp* app;
-    bool scheduled;
-    CdsSubscribe():app(0),scheduled(false) {}
+    bool scheduled, subscribed;
+    CdsSubscribe():app(0),scheduled(false),subscribed(false) {}
     void start() { if(app&&!scheduled){scheduled=true;app->post(this,3000);} }
     void run() {
-        if(!app)return;
+        if(!app||subscribed)return;
         bmw::BasicString<char> g("driving.gear"),p("sensors.PDCStatus"),d("controls.headlights");
         bmw::CdsDelegate dg={app,&onGear},dp={app,&onPdc},dd={app,&onHeadlights};
         app->cdsAddPropertyChangedEventHandler(g,0,dg);
         app->cdsAddPropertyChangedEventHandler(p,0,dp);
         app->cdsAddPropertyChangedEventHandler(d,0,dd);
+        subscribed=true;
         plog("CDS handlers for driving.gear, sensors.PDCStatus and controls.headlights registered",0);
+    }
+    void detach() {
+        bmw::PluginApp* previous=app;
+        app=0;
+        scheduled=false;
+        if(!subscribed)return;
+        subscribed=false;
+        bmw::BasicString<char> g("driving.gear"),p("sensors.PDCStatus"),d("controls.headlights");
+        previous->cdsRemovePropertyChangedEventHandler(g);
+        previous->cdsRemovePropertyChangedEventHandler(p);
+        previous->cdsRemovePropertyChangedEventHandler(d);
     }
 };
 CdsSubscribe g_cds;
@@ -768,12 +780,17 @@ bmw::IPluginApp* create(bmw::IDispatcher& d,const char* name,const bmw::Bundle& 
     return reinterpret_cast<bmw::IPluginApp*>(app);
 }
 void destroy(bmw::IPluginApp* p) {
-    if(!created)return;
+    if(!created||entry.stopping||p!=reinterpret_cast<bmw::IPluginApp*>(entry.app))return;
     entry.stopping=true;
     touch(kHidden);
-    entry.checker.e=0;entry.verifier.e=0;entry.back.app=0;entry.target.app=0;g_cds.app=0;g_sysApp=0;
-    delete reinterpret_cast<bmw::PluginApp*>(p);   // native handler drops the queued runnable (entry is static)
+    entry.checker.e=0;entry.verifier.e=0;entry.back.app=0;entry.target.app=0;entry.target.e=0;
+    entry.target.active=false;g_sysApp=0;g_sysPoll.active=false;
+    g_pdcFromAa=false;g_lastPdc=-1;
+    g_cds.detach();
+    bmw::PluginApp* app=entry.app;
     entry.app=0;
+    app->stop();
+    delete app;
     created=false;
 }
 }

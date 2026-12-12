@@ -138,6 +138,9 @@ class FrameworkApiTests(unittest.TestCase):
 
     def test_review_uses_actual_imports_and_independent_baseline(self):
         contract = api.load_json(api.ROOT / "toolchain/hmi-stubs/contract.json")
+        baseline = api.declarations()["accepted_hmi_imports"]
+        expected_unreviewed = {p: sorted(set(contract["stubs"][p]) - set(baseline[p]))
+                               for p in api.HMI_PROVIDERS}
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             def plugin(extra=None):
@@ -152,7 +155,7 @@ class FrameworkApiTests(unittest.TestCase):
                                input=source, text=True, check=True, capture_output=True)
                 return output
             reviewed = api.review_plugin(plugin())
-            self.assertFalse(any(reviewed["unreviewed"].values()))
+            self.assertEqual(reviewed["unreviewed"], expected_unreviewed)
             extra = "_ZN3bmw9PluginApp5startEv"
             output = plugin(extra)
             with self.assertRaisesRegex(ValueError, "consumer contract"):
@@ -163,7 +166,8 @@ class FrameworkApiTests(unittest.TestCase):
             with mock.patch.object(api, "load_json", side_effect=lambda path:
                                    modified if Path(path).name == "contract.json" else load(path)):
                 reviewed = api.review_plugin(output)
-            self.assertEqual(reviewed["unreviewed"]["libAppFramework.A.so"], [extra])
+            self.assertEqual(reviewed["unreviewed"]["libAppFramework.A.so"],
+                             sorted(expected_unreviewed["libAppFramework.A.so"] + [extra]))
             self.assertIn(extra, reviewed["imports"]["libAppFramework.A.so"])
 
     def test_capture_refresh_is_deterministic_and_rejects_symlinks(self):

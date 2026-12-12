@@ -31,4 +31,10 @@ int main() {
     assert(!view.show(505, true, true, parking.active()));
     parking.update(5, 2);
     assert(!view.show(506, false, false, parking.active()));
+    assert(!mayRemoveConnection(false, false, kProjectionSource));
+    assert(!mayRemoveConnection(true, true, kProjectionSource));
+    assert(!mayRemoveConnection(true, false, -1));
+    assert(!mayRemoveConnection(true, false, 3));
+    assert(mayRemoveConnection(true, false, 0));
+    assert(mayRemoveConnection(true, false, kProjectionSource));
 }
