@@ -22,6 +22,7 @@ import io
 import ipaddress
 import json
 import os
+import posixpath
 import queue
 import re
 import socket
@@ -41,6 +42,31 @@ APP_NAME = 'NBT Android Auto Installer'
 DEFAULT_HOST = '169.254.199.99'
 RT_DIR = '/var/opt/hmi/data/rw/NbtAndroidAutoRT'
 PLUGIN_DIR = '/var/opt/hmi/data/rw/Plugins/NbtAndroidAuto'
+
+PAYLOAD_FILES = [
+    ('rt/native_service', RT_DIR + '/native_service', '700'),
+    ('rt/nbt_android_auto', RT_DIR + '/nbt_android_auto', '700'),
+    ('rt/nbt_knob', RT_DIR + '/nbt_knob', '700'),
+    ('rt/nbt_hwvideo', RT_DIR + '/nbt_hwvideo', '700'),
+    ('rt/decode_runner', RT_DIR + '/decode_runner', '700'),
+    ('rt/nbt_cluster', RT_DIR + '/nbt_cluster', '700'),
+    ('rt/audioconn', RT_DIR + '/audioconn', '700'),
+    ('rt/accessory_window', RT_DIR + '/accessory_window', '700'),
+    ('rt/fifo_http', RT_DIR + '/fifo_http', '700'),
+    ('rt/cert.pem', RT_DIR + '/cert.pem', '600'),
+    ('rt/key.pem', RT_DIR + '/key.pem', '600'),
+    ('rt/ca.pem', RT_DIR + '/ca.pem', '600'),
+    ('rt/boot.sh', RT_DIR + '/boot.sh', '700'),
+    ('rt/restart.sh', RT_DIR + '/restart.sh', '700'),
+    ('rt/incident.sh', RT_DIR + '/incident.sh', '700'),
+    ('rt/mfl-default.map', RT_DIR + '/mfl-default.map', '644'),
+    ('plugin/libNbtAndroidAuto.so', PLUGIN_DIR + '/libNbtAndroidAuto.so', '755'),
+    ('plugin/NbtAndroidAuto.xml', PLUGIN_DIR + '/NbtAndroidAuto.xml', '644'),
+    ('plugin/NbtAndroidAuto_ALL_Texts.zip', PLUGIN_DIR + '/NbtAndroidAuto_ALL_Texts.zip', '644'),
+    ('plugin/NbtAndroidAuto_ALL_Images.zip', PLUGIN_DIR + '/NbtAndroidAuto_ALL_Images.zip', '644'),
+    ('plugin/NbtAndroidAuto.manifest', PLUGIN_DIR + '/NbtAndroidAuto.manifest', '644'),
+    ('rt/nbt_reset', RT_DIR + '/nbt_reset', '700'),
+]
 
 
 def payload_dir():
@@ -77,6 +103,14 @@ def tr(key):
 
 class InstallError(Exception):
     pass
+
+
+def validate_test_root(root):
+    if not root:
+        return
+    if not root.startswith('/') or root.startswith('//') or posixpath.normpath(root) != root or root == '/' or \
+            not re.fullmatch(r'/[A-Za-z0-9._/-]+', root) or root.startswith('/var/opt/hmi/data/rw'):
+        raise InstallError('Invalid test root; use a separate absolute directory on an isolated VM.')
 
 
 def validate_provenance(provenance, plugin_data):
@@ -279,13 +313,34 @@ def load_manifest():
         raise InstallError('Payload missing: ' + str(manifest_path))
     try:
         manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
-        if not isinstance(manifest, dict) or not isinstance(manifest.get('files'), list):
+        if not isinstance(manifest, dict) or not isinstance(manifest.get('files'), list) or \
+                not isinstance(manifest.get('version'), str) or \
+                not re.fullmatch(r'[A-Za-z0-9._+-]{1,80}', manifest['version']):
             raise InstallError('Invalid payload manifest')
+        expected = {source: (target, mode) for source, target, mode in PAYLOAD_FILES}
+        seen = set()
         for entry in manifest['files']:
-            data = (directory / entry['source']).read_bytes()
-            if hashlib.sha256(data).hexdigest() != entry['sha256']:
-                raise InstallError('Payload damaged: ' + entry['source'])
+            if not isinstance(entry, dict) or set(entry) != {'source', 'target', 'mode', 'size', 'sha256'}:
+                raise InstallError('Invalid payload entry')
+            source = entry['source']
+            if not isinstance(source, str) or source not in expected or source in seen or \
+                    (entry['target'], entry['mode']) != expected[source]:
+                raise InstallError('Unexpected or duplicate payload file: %s' % source)
+            seen.add(source)
+            if type(entry['size']) is not int or entry['size'] <= 0 or \
+                    not isinstance(entry['sha256'], str) or not re.fullmatch(r'[0-9a-f]{64}', entry['sha256']):
+                raise InstallError('Invalid payload size or digest: ' + source)
+            path = directory
+            for component in source.split('/'):
+                path = path / component
+                if path.is_symlink():
+                    raise InstallError('Payload symlink is not allowed: ' + source)
+            data = path.read_bytes()
+            if len(data) != entry['size'] or hashlib.sha256(data).hexdigest() != entry['sha256']:
+                raise InstallError('Payload damaged: ' + source)
             entry['data'] = data
+        if seen != set(expected):
+            raise InstallError('Payload missing required files: ' + ', '.join(sorted(set(expected) - seen)))
         plugins = [entry for entry in manifest['files'] if entry['source'] == 'plugin/libNbtAndroidAuto.so']
         if len(plugins) != 1 or plugins[0]['target'] != PLUGIN_DIR + '/libNbtAndroidAuto.so':
             raise InstallError('Build provenance requires exactly one HMI plugin at its expected target')
@@ -434,6 +489,7 @@ def install(nbt, log, root='', force=False, restart=False, allow_qnx_hmi_stubs=F
             allow_experimental_framework_api=False):
     manifest = load_manifest()
     check_install_allowed(manifest, allow_qnx_hmi_stubs, allow_experimental_framework_api)
+    validate_test_root(root)
     gateway = gateway_address(gateway)
     log('Package %s, %d files' % (manifest.get('version', '?'), len(manifest['files'])))
     if 'build_provenance' in manifest:
@@ -539,6 +595,7 @@ ACTIONS = {'install': install, 'uninstall': uninstall}
 def run_cli(args):
     if args.cli == 'install':
         check_install_allowed(load_manifest(), args.allow_qnx_hmi_stubs, args.allow_experimental_framework_api)
+        validate_test_root(args.root)
     if args.cli == 'restart' and args.root:
         raise InstallError('Restart NBT is disabled with a test root.')
     gateway = gateway_address(args.gateway)
@@ -629,6 +686,7 @@ def run_gui(args):
         if action == 'install':
             try:
                 manifest = load_manifest()
+                validate_test_root(args.root)
                 if not confirm_gui_install(manifest, lambda text: messagebox.askyesno(APP_NAME, text)):
                     return
                 allow_stubs = is_qnx_hmi_stub(manifest)
