@@ -60,7 +60,8 @@ jobs:
           for name in cert key ca; do
             printf 'Non-deployable CI fixture: %s\n' "$name" > "$RUNNER_TEMP/fixture-pems/$name.pem"
           done
-          python3 installer/make_payload.py ci-only --built build/open-ci --pem-dir "$RUNNER_TEMP/fixture-pems"
+          python3 installer/make_payload.py ci-only --built build/open-ci --pem-dir "$RUNNER_TEMP/fixture-pems" \
+            --allow-experimental-framework-api
           PYTHONPATH=installer python3 - <<'PY'
           from pathlib import PurePosixPath
           from nbt_aa_installer import load_manifest
