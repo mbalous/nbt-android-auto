@@ -90,7 +90,6 @@
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include "volume_event.hpp"
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -99,6 +98,7 @@
 #include <vector>
 #include <stdarg.h>
 #include "knob_log.hpp"
+#include "volume_event.hpp"
 
 namespace {
 bool g_stampKnobLog = false;
@@ -557,27 +557,6 @@ void favouritesIfNeeded(nbt::most::Client& most) {
     char buf[160];
     FILE* f = fopen("/fs/ram3/nbt-aa-state", "r");
     if (!f) return;
-bool g_volumeEvents = false;
-volume_event::Correlator g_volumeEvent;
-
-void onVolumeControl(const nbt::most::View& m, void*) {
-    g_volumeEvent.input(volume_event::control(m.inst, m.fkt, m.data, m.len), nowMs());
-}
-
-void publishVolumeEvent(long long now, const volume_event::Level& level) {
-    const char* const temp = "/fs/ram3/nbt-aa-native/volume-event.tmp";
-    FILE* f = fopen(temp, "w");
-    if (f) {
-        const bool written = fprintf(f, "%lld %u %u\n", now, level.value, level.maximum) > 0;
-        if (fclose(f) == 0 && written && rename(temp, volume_event::kFile) == 0) return;
-    }
-    static bool logged = false;
-    if (!logged) {
-        logged = true;
-        printf("[Volume] unable to publish display event: %s\n", strerror(errno));
-    }
-}
-
     const size_t n = fread(buf, 1, sizeof(buf) - 1, f);
     fclose(f);
     buf[n] = 0;
@@ -587,12 +566,6 @@ void publishVolumeEvent(long long now, const volume_event::Level& level) {
     if (FILE* m = fopen(kFavDone, "w")) fclose(m);
     if (access(kFavOff, F_OK) == 0) { printf("[Knob] start at boot: switched off in the menu\n"); return; }
     if (g_aaButton) {
-    if (g_volumeEvents) {
-        volume_event::Level level;
-        const long long now = nowMs();
-        if (volume_event::entertainment(m.data, m.len, level) && g_volumeEvent.report(level, now))
-            publishVolumeEvent(now, level);
-    }
         if (FILE* s = fopen("/fs/ram3/nbt-aa-show", "w")) fclose(s);   // the HMI plugin shows the picture (see the header)
         printf("[Knob] start at boot: Android Auto to the front (show request)\n");
     }
@@ -717,6 +690,27 @@ const char* const kRouteBuilt = "/fs/ram3/nbt-aa-native/audio-route.built";
 const char* const kVolumeFile = "/fs/ram3/nbt-aa-native/volume";
 int g_volLevel = -1, g_volMax = -1;
 uint32_t g_volMs = 0;
+bool g_volumeEvents = false;
+volume_event::Correlator g_volumeEvent;
+
+void onVolumeControl(const nbt::most::View& m, void*) {
+    g_volumeEvent.input(volume_event::control(m.inst, m.fkt, m.data, m.len), nowMs());
+}
+
+void publishVolumeEvent(long long now, const volume_event::Level& level) {
+    const char* const temp = "/fs/ram3/nbt-aa-native/volume-event.tmp";
+    FILE* f = fopen(temp, "w");
+    if (f) {
+        const bool written = fprintf(f, "%lld %u %u\n", now, level.value, level.maximum) > 0;
+        if (fclose(f) == 0 && written && rename(temp, volume_event::kFile) == 0) return;
+    }
+    static bool logged = false;
+    if (!logged) {
+        logged = true;
+        printf("[Volume] unable to publish display event: %s\n", strerror(errno));
+    }
+}
+
 void onVolume(const nbt::most::View& m, void*) {
     // main volume only (inst 00): other instances (rear-seat headphones of the 6FH entertainment, call volume, ...) must
     // not change the Android Auto gain. Logged once each so the car log shows them.
@@ -726,6 +720,12 @@ void onVolume(const nbt::most::View& m, void*) {
         return;
     }
     if (m.len < 5) return;
+    if (g_volumeEvents) {
+        volume_event::Level level;
+        const long long now = nowMs();
+        if (volume_event::entertainment(m.data, m.len, level) && g_volumeEvent.report(level, now))
+            publishVolumeEvent(now, level);
+    }
     const int lv = m.data[2], mx = m.data[4];
     if (mx <= 0 || lv > mx) return;
     if (lv == g_volLevel && mx == g_volMax && m.rxMs - g_volMs < 40) return;   // the same step, repeated within ms
@@ -784,12 +784,6 @@ void onMfl(const nbt::most::View& m, void*) {
     if (m.inst == 0x02 && m.op == 0xC && (m.fkt == 0x400 || m.fkt == 0xC30 || m.fkt == 0xC31)) {
         onWheel(m, NULL);
         return;
-    if (!trace && access(volume_event::kOptIn, F_OK) == 0) {
-        const bool knob = most.addRoute(0x15, 0x0c, 0xC01, nbt::most::kOpStatus, &onVolumeControl, NULL);
-        const bool wheel = most.addRoute(0x15, 0x02, 0x401, nbt::most::kOpStatus, &onVolumeControl, NULL);
-        g_volumeEvents = knob && wheel;
-        if (!g_volumeEvents) printf("[Volume] no room for display-only input routes\n");
-    }
     }
     if (g_mflLogged < 300) {
         ++g_mflLogged;
@@ -924,6 +918,12 @@ int main(int argc, char** argv) {
     }
     if (!trace && !most.addRoute(0x20, nbt::most::kAny, 0xC08, nbt::most::kOpStatus, &onVolume, NULL))
         printf("[Knob] no room for the volume route\n");
+    if (!trace && access(volume_event::kOptIn, F_OK) == 0) {
+        const bool knob = most.addRoute(0x15, 0x0c, 0xC01, nbt::most::kOpStatus, &onVolumeControl, NULL);
+        const bool wheel = most.addRoute(0x15, 0x02, 0x401, nbt::most::kOpStatus, &onVolumeControl, NULL);
+        g_volumeEvents = knob && wheel;
+        if (!g_volumeEvents) printf("[Volume] no room for display-only input routes\n");
+    }
     g_aaButton = wheelKey("NBT_AA_FAVORITE", 1);        // now only on (show request) / 0 = off
     if (trace) g_aaButton = 0;
     g_playAux = wheelKey("NBT_PLAY_AUX", 1) != 0 && !trace;
