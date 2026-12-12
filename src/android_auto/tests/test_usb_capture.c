@@ -777,8 +777,15 @@ int main(void)
     fake_read_pause_ms = 11000;
     args.size = sizeof(args.data);
     read_transfer(&args);
+    require_test(!args.result && fake_io_calls == 1 && !c.stale_device,
+                 "a sustained read stall fails without replay or classification as a stale attachment");
+
+    reset_fake();
+    fake_completion_rc = ETIMEDOUT;
+    args.size = sizeof(args.data);
+    read_transfer(&args);
     require_test(!args.result && fake_io_calls == 1 && c.timed_out && !c.stale_device,
-                 "a sustained read timeout fails without replay or classification as a stale attachment");
+                 "a timeout is recorded without marking the attachment stale");
 
     reset_fake();
     c.timed_out = 0;

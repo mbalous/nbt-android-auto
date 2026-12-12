@@ -1341,15 +1341,15 @@ int main(int argc, char** argv)
             }
             if (stale_usb_until >= 0) {
                 const long long now = ms();
-                if (!wait_for_fresh_usb(type, g_phone_present, bus, &stale_usb)) {
+                if (now < 0 || now >= stale_usb_until) {
                     stale_usb_until = -1;
-                } else if (now >= 0 && now < stale_usb_until) {
+                    retry = 1;
+                } else if (wait_for_fresh_usb(type, g_phone_present, bus, &stale_usb)) {
                     report(type == PHONE_NONE ? "several_devices" : "connecting", session);
                     sleep(1);
                     continue;
                 } else {
                     stale_usb_until = -1;
-                    retry = 1;
                 }
             }
             if (!type) {
