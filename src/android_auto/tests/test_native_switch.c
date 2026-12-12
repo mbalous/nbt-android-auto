@@ -152,6 +152,43 @@ static void test_readiness_channel(void)
     }
     close(p[0]);
     close(p[1]);
+    ready = 0;
+    terminal = 0;
+    if (pipe(p) || fcntl(p[0], F_SETFL, O_NONBLOCK) < 0 ||
+        write(p[1], "vtv", 3) != 3 ||
+        read_capture_events(p[0], &ready, &terminal) != CAPTURE_SETUP_CHANGED || g_wired_stage != 2 ||
+        write(p[1], "dS", 2) != 2 ||
+        read_capture_events(p[0], &ready, &terminal) != (CAPTURE_SETUP_CHANGED | 4) || g_wired_stage ||
+        write(p[1], "vRdTt", 5) != 5 ||
+        read_capture_events(p[0], &ready, &terminal) != (CAPTURE_SETUP_CHANGED | 1) ||
+        !ready || terminal != NBT_CAPTURE_END_TRANSPORT || g_wired_stage) {
+        fprintf(stderr, "setup events must advance, reset on recovery, and ignore stale progress after readiness\n");
+        exit(1);
+    }
+    close(p[0]);
+    close(p[1]);
+}
+
+static void test_log_without_build_id(void)
+{
+    char path[] = "/tmp/nbt-session-log.XXXXXX";
+    int fd = mkstemp(path), status;
+    char text[32] = {0};
+    char* args[] = {"/bin/echo", "helper output", NULL};
+    if (fd < 0) {
+        perror("session log fixture");
+        exit(1);
+    }
+    Child child = spawn(args, NULL, path);
+    int ok = child.pid > 0 && waitpid(child.pid, &status, 0) == child.pid &&
+             WIFEXITED(status) && !WEXITSTATUS(status) &&
+             read(fd, text, sizeof(text) - 1) == 14 && !strcmp(text, "helper output\n");
+    close(fd);
+    unlink(path);
+    if (!ok) {
+        fprintf(stderr, "a build without metadata must log only helper output\n");
+        exit(1);
+    }
 }
 
 int main(void)
@@ -161,5 +198,6 @@ int main(void)
     test_inventory_failure();
     test_bounded_inventory();
     test_readiness_channel();
+    test_log_without_build_id();
     return 0;
 }

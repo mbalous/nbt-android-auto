@@ -52,6 +52,11 @@ ENGLISH = {
     32: 'Show first session: off',
     33: 'Setting saved',
     34: 'Show first session',
+    35: 'Preparing USB ...',
+    36: 'Checking phone protocol ...',
+    37: 'Securing connection ...',
+    38: 'Setting up services ...',
+    39: 'Connected; video unconfirmed',
 }
 languages = ['de', 'en-UK', 'en-US', 'es-US', 'es-ES', 'fr-FR', 'fr-CA', 'it', 'pt', 'ru']
 with zipfile.ZipFile(output / 'NbtAndroidAuto_ALL_Texts.zip', 'w', zipfile.ZIP_DEFLATED) as archive:

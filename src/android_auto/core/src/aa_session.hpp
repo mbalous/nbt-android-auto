@@ -50,6 +50,8 @@ public:
         kEndUnknown, kEndCancelled, kEndTransport, kEndTimeout,
         kEndProtocol, kEndVersionRefused, kEndTls, kEndPeerVerification, kEndPeerExit
     };
+    enum SetupStage { kSetupVersion = 1, kSetupTls, kSetupDiscovery };
+    typedef void (*SetupStageCallback)(SetupStage stage, void* user_data);
     AASession();
     ~AASession();
 
@@ -61,6 +63,7 @@ public:
     // Called on the session thread after the discovery response is queued.
     // output_bytes identifies the end of that response in the output byte stream.
     void setReadyCallback(SessionReadyCallback cb, void* user_data = NULL);
+    void setSetupStageCallback(SetupStageCallback cb, void* user_data);
     void setVideoFrameCallback(VideoFrameCallback cb, void* user_data = NULL);
     void setCodecConfigCallback(CodecConfigCallback cb, void* user_data = NULL);
     void setAudioFrameCallback(AudioFrameCallback cb, void* user_data = NULL);
@@ -272,6 +275,8 @@ private:
     void* disconnect_user_data_;
     SessionReadyCallback ready_cb_;
     void* ready_user_data_;
+    SetupStageCallback setup_stage_cb_;
+    void* setup_stage_user_data_;
     uint64_t output_bytes_;
     uint32_t setup_timeout_ms_;
     EndReason end_reason_;

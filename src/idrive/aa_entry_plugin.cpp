@@ -75,7 +75,8 @@ const unsigned kEvPoolFirst=200, kEvPoolCount=500, kEvPoolUses=10;   // 500 (use
 // text ids in NbtAndroidAuto_ALL_Texts.zip (make_aa_entry_resources.py)
 enum { kTxtConnectUsb=2, kTxtNoPhone=3, kTxtStarting=4, kTxtRunning=5, kTxtReplug=6, kTxtUnsupported=7,
        kTxtServiceDown=8, kTxtSeveral=9, kTxt169=11, kTxtWide=12, kTxt169On=16, kTxtWideOn=17,
-       kTxtBootOn=31, kTxtBootOff=32 };
+       kTxtBootOn=31, kTxtBootOff=32, kTxtUsbSetup=35, kTxtVersion=36, kTxtTls=37,
+       kTxtDiscovery=38, kTxtVideoUnconfirmed=39 };
 void touch(const char* path) { int fd=open(path,O_WRONLY|O_CREAT|O_TRUNC,0644); if(fd>=0)close(fd); }
 // --- automatic start of the Android Auto service (boot.sh of the persistent package), like the NBT-AAD reference:
 // QNX spawn() into a new process group, no zombie, stdin/out/err /dev/null. Rate-limited to one start per 30 s.
@@ -174,8 +175,18 @@ unsigned readStatus(bool* running) {
     char buf[160]; int fd=open(kState,O_RDONLY); if(fd<0) return kTxtServiceDown;
     ssize_t n=read(fd,buf,sizeof(buf)-1); close(fd); if(n<=0) return kTxtServiceDown; buf[n]=0;
     const bool phone=strstr(buf,"phone=1")!=0;
-    if(strstr(buf,"state=running")){*running=true;return kTxtRunning;}
-    if(strstr(buf,"state=connecting")||strstr(buf,"state=starting_decoder")||strstr(buf,"state=draining")) return kTxtStarting;
+    if(strstr(buf,"state=running")){
+        *running=true;
+        return strstr(buf,"\nsetup=video_unconfirmed\n")?kTxtVideoUnconfirmed:kTxtRunning;
+    }
+    if(strstr(buf,"state=connecting")){
+        if(strstr(buf,"\nsetup=version\n"))return kTxtVersion;
+        if(strstr(buf,"\nsetup=tls\n"))return kTxtTls;
+        if(strstr(buf,"\nsetup=discovery\n"))return kTxtDiscovery;
+        if(strstr(buf,"\nsetup=usb\n"))return kTxtUsbSetup;
+        return kTxtStarting;
+    }
+    if(strstr(buf,"state=starting_decoder")||strstr(buf,"state=draining")) return kTxtStarting;
     if(strstr(buf,"state=replug_required")) return kTxtReplug;
     if(strstr(buf,"state=unsupported_device")) return kTxtUnsupported;
     if(strstr(buf,"state=several_devices")) return kTxtSeveral;

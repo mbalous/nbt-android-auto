@@ -553,6 +553,13 @@ static Child spawn(char* const args[], const char* input, const char* log)
         dup2(fd, 2);
         if (fd > 2)
             close(fd);
+#ifdef NBT_BUILD_ID
+        if (log && sizeof(NBT_BUILD_ID) > 1) {
+            static const char header[] = "NBT_SUPERVISOR_BUILD " NBT_BUILD_ID "\n";
+            if (write(1, header, sizeof(header) - 1) != (ssize_t)(sizeof(header) - 1))
+                perror("native_service: cannot write log build header");
+        }
+#endif
         execv(args[0], args);
         _exit(127);
     }
@@ -603,6 +610,8 @@ static void stop_session_helpers(Child* knob, Child* cluster)
 static int g_phone_present;
 static long long g_last_report;
 static char g_last_state[32];
+static unsigned g_wired_stage;
+enum { CAPTURE_SETUP_CHANGED = 16 };
 static Child g_log_watcher = {0, -1, 0, 0};
 
 static int watch_session(const char* state)
@@ -637,15 +646,21 @@ static void update_log_watcher(const char* state)
 
 static void report(const char* state, unsigned session)
 {
+    static const char* const stages[] = {"usb", "version", "tls", "discovery"};
+    const char* setup = !strcmp(state, "connecting") ? stages[g_wired_stage] :
+                        !strcmp(state, "running") ? "video_unconfirmed" : "none";
+    if (!strcmp(setup, "none"))
+        g_wired_stage = 0;
     FILE* f = fopen("status.tmp", "w");
     if (f) {
-        fprintf(f, "pid=%d\nstate=%s\nsession=%u\nphone=%d\n", (int)getpid(), state, session, g_phone_present);
+        fprintf(f, "pid=%d\nstate=%s\nsession=%u\nphone=%d\nsetup=%s\n",
+                (int)getpid(), state, session, g_phone_present, setup);
         fclose(f);
         rename("status.tmp", "status.txt");
     }
     f = fopen(HMI_STATE_FILE ".tmp", "w");
     if (f) {
-        fprintf(f, "state=%s\nphone=%d\nsession=%u\n", state, g_phone_present, session);
+        fprintf(f, "state=%s\nphone=%d\nsession=%u\nsetup=%s\n", state, g_phone_present, session, setup);
         fclose(f);
         chmod(HMI_STATE_FILE ".tmp", 0644);
         rename(HMI_STATE_FILE ".tmp", HMI_STATE_FILE);
@@ -671,14 +686,24 @@ static int read_capture_events(int fd, int* ready, char* terminal)
         if (n == 1) {
             if (event == NBT_CAPTURE_READY && !*ready && !*terminal) {
                 *ready = 1;
+                g_wired_stage = 0;
                 result = (result & ~4) | 1;
             } else if (event == NBT_CAPTURE_RECOVERING && !*terminal) {
                 *ready = 0;
+                g_wired_stage = 0;
                 result = (result & ~1) | 4;
             } else if (event == NBT_CAPTURE_PREPARE && !*ready && !*terminal && !(result & 8)) {
                 result |= 8;
             } else if (event && !*terminal && strchr("UCDTOPVLFBI", event)) {
                 *terminal = event;
+                g_wired_stage = 0;
+            } else if (event == NBT_CAPTURE_STEP_VERSION || event == NBT_CAPTURE_STEP_TLS ||
+                       event == NBT_CAPTURE_STEP_DISCOVERY) {
+                const unsigned stage = event == NBT_CAPTURE_STEP_VERSION ? 1 : event == NBT_CAPTURE_STEP_TLS ? 2 : 3;
+                if (!*terminal && !*ready && stage > g_wired_stage) {
+                    g_wired_stage = stage;
+                    result |= CAPTURE_SETUP_CHANGED;
+                }
             } else {
                 return -1;
             }
@@ -1275,6 +1300,7 @@ int main(int argc, char** argv)
             if (stopping)
                 break;
             if (type == PHONE_INVENTORY_ERROR) {
+                g_wired_stage = 0;
                 report("connecting", session);
                 sleep(1);
                 continue;
@@ -1305,6 +1331,7 @@ int main(int argc, char** argv)
             }
 
             /* step 3: the video chain for this session */
+            g_wired_stage = 0;
             report("connecting", session);
             ++session;
             session_began = ms();
@@ -1429,12 +1456,15 @@ int main(int argc, char** argv)
                                     plog_line("session running (%s)", detail, session);
                                 }
                             }
-                            if ((events & 4) && ended != &lease && ended != &capture) {
+                            if ((events & 4) && !terminal_event && ended != &lease && ended != &capture) {
                                 retry = 1;
                                 usb_recovering = 1;
                                 setup_started = ms();
                                 report("connecting", session);
                             }
+                            if ((events & CAPTURE_SETUP_CHANGED) && !(events & (1 | 2 | 4)) && !terminal_event && !ended &&
+                                !session_ready)
+                                report("connecting", session);
                             if ((events & 8) && !(events & 2) && !terminal_event &&
                                 ended != &lease && ended != &capture) {
                                 unsigned seen;

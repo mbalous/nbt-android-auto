@@ -110,7 +110,8 @@ def main():
     inputs = capture_inputs(ROOT, out, toolchain="open-experimental", selected=selected,
                             mbedtls_sha256=MBEDTLS_SHA256)
 
-    env = ["-e", "PROGRAMS=" + " ".join(selected), "-e", "HMI_MODE=" + requested_mode, *hmi_options]
+    env = ["-e", "PROGRAMS=" + " ".join(selected), "-e", "NBT_BUILD_ID=" + run_id,
+           "-e", "HMI_MODE=" + requested_mode, *hmi_options]
     rel = work.relative_to(ROOT).as_posix()
     command = ["docker", "run", "--rm", "--platform", "linux/amd64",
                "-v", "%s/build/qnx-open:/opt/qnx-open" % ROOT, "-v", "%s:/repo" % ROOT, "-w", "/repo/" + rel,
