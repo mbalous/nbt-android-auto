@@ -86,6 +86,13 @@ void send(uint16_t fkt, const std::vector<uint8_t>& data, uint32_t tx = 4) {
 // the last 8 s = the iDrive navigation draws.
 // --bench: time from sending an ImageAddBitmap to its answer
 volatile unsigned g_benchInst = 0; volatile int g_benchOp = -1; volatile long long g_benchT = 0;
+void onFunctions(const nbt::most::View& m, void*) {
+    pthread_mutex_lock(&g_mx);
+    if (g_probeDevice && m.dst == g_probeDevice && m.src == kKombi)
+        g_functions = cluster_model::functions(m.data, m.len);
+    pthread_mutex_unlock(&g_mx);
+}
+
 void onMsg(const nbt::most::View& m, nbt::most::MsgClass cls, void*) {
     if (m.fblock == kFb && m.inst == 0 && m.src == kKombi && cls == nbt::most::kNormal) {
         pthread_mutex_lock(&g_mx);
@@ -95,12 +102,6 @@ void onMsg(const nbt::most::View& m, nbt::most::MsgClass cls, void*) {
         pthread_mutex_unlock(&g_mx);
     }
 
-    void onFunctions(const nbt::most::View& m, void*) {
-        pthread_mutex_lock(&g_mx);
-        if (g_probeDevice && m.dst == g_probeDevice && m.src == kKombi)
-            g_functions = cluster_model::functions(m.data, m.len);
-        pthread_mutex_unlock(&g_mx);
-    }
     if (g_benchInst && m.fblock == kFb && m.fkt == 0xC05) {
         if (cls == nbt::most::kTxStatus) printf("[bench] transmit status %u\n", (unsigned)m.varVal);
         else if (m.src == kKombi && m.len >= 2 && (unsigned)((m.data[0] << 8) | m.data[1]) == g_benchInst && g_benchOp < 0) {
