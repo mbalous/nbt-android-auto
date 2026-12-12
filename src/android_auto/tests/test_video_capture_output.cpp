@@ -341,6 +341,24 @@ void test_fifo_reconnect()
     usleep(100000);
     uint8_t byte;
     require(read(reader_fd, &byte, 1) < 0 && errno == EAGAIN, "dependent frame must not restart decoder");
+
+    KeyframeAsk ask;
+    require(ask.step(1000, true, true, true) == KeyframeAsk::focus_off &&
+            ask.step(1500, false, true, true) == KeyframeAsk::focus_on,
+            "a prior drop request starts the cooldown");
+    require(keyframe_step(&c, ask, 1600, false, false) == KeyframeAsk::none,
+            "recovery must not steal focus while the page is hidden");
+    require(keyframe_step(&c, ask, 1700, false, true) == KeyframeAsk::focus_off,
+            "recovery requests a keyframe despite the drop cooldown and disabled drop requests");
+    require(keyframe_step(&c, ask, 2199, false, true) == KeyframeAsk::none,
+            "recovery keeps the focus gap");
+    require(keyframe_step(&c, ask, 2200, false, false) == KeyframeAsk::none,
+            "recovery must not restore projection over iDrive");
+    require(keyframe_step(&c, ask, 2300, false, true) == KeyframeAsk::focus_on,
+            "recovery restores projection to solicit a fresh keyframe");
+    require(keyframe_step(&c, ask, 2400, false, true) == KeyframeAsk::none,
+            "waiting for the keyframe does not start another focus cycle");
+
     const uint8_t idr[] = {0, 0, 0, 1, 0x65, 0xaa};
     feed_video(idr, sizeof(idr), 3, &c);
     wait_video_status(status.c_str(), c.video_token.c_str(), 1, "running");
