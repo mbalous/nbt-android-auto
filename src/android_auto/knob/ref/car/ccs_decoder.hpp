@@ -59,9 +59,8 @@ public:
                    ccsLastPos_(-1), ccsTilt_(0), ccsPush_(false) {
         memset(slot_, 0, sizeof(slot_));
         memset(ccsSlot_, 0, sizeof(ccsSlot_));
-        static const char* const names[CCS_SLOTS] = { "MENU", "BACK", "OPTIONS", "COM", "MEDIA", "NAV", "MAP" };
         static const uint32_t keys[CCS_SLOTS] = { AAK_HOME, AAK_BACK, 0, AAK_CALL, AAK_MEDIA, AAK_NAVIGATION, AAK_NAVIGATION };
-        for (int i = 0; i < CCS_SLOTS; ++i) { slotName_[i] = names[i]; slotKey_[i] = keys[i]; }
+        for (int i = 0; i < CCS_SLOTS; ++i) slotKey_[i] = keys[i];
     }
 
     void setInstance(uint8_t inst) { inst_ = inst; }
@@ -72,11 +71,6 @@ public:
     static const char* slotName(int slot) {
         static const char* const names[CCS_SLOTS] = { "MENU", "BACK", "OPTIONS", "COM", "MEDIA", "NAV", "MAP" };
         return (slot >= 0 && slot < CCS_SLOTS) ? names[slot] : "?";
-    }
-    // Index of a slot by name (case-sensitive upper case), -1 if unknown.
-    static int slotByName(const char* n) {
-        for (int i = 0; i < CCS_SLOTS; ++i) if (n && !strcmp(n, slotName(i))) return i;
-        return -1;
     }
 
     // 12-step clock direction -> DPAD key (0 = centred / unknown).
@@ -126,8 +120,7 @@ public:
                 bool p = d[i] != 0;
                 if (p != slot_[i]) {
                     slot_[i] = p;
-                    if (slotKey_[i]) add(out, max, k, 1, slotKey_[i], p ? 1 : 0, 0, slotName_[i]);
-                    else add(out, max, k, 1, 0, p ? 1 : 0, 0, slotName_[i]);   // unmapped: keycode 0, caller logs only
+                    add(out, max, k, 1, slotKey_[i], p ? 1 : 0, 0, slotName(i));   // keycode 0 is logged only
                 }
             }
         }
@@ -150,8 +143,8 @@ public:
         if (ccsPush_) add(out, max, k, 1, AAK_DPAD_CENTER, 0, 0, "PUSH");
         ccsPush_ = false;
         for (int i = 0; i < CCS_SLOTS; ++i) {
-            if (slot_[i]) add(out, max, k, 1, slotKey_[i], 0, 0, slotName_[i]);
-            if (ccsSlot_[i]) add(out, max, k, 1, slotKey_[i], 0, 0, slotName_[i]);
+            if (slot_[i]) add(out, max, k, 1, slotKey_[i], 0, 0, slotName(i));
+            if (ccsSlot_[i]) add(out, max, k, 1, slotKey_[i], 0, 0, slotName(i));
             slot_[i] = false;
             ccsSlot_[i] = false;
         }
@@ -202,7 +195,7 @@ private:
                 for (int b = 0; b < CCS_SLOTS; ++b) {
                     if (sens != (1u << b) || down == ccsSlot_[b]) continue;
                     ccsSlot_[b] = down;
-                    add(out, max, k, 1, slotKey_[b], down ? 1 : 0, 0, slotName_[b]);
+                    add(out, max, k, 1, slotKey_[b], down ? 1 : 0, 0, slotName(b));
                 }
             }
         }
@@ -224,7 +217,6 @@ private:
     bool slot_[CCS_SLOTS];       // CCS35up hard keys (C47/C4F)
     bool ccsSlot_[CCS_SLOTS];    // older CCS hard keys (C20); a press on one must not hide the other
     uint32_t slotKey_[CCS_SLOTS];
-    const char* slotName_[CCS_SLOTS];
     int ccsLastPos_;
     uint32_t ccsTilt_;
     bool ccsPush_;

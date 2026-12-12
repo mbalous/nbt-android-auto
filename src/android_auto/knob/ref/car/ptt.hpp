@@ -46,7 +46,6 @@ public:
     }
 
     void reset() { held_ = false; }
-    bool held() const { return held_; }
 
 private:
     bool held_;

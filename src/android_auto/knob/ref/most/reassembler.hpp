@@ -21,15 +21,12 @@ namespace most {
 class Reassembler {
 public:
     enum { kSlots = 8, kMaxPayload = 4096 };
-    enum Result { kPending, kJoined, kLost };
-
-    Reassembler() : clock_(0), evicted_(0) {
+    Reassembler() : clock_(0) {
         for (int i = 0; i < kSlots; ++i) { used_[i] = false; stamp_[i] = 0; }
     }
 
-    // c: the class of m, one of the three segment classes. kJoined: out is the whole message, with varVal 0 so it
-    // classifies as normal, and its data stays valid until the next feed. kLost: this segment could not be used.
-    Result feed(const View& m, MsgClass c, View& out) {
+    // True when out holds a complete message, valid until the next feed, with varVal 0 so it classifies as normal.
+    bool feed(const View& m, MsgClass c, View& out) {
         int s = find(m);
         if (c == kSegFirst) {
             if (s < 0) s = takeSlot();
@@ -39,22 +36,16 @@ public:
             head_[s].data = NULL;
             head_[s].len = 0;
             buf_[s].clear();
-            return append(s, m) ? kPending : kLost;
         }
-        if (s < 0) return kLost;
-        if (!append(s, m)) return kLost;
-        if (c != kSegLast) return kPending;
+        if (s < 0 || !append(s, m) || c != kSegLast) return false;
         used_[s] = false;
         out = head_[s];
         out.varVal = 0;
         out.rxMs = m.rxMs;
         out.data = buf_[s].empty() ? m.data : &buf_[s][0];
         out.len = buf_[s].size();
-        return kJoined;
+        return true;
     }
-
-    // Entries dropped to make room for a new one. Their remaining segments then count as lost.
-    uint32_t evicted() const { return evicted_; }
 
 private:
     static bool sameHeader(const View& a, const View& b) {
@@ -74,7 +65,6 @@ private:
             if (!used_[i]) return i;
             if (clock_ - stamp_[i] > clock_ - stamp_[oldest]) oldest = i;
         }
-        ++evicted_;
         return oldest;
     }
 
@@ -93,7 +83,6 @@ private:
     View head_[kSlots];
     std::vector<uint8_t> buf_[kSlots];
     uint32_t clock_;
-    uint32_t evicted_;
 };
 
 } // namespace most

@@ -209,7 +209,6 @@ private:
     std::map<uint8_t, uint32_t> reassembly_total_;   // size the phone announced on the FIRST fragment
     std::map<uint8_t, uint32_t> reassembly_wire_;    // sum of the fragment length fields
     uint32_t media_frames_;
-    std::vector<uint8_t> sps_pps_cache_;
 
     // TLS records from the phone (session thread): AES-GCM records carry the sender's sequence number as their
     // explicit nonce, so a gap or a repeat shows a record that went missing or arrived out of order.

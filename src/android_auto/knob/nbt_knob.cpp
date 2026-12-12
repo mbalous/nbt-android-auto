@@ -468,8 +468,7 @@ void navAudioIfNeeded(nbt::most::Client& most) {
     wheelKeyLine(85, 0, "NAV_PLAY_PAUSE");
 }
 
-void favouritesIfNeeded(nbt::most::Client& most) {
-    (void)most;
+void favouritesIfNeeded() {
     if (g_favDone) return;
     const long long now = nowMs();
     if (now < g_favNextCheck) return;
@@ -833,7 +832,7 @@ int main(int argc, char** argv) {
         usleep(20000);
         if (most.state() != nbt::most::kUp) subscribed = false;
         else if (!subscribed) subscribed = sourceNotification(most, true);   // answered with the current source
-        favouritesIfNeeded(most);
+        favouritesIfNeeded();
         playSwitchIfNeeded(most);
         navAudioIfNeeded(most);
         if (!trace) promptRouteIfNeeded();

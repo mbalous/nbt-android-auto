@@ -315,7 +315,6 @@ bool AASession::start(int client_fd) {
     reassembly_wire_.clear();
     output_bytes_ = 0;
     end_reason_ = kEndUnknown;
-    sps_pps_cache_.clear();
     pthread_mutex_lock(&touch_mutex_);
     input_ready_ = false;
     key_queue_.clear();
@@ -1327,7 +1326,6 @@ void AASession::sessionLoop() {
                     size_t nal_len = sz - offset;
 
                     if (msg_id == 0x0001) { // AV_MEDIA_CONFIG (SPS / PPS)
-                        sps_pps_cache_.assign(nal_ptr, nal_ptr + nal_len);
                         printf("[AASession] >>> Received H.264 SPS/PPS codec config (%u bytes)!\n",
                                static_cast<unsigned int>(nal_len));
                         if (config_cb_) {

@@ -42,13 +42,11 @@ const char* linkStateName(LinkState s) {
 }
 
 Client::Client()
-    : nKeys_(0), nListeners_(0), tap_(NULL), tapUser_(NULL), infoTap_(NULL), infoTapUser_(NULL), started_(false), rawLog_(false), stage_(0), routedNonNormalLogged_(0), state_(kDetached),
-      attached_(false), answered_(false), clientId_(kClientRefused), deviceId_(0), haveComm_(false), comm_(0),
-      commOkSeen_(false), longestWindowMs_(0), lastHealthMs_(0) {
+    : nKeys_(0), nListeners_(0), tap_(NULL), tapUser_(NULL), infoTap_(NULL), infoTapUser_(NULL), started_(false),
+      stage_(0), routedNonNormalLogged_(0), state_(kDetached), attached_(false), answered_(false),
+      clientId_(kClientRefused), deviceId_(0), haveComm_(false), comm_(0), commOkSeen_(false) {
     name_[0] = 0;
     memset(firstSeen_, 0, sizeof(firstSeen_));
-    memset(&total_, 0, sizeof(total_));
-    memset(&lastHealth_, 0, sizeof(lastHealth_));
     pthread_mutex_init(&lock_, NULL);
 }
 
@@ -115,8 +113,6 @@ bool Client::setInfoTap(InfoTapCb cb, void* user) {
     return true;
 }
 
-void Client::setRawLog(bool on) { rawLog_ = on; }
-
 bool Client::start(const char* clientName) {
     if (started_) return false;
     if (router_.size() == 0 && !tap_) {
@@ -125,8 +121,7 @@ bool Client::start(const char* clientName) {
     }
     snprintf(name_, sizeof(name_), "%s", clientName);
     started_ = true;
-    lastHealthMs_ = nowMs();
-    dsi_.setQuiet(!rawLog_);
+    dsi_.setQuiet(true);
     dsi_.setCallbacks(&Client::attachedTramp, &Client::dataTramp, this);
     dsi_.setDetachCallback(&Client::detachedTramp);
     // NBT-Project change: the original NBT registers the server as MOSTSubSystemIntel.DSYSMOSTServer (stock processes run
@@ -173,13 +168,6 @@ void Client::updateStateLocked() {
 LinkState Client::state() const {
     pthread_mutex_lock(&lock_);
     LinkState s = state_;
-    pthread_mutex_unlock(&lock_);
-    return s;
-}
-
-ClientStats Client::stats() const {
-    pthread_mutex_lock(&lock_);
-    ClientStats s = total_;
     pthread_mutex_unlock(&lock_);
     return s;
 }
@@ -267,74 +255,21 @@ void Client::noteFirst(const View& m, MsgClass c, bool wanted) {
 
 void Client::onMessage(const uint8_t* p, uint32_t len) {
     View m;
-    if (!parseView(p, len, m)) {
-        pthread_mutex_lock(&lock_);
-        ++total_.bad;
-        pthread_mutex_unlock(&lock_);
-        return;
-    }
+    if (!parseView(p, len, m)) return;
     m.rxMs = nowMs();
     MsgClass c = classify(m);
     bool wanted = router_.wants(m);
     noteFirst(m, c, wanted);
     if (tap_) tap_(m, c, tapUser_);
 
-    int ran = 0;
-    bool joined = false, lost = false;
     if (c == kSegFirst || c == kSegMiddle || c == kSegLast) {
         if (wanted) {
             View whole;
-            Reassembler::Result r = reassembler_.feed(m, c, whole);
-            joined = r == Reassembler::kJoined;
-            lost = r == Reassembler::kLost;
-            if (joined) ran = router_.dispatch(whole);
+            if (reassembler_.feed(m, c, whole)) router_.dispatch(whole);
         }
     } else if (c != kTxStatus) {
-        ran = router_.dispatch(m);
+        router_.dispatch(m);
     }
-    uint32_t took = nowMs() - m.rxMs;
-
-    pthread_mutex_lock(&lock_);
-    ++total_.msgs;
-    switch (c) {
-        case kNormal: ++total_.normal; break;
-        case kSegFirst: case kSegMiddle: case kSegLast: ++total_.seg; break;
-        case kTxStatus: ++total_.txStatus; break;
-        case kNoInfo: ++total_.noInfo; break;
-    }
-    if (ran > 0) ++total_.routed;
-    if (wanted && c != kNormal) ++total_.routedNonNormal;
-    if (joined) ++total_.joined;
-    if (lost) ++total_.segLost;
-    if (took > total_.longestHandlerMs) total_.longestHandlerMs = took;
-    if (took > longestWindowMs_) longestWindowMs_ = took;
-    pthread_mutex_unlock(&lock_);
-}
-
-void Client::logHealth() {
-    if (!started_) return;
-    uint32_t now = nowMs();
-    pthread_mutex_lock(&lock_);
-    ClientStats t = total_, l = lastHealth_;
-    lastHealth_ = total_;
-    uint32_t longest = longestWindowMs_;
-    longestWindowMs_ = 0;
-    LinkState st = state_;
-    bool haveComm = haveComm_;
-    uint32_t comm = comm_, client = clientId_;
-    unsigned dev = deviceId_;
-    uint32_t secs = (now - lastHealthMs_ + 500) / 1000;
-    lastHealthMs_ = now;
-    pthread_mutex_unlock(&lock_);
-
-    char commText[16];
-    if (haveComm) snprintf(commText, sizeof(commText), "%u", comm);
-    else snprintf(commText, sizeof(commText), "?");
-    printf("[MOST] %u s: %u msgs (normal %u, seg %u, txstatus %u, noinfo %u), routed %u, non-normal on routes %u, "
-           "joined %u, seg lost %u, bad %u, longest handler %u ms, link %s, comm %s, client %u dev 0x%04X\n",
-           secs, t.msgs - l.msgs, t.normal - l.normal, t.seg - l.seg, t.txStatus - l.txStatus, t.noInfo - l.noInfo,
-           t.routed - l.routed, t.routedNonNormal - l.routedNonNormal, t.joined - l.joined, t.segLost - l.segLost,
-           t.bad - l.bad, longest, linkStateName(st), commText, client, dev);
 }
 
 } // namespace most
