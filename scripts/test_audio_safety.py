@@ -1,22 +1,15 @@
-"""Host-side tests for audio route recovery and asynchronous teardown.
-
-Set NBT_AAD_REFERENCE to a clean checkout of the pinned NBT-AAD revision.
-"""
+"""Host-side tests for audio route recovery and asynchronous teardown."""
 import os
-import importlib.util
 from pathlib import Path
-import shutil
 import subprocess
 import tempfile
 import time
 import unittest
 
-from build_all import NBT_AAD_REVISION
+from build_all import CORE, add_core_sources, text
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src/android_auto"
-REFERENCE = Path(os.environ.get("NBT_AAD_REFERENCE", ROOT / ".local/reference-nbt-aad")).resolve()
-REVISION = NBT_AAD_REVISION
 
 
 def run(args, **kwargs):
@@ -29,11 +22,6 @@ def run(args, **kwargs):
 class AudioSafetyTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        if not REFERENCE.exists() and "NBT_AAD_REFERENCE" not in os.environ:
-            raise unittest.SkipTest("pinned NBT-AAD checkout not present; set NBT_AAD_REFERENCE")
-        revision = run(["git", "-C", str(REFERENCE), "rev-parse", "HEAD"]).stdout.decode().strip()
-        if revision != REVISION or run(["git", "-C", str(REFERENCE), "status", "--porcelain"]).stdout.strip():
-            raise RuntimeError("NBT-AAD reference must be clean and at the pinned revision")
         cls.temp = tempfile.TemporaryDirectory()
         cls.root = Path(cls.temp.name)
         cls.runtime = cls.root / "runtime"
@@ -47,28 +35,21 @@ class AudioSafetyTests(unittest.TestCase):
         run(["cc", "-std=gnu99", "-Wall", "-Wextra", str(SOURCE / "test_audio_cleanup.c"),
              "-o", str(cls.cleanup)])
 
-        audio = cls.root / "milestone-7/src/audio"
-        audio.mkdir(parents=True)
-        for name in ("audio_route.cpp", "audio_route.hpp", "browser_audio.cpp", "browser_audio.hpp", "config.cpp"):
-            shutil.copyfile(REFERENCE / "milestone-7/src/audio" / name, audio / name)
-        run(["git", "apply", str(ROOT / "patches/nbt-aad-audio-route-lifetime.patch")], cwd=cls.root)
-        run(["git", "apply", str(ROOT / "patches/nbt-aad-browser-volume-lock.patch")], cwd=cls.root)
-        run(["git", "apply", str(ROOT / "patches/nbt-aad-nbt-audio-compat.patch")], cwd=cls.root)
+        audio = CORE / "src/audio"
         cls.lifetime = cls.root / "lifetime"
         run(["c++", "-std=c++11", "-Wall", "-Wextra", "-I" + str(audio.parent),
              str(audio / "audio_route.cpp"), str(SOURCE / "test_audio_route_lifetime.cpp"),
              "-pthread", "-o", str(cls.lifetime)])
 
-        shutil.copyfile(SOURCE / "audio_a2i/asound_device.hpp", audio / "asound_device.hpp")
-        ref_src = REFERENCE / "milestone-7/src"
-        ref_audio = ref_src / "audio"
+        ref_src = CORE / "src"
+        ref_audio = audio
         speex_obj = cls.root / "speex.o"
-        run(["cc", "-O1", "-c", "-I" + str(REFERENCE / "milestone-7/third_party/speexdsp"),
+        run(["cc", "-O1", "-c", "-I" + str(CORE / "third_party/speexdsp"),
              "-I" + str(ref_src), str(ref_audio / "speex.c"), "-o", str(speex_obj)])
         cls.browser_patches = cls.root / "browser_patches"
         run(["c++", "-std=c++11", "-Wall", "-Wextra",
              "-I" + str(audio.parent), "-I" + str(ref_src),
-             "-I" + str(REFERENCE / "milestone-7/include"),
+             "-I" + str(CORE / "include"),
              str(audio / "browser_audio.cpp"), str(audio / "audio_route.cpp"),
              str(ref_audio / "mixer.cpp"), str(ref_audio / "drift.cpp"),
              str(ref_audio / "pcm_ring.cpp"), str(ref_audio / "resampler.cpp"),
@@ -93,9 +74,9 @@ int A2I_Client_Out_Write(void *h, const void *b, unsigned long n, unsigned x) {
                          'int main() { nbt::AsoundDevice d; return !d.load() || d.open(); }\n')
         cls.probe = cls.root / "probe"
         run(["c++", "-std=c++11", define, "-I" + str(audio.parent),
-             str(SOURCE / "audio_a2i/asound_device.cpp"), str(probe), "-ldl", "-o", str(cls.probe)])
+             str(audio / "asound_device.cpp"), str(probe), "-ldl", "-o", str(cls.probe)])
         cls.media_gain = cls.root / "media_gain"
-        run(["c++", "-std=c++11", "-Wall", "-Wextra", "-I" + str(REFERENCE / "milestone-7/src"),
+        run(["c++", "-std=c++11", "-Wall", "-Wextra", "-I" + str(ref_src),
              str(SOURCE / "tests/test_media_gain.cpp"), "-pthread", "-ldl", "-o", str(cls.media_gain)])
 
     @classmethod
@@ -219,31 +200,17 @@ int A2I_Client_Out_Write(void *h, const void *b, unsigned long n, unsigned x) {
             done.unlink()
         run([str(self.browser_patches), str(executable), str(done)])
 
-    def test_session_and_release_build_use_same_audio_sources(self):
-        import build_all
-        spec = importlib.util.spec_from_file_location("session_test", ROOT / "scripts/Test-AndroidAutoSession.py")
-        session = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(session)
+    def test_build_archives_local_core_sources(self):
         class Archive:
             def __init__(self):
                 self.files = {}
             def add(self, name, data):
                 self.files[name] = data
         archive = Archive()
-        build_all.add_nbt_aad(archive, REFERENCE)
-        files = {}
-        for folder in ("src", "include"):
-            for path in (REFERENCE / "milestone-7" / folder).rglob("*"):
-                if path.is_file():
-                    name = "reference/" + path.relative_to(REFERENCE / "milestone-7").as_posix()
-                    files[name] = path.read_bytes().replace(b"\r\n", b"\n")
-        name = "reference/src/aa_session.cpp"
-        files[name] = session.harden_session(files[name].decode()).encode()
-        session.prepare_audio_sources(files)
-        for name in ("asound_device.cpp", "asound_device.hpp", "browser_audio.hpp",
-                     "browser_audio.cpp", "audio_route.hpp", "audio_route.cpp", "config.cpp"):
-            key = "reference/src/audio/" + name
-            self.assertEqual(files[key], archive.files[key], key)
+        add_core_sources(archive)
+        for name in ("src/aa_session.cpp", "src/audio/asound_device.cpp", "src/audio/browser_audio.cpp",
+                     "third_party/speexdsp/resample.c"):
+            self.assertEqual(archive.files["reference/" + name], text(CORE / name))
 
 
 if __name__ == "__main__":

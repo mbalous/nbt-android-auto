@@ -104,8 +104,13 @@ def hmi_matrix_builds(directories):
                 "libNbtAndroidAuto.so" not in inputs.get("selected", []) or
                 not binary.is_file() or digest_file(binary) != record.get("sha256")):
             raise ValueError("Invalid or mismatched " + name + " build: " + str(directory))
-        shared = tuple(inputs.get(key) for key in ("revision", "shared_source_sha256",
-                                                    "nbt_aad_revision", "mbedtls_archive_sha256"))
+        schema = inputs.get("schema")
+        keys = ("revision", "shared_source_sha256", "mbedtls_archive_sha256", "schema")
+        if schema == 1:
+            keys += ("nbt_aad_revision",)
+        if schema not in (1, 2):
+            raise ValueError("Unknown build provenance schema")
+        shared = tuple(inputs.get(key) for key in keys)
         if not all(shared) or (common is not None and shared != common):
             raise ValueError("HMI builds must have matching clean revisions and shared inputs")
         common = shared

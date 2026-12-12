@@ -91,7 +91,7 @@ class OpenBuildTests(unittest.TestCase):
                     "--output-dir", "build/open-test"]
             with mock.patch.object(build_open, "ROOT", root), \
                     mock.patch.object(build_open, "add_mbedtls"), \
-                    mock.patch.object(build_open, "add_nbt_aad"), \
+                    mock.patch.object(build_open, "add_core_sources"), \
                     mock.patch.object(build_open, "add_repo_sources"), \
                     mock.patch.object(build_open, "capture_inputs"), \
                     mock.patch.object(sys, "argv", args), \

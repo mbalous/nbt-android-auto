@@ -1,19 +1,15 @@
 """Build every program of the installed package from this repository in the QNX 6.5.0 VM.
 
 What it does:
-  1. checks the NBT-AAD checkout (must match NBT_AAD_REVISION, unmodified)
-  2. downloads Mbed TLS 3.6.7 once (SHA-256 checked, cached in .local/), applies the legacy-UTCTime patch and the
+  1. downloads Mbed TLS 3.6.7 once (SHA-256 checked, cached in .local/), applies the legacy-UTCTime patch and the
      QNX configuration
-  3. prepares the NBT-AAD core: upstream milestone-7 + scripts/aa_session_overlay.py + patches/*.patch + our
-     Mbed TLS crypto backend (src/android_auto/aa_cryptor_mbedtls.cpp)
-  4. sends everything plus src/ and scripts/build-qnx.sh to the VM and runs the build there
-  5. fetches the programs into build/qnx-build-<time>/ and creates the plugin's text/image files
-  6. optionally compares the result with an installer payload (byte by byte, also with symbols stripped)
+  2. packages the local Android Auto core and other sources
+  3. sends everything plus scripts/build-qnx.sh to the VM and runs the build there
+  4. fetches the programs into build/qnx-build-<time>/ and creates the plugin's text/image files
+  5. optionally compares the result with an installer payload (byte by byte, also with symbols stripped)
 
 Requirements: Python 3.8+, git, OpenSSH (ssh/scp) to the VM, the VM user must not be root.
 Example:
-  git clone https://github.com/Sq00ky/Supra-iDrive6-Android-Auto .local/reference-nbt-aad
-  git -C .local/reference-nbt-aad checkout 4b7da807df9bf8312009559b19004e323d1ba620
   python scripts/build_all.py --host qnx-build --hmi-libs /home/nbtbuild/hmi-libs --compare installer/payload
 """
 import argparse
@@ -26,19 +22,17 @@ import shutil
 import subprocess
 import sys
 import tarfile
-import tempfile
 import time
 import urllib.request
 import uuid
 from pathlib import Path
 
-from aa_session_overlay import harden_session
 from abi_provenance import capture_inputs, write_inputs
 from framework_api import generate_hmi_stubs, review_plugin, stub_function
 from mbedtls_legacy_time import patch_x509
 
 ROOT = Path(__file__).resolve().parents[1]
-NBT_AAD_REVISION = "4b7da807df9bf8312009559b19004e323d1ba620"
+CORE = ROOT / "src/android_auto/core"
 MBEDTLS_VERSION = "3.6.7"
 MBEDTLS_SHA256 = "a7e8bcbec0e6f761b4af24f25677626b35f762f68eef79c08677a363212d11f6"
 MBEDTLS_URL = ("https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-%s/mbedtls-%s.tar.bz2"
@@ -50,10 +44,6 @@ PROGRAMS = {"nbt_android_auto": "rt", "native_service": "rt", "decode_runner": "
             "accessory_window": "rt", "nbt_knob": "rt", "nbt_hwvideo": "rt", "nbt_cluster": "rt", "audioconn": "rt",
             "libNbtAndroidAuto.so": "plugin", "nbt_reset": "rt", "nbt_key": "test",
             "nbt_a2i_beep": "test"}
-
-
-def git(*args, cwd=None):
-    return subprocess.run(["git", *args], cwd=cwd, check=True, stdout=subprocess.PIPE).stdout.decode().strip()
 
 
 class Archive:
@@ -105,39 +95,10 @@ def add_mbedtls(archive):
             archive.add(item.name, data, 0o700 if item.mode & 0o100 else 0o600)
 
 
-def add_nbt_aad(archive, checkout):
-    if git("-C", str(checkout), "rev-parse", "HEAD") != NBT_AAD_REVISION:
-        raise SystemExit("NBT-AAD checkout must be at commit " + NBT_AAD_REVISION)
-    if git("-C", str(checkout), "status", "--porcelain"):
-        raise SystemExit("NBT-AAD checkout must be unmodified (the patches are applied to a copy)")
-    with tempfile.TemporaryDirectory() as tmp:
-        work = Path(tmp)
-        base = checkout / "milestone-7"
-        for folder in ("src", "include", "third_party/speexdsp"):
-            for path in (base / folder).rglob("*"):
-                if path.is_file():
-                    target = work / "milestone-7" / path.relative_to(base)
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    target.write_bytes(text(path))
-        src = work / "milestone-7" / "src"
-        # 1. checked edits of the session (stricter protocol phases, TLS error handling)
-        session = src / "aa_session.cpp"
-        session.write_bytes(harden_session(session.read_bytes().decode()).encode())
-        # 2. Mbed TLS crypto backend instead of upstream's OpenSSL one
-        (src / "aa_cryptor.cpp").write_bytes(text(ROOT / "src/android_auto/aa_cryptor_mbedtls.cpp"))
-        (src / "aa_cryptor.hpp").write_bytes(text(ROOT / "src/android_auto/aa_cryptor.hpp"))
-        (src / "video_acks.hpp").write_bytes(text(ROOT / "src/android_auto/video_acks.hpp"))
-        # 3. patches/*.patch (paths milestone-7/src/...)
-        for patch in sorted((ROOT / "patches").glob("*.patch")):
-            subprocess.run(["git", "apply", "--whitespace=nowarn", str(patch)], cwd=work, check=True)
-            print("applied", patch.name)
-        # 4. original HU_NBT audio output: A2I input_stereo_3 instead of the libasound shim the car does not have
-        #    (car-verified 2026-11-15 with connection 0xb8, see docs/AA-AUDIO-PLAN.md)
-        for name in ("asound_device.cpp", "asound_device.hpp"):
-            (src / "audio" / name).write_bytes(text(ROOT / "src/android_auto/audio_a2i" / name))
-        for path in sorted((work / "milestone-7").rglob("*")):
-            if path.is_file():
-                archive.add("reference/" + path.relative_to(work / "milestone-7").as_posix(), path.read_bytes())
+def add_core_sources(archive):
+    for path in sorted(CORE.rglob("*")):
+        if path.is_file():
+            archive.add("reference/" + path.relative_to(CORE).as_posix(), text(path))
 
 
 def hmi_stub_sources(contract):
@@ -167,6 +128,8 @@ def hmi_stub_sources(contract):
 def add_repo_sources(archive):
     for folder in ("src/android_auto", "src/idrive"):
         for path in sorted((ROOT / folder).rglob("*")):
+            if folder == "src/android_auto" and CORE in path.parents:
+                continue
             if folder == "src/idrive" and path.relative_to(ROOT / folder).parts[:1] == ("hmi-stubs",):
                 continue
             if path.is_file() and path.suffix in (".c", ".cpp", ".h", ".hpp"):
@@ -266,8 +229,6 @@ def main():
     parser.add_argument("--ssh-config", type=Path, default=ROOT / ".local/ssh_config")
     parser.add_argument("--known-hosts", type=Path, default=ROOT / ".local/known_hosts")
     parser.add_argument("--identity", type=Path, help="ssh private key for the VM (if not set in the ssh config)")
-    parser.add_argument("--nbt-aad", type=Path, default=ROOT / ".local/reference-nbt-aad",
-                        help="NBT-AAD checkout at commit %s" % NBT_AAD_REVISION[:7])
     hmi = parser.add_mutually_exclusive_group()
     hmi.add_argument("--hmi-libs", help="folder IN THE VM with libAppFramework.A.so and libCoreFramework.A.so")
     hmi.add_argument("--hmi-stubs", action="store_true", help="link the HMI plugin against link-only BMW stubs")
@@ -291,13 +252,13 @@ def main():
     archive_path = out / "source.tar"
     archive = Archive(archive_path)
     add_mbedtls(archive)
-    add_nbt_aad(archive, args.nbt_aad.resolve())
+    add_core_sources(archive)
     add_repo_sources(archive)
     if args.compare:
         add_expected(archive, args.compare.resolve())
     archive.close()
     inputs = capture_inputs(ROOT, out, toolchain="qnx-sdp", selected=PROGRAMS,
-                            nbt_aad=NBT_AAD_REVISION, mbedtls_sha256=MBEDTLS_SHA256)
+                            mbedtls_sha256=MBEDTLS_SHA256)
 
     folder = ".nbt-build/" + run_id
     create_vm_build_directory(remote, folder)

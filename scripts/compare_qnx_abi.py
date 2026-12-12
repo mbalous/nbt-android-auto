@@ -164,8 +164,10 @@ def comparison(left, right):
     a, b = left["inputs"], right["inputs"]
     source_status = "observational: missing provenance"
     if a and b:
-        keys = ("shared_source_sha256", "nbt_aad_revision", "mbedtls_archive_sha256")
-        if not all(a.get(key) and a.get(key) == b.get(key) for key in keys):
+        keys = ("shared_source_sha256", "mbedtls_archive_sha256", "schema")
+        if a.get("schema") == 1 or b.get("schema") == 1:
+            keys += ("nbt_aad_revision",)
+        if a.get("schema") not in (1, 2) or not all(a.get(key) and a.get(key) == b.get(key) for key in keys):
             source_status = "observational: shared inputs differ or are incomplete"
         elif a.get("worktree_dirty") is not False or b.get("worktree_dirty") is not False:
             source_status = "observational: shared inputs match but worktree was dirty or unknown"
