@@ -37,11 +37,13 @@ static void test_retry_admission(void)
         const UsbDev previous = {2, 3, 0x2717, 0xff40};
         found_v = previous.v;
         found_p = previous.p;
-        if (!wait_for_fresh_usb(PHONE_ACCESSORY, 1, 2, &previous) ||
-            !wait_for_fresh_usb(PHONE_NONE, 1, 2, &previous) ||
-            !wait_for_fresh_usb(PHONE_NORMAL, 1, 3, &previous) ||
-            wait_for_fresh_usb(PHONE_NORMAL, 1, 2, &previous) ||
-            wait_for_fresh_usb(PHONE_NONE, 0, 2, &previous) ||
+        if (fresh_usb_status(PHONE_ACCESSORY, 1, 2, &previous, 4999, 5000) != FRESH_USB_WAIT ||
+            fresh_usb_status(PHONE_NONE, 1, 2, &previous, 4999, 5000) != FRESH_USB_WAIT ||
+            fresh_usb_status(PHONE_NORMAL, 1, 3, &previous, 4999, 5000) != FRESH_USB_WAIT ||
+            fresh_usb_status(PHONE_NORMAL, 1, 2, &previous, 4999, 5000) != FRESH_USB_RESUME ||
+            fresh_usb_status(PHONE_NONE, 0, 2, &previous, 4999, 5000) != FRESH_USB_RESUME ||
+            fresh_usb_status(PHONE_NORMAL, 1, 2, &previous, 5000, 5000) != FRESH_USB_EXPIRED ||
+            fresh_usb_status(PHONE_INVENTORY_ERROR, 0, 2, &previous, 5000, 5000) != FRESH_USB_EXPIRED ||
             !wait_for_clock(PHONE_ACCESSORY, 1, 946684800) ||
             wait_for_clock(PHONE_ACCESSORY, 1, 1577836800) ||
             wait_for_clock(PHONE_NONE, 0, 946684800)) {

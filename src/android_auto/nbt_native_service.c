@@ -788,14 +788,21 @@ static int usb_session_failed(int capture_ended, char terminal)
                               terminal != NBT_CAPTURE_END_PEER_EXIT && terminal != NBT_CAPTURE_END_UNSUPPORTED);
 }
 
-static int wait_for_fresh_usb(int type, int phone_present, int bus, const UsbDev* previous)
+enum fresh_usb_state { FRESH_USB_RESUME, FRESH_USB_WAIT, FRESH_USB_EXPIRED };
+
+static enum fresh_usb_state fresh_usb_status(int type, int phone_present, int bus, const UsbDev* previous,
+                                             long long now, long long deadline)
 {
+    if (now < 0 || now >= deadline)
+        return FRESH_USB_EXPIRED;
     /* The stale handle was in accessory mode. A unique normal-mode phone, or
      * an empty inventory before the next attach, demonstrates a transition. */
     if (type == PHONE_NONE && !phone_present)
-        return 0;
-    return type != PHONE_NORMAL || bus != previous->bus ||
-           (previous->v && (found_v != previous->v || found_p != previous->p));
+        return FRESH_USB_RESUME;
+    if (type == PHONE_NORMAL && bus == previous->bus &&
+        (!previous->v || (found_v == previous->v && found_p == previous->p)))
+        return FRESH_USB_RESUME;
+    return FRESH_USB_WAIT;
 }
 
 static int wait_for_clock(int type, int phone_present, time_t now)
@@ -1318,14 +1325,21 @@ int main(int argc, char** argv)
             type = find_phone(&bus, &device);
             if (stopping)
                 break;
-            if (type == PHONE_INVENTORY_ERROR) {
-                if (stale_usb_until >= 0) {
-                    const long long now = ms();
-                    if (now < 0 || now >= stale_usb_until) {
-                        stale_usb_until = -1;
-                        retry = 1;
-                    }
+            if (stale_usb_until >= 0) {
+                const enum fresh_usb_state fresh = fresh_usb_status(type, g_phone_present, bus, &stale_usb,
+                                                                    ms(), stale_usb_until);
+                if (fresh == FRESH_USB_WAIT && type != PHONE_INVENTORY_ERROR) {
+                    report(type == PHONE_NONE ? "several_devices" : "connecting", session);
+                    sleep(1);
+                    continue;
                 }
+                if (fresh != FRESH_USB_WAIT) {
+                    stale_usb_until = -1;
+                    if (fresh == FRESH_USB_EXPIRED)
+                        retry = 1;
+                }
+            }
+            if (type == PHONE_INVENTORY_ERROR) {
                 g_wired_stage = 0;
                 report(clock_invalid ? "clock_invalid" : "connecting", session);
                 sleep(1);
@@ -1337,19 +1351,6 @@ int main(int argc, char** argv)
                     report("clock_invalid", session);
                     sleep(1);
                     continue;
-                }
-            }
-            if (stale_usb_until >= 0) {
-                const long long now = ms();
-                if (now < 0 || now >= stale_usb_until) {
-                    stale_usb_until = -1;
-                    retry = 1;
-                } else if (wait_for_fresh_usb(type, g_phone_present, bus, &stale_usb)) {
-                    report(type == PHONE_NONE ? "several_devices" : "connecting", session);
-                    sleep(1);
-                    continue;
-                } else {
-                    stale_usb_until = -1;
                 }
             }
             if (!type) {
