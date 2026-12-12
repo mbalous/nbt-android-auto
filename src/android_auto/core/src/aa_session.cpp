@@ -447,19 +447,12 @@ void* AASession::sessionThreadStub(void* arg) {
     return NULL;
 }
 
-// NBT_RX_TIMEOUT_S: seconds of total silence from the phone after which the session is
-// considered dead (wireless phones can vanish without closing the socket). 0 = off.
+// NBT_RX_TIMEOUT_S: seconds without receiving phone data before ending the session.
+// Defaults to 5; the wired supervisor sets 15. A value of 0 disables this timeout.
 uint32_t AASession::rxTimeoutMs() {
     static uint32_t cached = 0xFFFFFFFFu;
     if (cached == 0xFFFFFFFFu) {
         const char* e = getenv("NBT_RX_TIMEOUT_S");
-        // Default 5 s (PR #66; 2 s since v1.6.6, 6 s before): on a slower head unit (F22, NBTevo_N18032I) 2 s ended
-        // sessions on brief wireless gaps. The phone pings exactly once a second (car log 2026-10-24: 78 pings, max gap
-        // 1.005 s) and sends ch12 status every second even while iDrive owns the screen, so silence still means the
-        // Wi-Fi link is gone: without a timeout a sudden drop never ended the session (no RST arrives) and the last
-        // frame stayed on screen. It is checked each time select returns, at least once a second, so the real cut-off
-        // is 5-6 s.
-        // NBT_RX_TIMEOUT_S=0 disables.
         cached = (e && *e) ? (uint32_t)atoi(e) * 1000u : 5000u;
     }
     return cached;
