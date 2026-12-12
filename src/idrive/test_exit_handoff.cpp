@@ -36,6 +36,7 @@ static pid_t spawn(const char*, int, const int*, const struct inheritance*, char
     return 123;
 }
 static std::string test_dir;
+static bool fail_marker_sync, fail_marker_unlink;
 static std::string test_path(const char* path)
 {
     const char prefix[] = "/fs/ram3/";
@@ -55,22 +56,37 @@ static int test_open(const char* path, int flags, ...)
     }
     return open(test_path(path).c_str(), flags, mode);
 }
-static int test_unlink(const char* path) { return unlink(test_path(path).c_str()); }
+static int test_fsync(int fd)
+{
+    if (fail_marker_sync) { errno = EIO; return -1; }
+    return fsync(fd);
+}
+static int test_unlink(const char* path)
+{
+    if (fail_marker_unlink && test_path(path) == test_dir + "/plugin-init.pending") {
+        errno = EACCES;
+        return -1;
+    }
+    return unlink(test_path(path).c_str());
+}
 static int test_access(const char* path, int mode) { return access(test_path(path).c_str(), mode); }
 static int test_stat(const char* path, struct stat* st) { return stat(test_path(path).c_str(), st); }
 #define open test_open
+#define fsync test_fsync
 #define unlink test_unlink
 #define access test_access
 #define stat(path, st) test_stat(path, st)
 #include "../../toolchain/framework-api/include/bmw/hmi.hpp"
 #include "aa_entry_plugin.cpp"
 #undef open
+#undef fsync
 #undef unlink
 #undef access
 #undef stat
 
 static std::vector<unsigned> events;
 static unsigned posts;
+static unsigned constructions;
 static unsigned subscriptions, removals, stops, stopped_after_removals;
 static bool parcel_focus;
 namespace bmw {
@@ -79,7 +95,7 @@ template<class T> BasicString<T>::BasicString(const BasicString&) {}
 template<class T> BasicString<T>::~BasicString() {}
 class IDispatcher {};
 class Bundle {};
-PluginApp::PluginApp(IDispatcher&, BasicString<char>, const Bundle&, const Bundle&) {}
+PluginApp::PluginApp(IDispatcher&, BasicString<char>, const Bundle&, const Bundle&) { ++constructions; }
 PluginApp::~PluginApp() {}
 void PluginApp::post(Runnable*, unsigned) { ++posts; }
 void PluginApp::triggerEvent(unsigned event) { events.push_back(event); }
@@ -191,10 +207,21 @@ int main(int argc, char** argv)
 
     test_unlink(kState);
     write_file(kBoot, "");
-    posts = spawn_count = 0;
+    constructions = posts = spawn_count = 0;
+    write_file(kFactoryPending, "");
+    require(!create(dispatcher, "test", bundle, bundle) &&
+            !create(dispatcher, "test", bundle, bundle) && !constructions &&
+            !posts && !spawn_count && exists(kFactoryPending),
+            "quarantine skips factory work and persists across attempts");
+    require(test_unlink(kFactoryPending) == 0, "clear quarantine manually");
+    fail_marker_sync = true;
+    require(!create(dispatcher, "test", bundle, bundle) && !constructions && exists(kFactoryPending),
+            "a sync failure refuses initialization and keeps the marker");
+    fail_marker_sync = false;
+    require(test_unlink(kFactoryPending) == 0, "clear failed guard marker");
     bmw::IPluginApp* plugin = create(dispatcher, "test", bundle, bundle);
-    require(plugin && posts == 0 && spawn_count == 0,
-            "plugin creation does not start background work");
+    require(plugin && constructions == 1 && !exists(kFactoryPending) && posts == 0 && spawn_count == 0,
+            "successful factory clears the marker without starting background work");
     bmw::Parcel focus;
     parcel_focus = false;
     Entry::entryFocus(&entry, focus);
@@ -223,10 +250,15 @@ int main(int argc, char** argv)
     entry.target.run();
     require(stops == 1 && removals == 3 && stopped_after_removals == 3 &&
             posts == before_destroy && subscriptions == 3, "unsubscribe before stop and skip queued work after destroy");
+    fail_marker_unlink = true;
     plugin = create(dispatcher, "test", bundle, bundle);
-    require(plugin && !entry.entryFocused && !g_entrySeen, "recreated plugin does not retain focus authorization");
+    require(plugin && !entry.entryFocused && !g_entrySeen && exists(kFactoryPending),
+            "a clear failure retains the initialized plugin and the marker");
     destroy(plugin);
     require(stops == 2 && removals == 3, "stop even when CDS registration never ran");
+    fail_marker_unlink = false;
+    require(!create(dispatcher, "test", bundle, bundle) && constructions == 2 && exists(kFactoryPending),
+            "teardown does not clear quarantine");
     puts("iDrive exit handoff OK");
     return 0;
 }

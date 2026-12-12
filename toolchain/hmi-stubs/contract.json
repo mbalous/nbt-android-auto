@@ -19,7 +19,7 @@
     "libcpp-ne.so.4": ["_ZdlPv", "_Znwj", "__cxa_pure_virtual"]
   },
   "libc_imports": [
-    "__get_errno_ptr", "access", "atoi", "clock_gettime", "close", "environ", "open",
+    "__get_errno_ptr", "access", "atoi", "clock_gettime", "close", "environ", "fsync", "open",
     "read", "sigemptyset", "sigfillset", "snprintf", "spawn", "sscanf", "stat", "strstr",
     "time", "unlink", "write"
   ],

@@ -36,10 +36,9 @@ if test ! -e /fs/ram3/nbt-aa-booted; then
     if test -f "$run"; then rm -f "$run" || echo "cannot remove unfinished run record: $run"; fi
   done
 fi
-mkdir -p $R
-chmod 700 $R
+mkdir -p "$R" && chmod 700 "$R" || { echo 'cannot prepare runtime directory'; exit 1; }
 for f in native_service nbt_android_auto nbt_knob nbt_hwvideo decode_runner accessory_window fifo_http; do
-  cp $P/$f $R/$f && chmod 700 $R/$f
+  cp "$P/$f" "$R/$f" && chmod 700 "$R/$f" || { echo "cannot prepare $f"; exit 1; }
 done
 if test -f "$P/nbt_cluster"; then
   cp "$P/nbt_cluster" "$R/nbt_cluster" && chmod 700 "$R/nbt_cluster" || {
@@ -52,16 +51,20 @@ fi
 # io-nme's global options as they are at boot, saved by decode_runner on its first start (2026-11-12, see
 # nbt_decode_runner.cpp): a new boot takes a new copy
 rm -f $R/nme-options.saved $R/nme-options.saved.tmp
-cp $P/cert.pem $P/key.pem $P/ca.pem $R/ && chmod 600 $R/*.pem
-cp /opt/mm/bin/NmeCmdLine /opt/mm/lib/cinemo/cinemo_classes.xml /opt/mm/lib/cinemo/cinemo_links.xml $R/
-chmod 700 $R/NmeCmdLine
+for f in cert.pem key.pem ca.pem; do
+  cp "$P/$f" "$R/$f" && chmod 600 "$R/$f" || { echo "cannot prepare $f"; exit 1; }
+done
+cp /opt/mm/bin/NmeCmdLine /opt/mm/lib/cinemo/cinemo_classes.xml /opt/mm/lib/cinemo/cinemo_links.xml "$R/" &&
+  chmod 700 "$R/NmeCmdLine" || { echo 'cannot prepare Cinemo files'; exit 1; }
 # optional sharper picture: phone sends 1280x720 (touch $P/res720 to enable, rm to go back to 800x480)
 rm -f $R/res720
 if test -e $P/res720; then touch $R/res720; echo 'res720 on'; fi
 # Default: Android Auto sound on main source f6. aa-audio selects the alternative browser route.
 # bt-audio selects Bluetooth.
 rm -f $R/aa-audio $R/audioconn $R/bt-audio $R/media-jack $R/prompts-off
-if test -f $P/audioconn; then cp $P/audioconn $R/audioconn && chmod 700 $R/audioconn; fi
+if test -f "$P/audioconn"; then
+  cp "$P/audioconn" "$R/audioconn" && chmod 700 "$R/audioconn" || { echo 'cannot prepare audioconn'; exit 1; }
+fi
 if test -e $P/aa-audio; then cp $P/aa-audio $R/aa-audio; fi
 if test -e $P/prompts-off; then touch $R/prompts-off; fi
 if test -e $P/bt-audio; then touch $R/bt-audio; fi
@@ -91,7 +94,7 @@ if test $MODE != classic; then
   if test -f $P/mode.dpi; then DPI=`sed 1q $P/mode.dpi`; fi
 fi
 echo "picture mode $MODE, dpi $DPI"
-cd $R
+cd "$R" || { echo 'cannot enter runtime directory'; exit 1; }
 
 # Diagnostic logs on PERSISTENT storage (car 2026-11-07: after an Android Auto drop-out SSH only worked again after a
 # restart, and the RAM logs were gone). Written only when the public state changes (connecting, running, draining, ...),
