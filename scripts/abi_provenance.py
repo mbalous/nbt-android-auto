@@ -5,7 +5,6 @@ import os
 import re
 import subprocess
 import tarfile
-from pathlib import Path
 
 
 def digest_file(path):

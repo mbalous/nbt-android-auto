@@ -56,13 +56,12 @@ const char* const kExitToIdrive="/fs/ram3/nbt-aa-exit-to-idrive";
 // this flag on BACK or tilt left while the picture is on screen; when the page is left within 2 s of it, the Checker
 // brings Android Auto back with one hold event (hold(): 1 per s, 10 per minute).
 const char* const kBackKey="/fs/ram3/nbt-aa-back";
-const unsigned kEntryState=10, kHoldState=13, kEvHold=52, kFocus=1, kVisible=11, kStatusModel=4;
+const unsigned kEntryState=10, kHoldState=13, kFocus=1, kVisible=11, kStatusModel=4;
 const unsigned kEvEntry=53;
 const unsigned kRestartState=32;                     // "Android Auto neu starten" -> inert page 32, back to 10
 const unsigned kSysAskState=33, kSysGoState=34, kSysModel=85;
 const unsigned kBootAction=90, kBootModel=91;
 const char* const kBootOff="/var/opt/hmi/data/rw/NbtAndroidAutoRT/start-at-boot.off";
-const unsigned kEvHoldAlt=54;                        // focus event to hold state 13 (fallback when 52 is ignored)
 // The real reason iDrive "ignored" 52 / 54 (car 2026-11-18, HmiMain3D CFocusEvent::perform @0x88fd70b): every focus
 // event object counts its performs and refuses from the 12th on ("FocusEvent counter > 10"; never reset, only apps with
 // the RHMI permission rhmi.unlimitedfocusevents are exempt). So the XML has a pool of 500 focus events (200..699, all
@@ -227,7 +226,7 @@ public:
     }
 };
 // Show request (2026-11-17, to replace favourite 8): a program creates /fs/ram3/nbt-aa-show; the poll below removes it
-// and, while Android Auto runs, sends the hold focus event (52/54, through hold(): rate limit and loop guard apply) to
+// and, while Android Auto runs, sends a focus event from the pool (through hold(): rate limit and loop guard apply) to
 // bring the picture to the front from wherever iDrive is. Open: whether iDrive honours the focus event while another
 // application is in front: car 2026-11-17, yes - brought to the front at once. The focus handlers start the poll.
 const char* const kShowRequest="/fs/ram3/nbt-aa-show";

@@ -8,8 +8,6 @@ namespace bmw {
 class BufferStream {
 public:
     ~BufferStream();
-    const void* getBuffer() const;
-    bool read2(void*, unsigned, unsigned*) const;
 private:
     uint32_t storage_[6];
 };
@@ -17,7 +15,6 @@ class Image {
 public:
     Image(const unsigned char*, unsigned);
     Image(const Image&);
-    const BufferStream& getImageStream() const;
     // Implicit destructor destroys BufferStream then BasicString, in that order.
 private:
     BasicString<char> filename_; // +0; _basicStringInitData, not a vtable!

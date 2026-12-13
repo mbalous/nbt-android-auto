@@ -20,7 +20,6 @@ namespace most {
 
 static const char* const kServerInterface = "DSYSMOSTServer";
 static const char* const kServerRole      = "MOSTSubSystem";
-enum { kInterfaceMajor = 4, kInterfaceMinor = 5 };
 
 // Requests.
 const uint32_t kReqRegisterDevCtrls = 0x1;   // u32 client, u32 count, u16 keys[count]; skipped when the list is empty
@@ -57,14 +56,7 @@ const uint32_t kClientSubscriptions[] = {
 };
 enum { kClientSubscriptionCount = sizeof(kClientSubscriptions) / sizeof(kClientSubscriptions[0]) };
 
-// MOST operation types. Properties and methods share the low numbers. Ops up to 8 are commands to a function block and
-// the ones above are its replies, which is how the vendor client routes them (informationProcessMessage, 0x10c1b8).
-enum OpType {
-    kOpSet = 0x0, kOpGet = 0x1, kOpSetGet = 0x2, kOpIncrement = 0x3, kOpDecrement = 0x4, kOpGetInterface = 0x5,
-    kOpStartResultAck = 0x6, kOpAbortAck = 0x7, kOpStartAck = 0x8,
-    kOpErrorAck = 0x9, kOpProcessingAck = 0xA, kOpProcessing = 0xB, kOpStatus = 0xC, kOpResultAck = 0xD,
-    kOpInterface = 0xE, kOpError = 0xF
-};
+enum { kOpStatus = 0xC };
 
 // For logs. A slash marks the two names an op has: property / method.
 inline const char* opName(unsigned op) {

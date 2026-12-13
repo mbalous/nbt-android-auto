@@ -18,10 +18,8 @@ Needs: Python 3.8+ with tkinter (GUI) and paramiko (pip install "paramiko>=3.4,<
 import argparse
 import getpass
 import hashlib
-import io
 import ipaddress
 import json
-import os
 import posixpath
 import queue
 import re
@@ -297,7 +295,7 @@ def posix_cksum(data):
 def installed_sums(nbt, targets):
     """{target: (crc, size)} of the files already on the head unit, from one `cksum` call. Empty when the head unit has
     no cksum or its output is not the POSIX form: then every file is written, as before."""
-    code, out, _ = nbt.run('cksum ' + ' '.join("'%s'" % t for t in targets) + ' 2>/dev/null', check=False)
+    _, out, _ = nbt.run('cksum ' + ' '.join("'%s'" % t for t in targets) + ' 2>/dev/null', check=False)
     sums = {}
     for line in out.decode('utf-8', 'replace').splitlines():
         parts = line.split(None, 2)
@@ -351,7 +349,7 @@ def load_manifest():
 
 
 def preflight(nbt, log, root):
-    code, out, _ = nbt.run('uname -s; uname -m; uname -r', check=False)
+    _, out, _ = nbt.run('uname -s; uname -m; uname -r', check=False)
     info = out.decode('utf-8', 'replace').split()
     log('System: ' + ' '.join(info))
     if not info or info[0] != 'QNX':
