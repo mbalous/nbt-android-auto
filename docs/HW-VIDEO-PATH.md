@@ -81,3 +81,41 @@ is not itself evidence that projection reclaimed the sink.
 
 The merged build has had limited parked testing only. Incorrect VideoApp messages can disrupt the video chain;
 host or VM tests do not establish vehicle safety. See the [test checklist](../CAR-TEST-aa-dev.md).
+
+### Parked media-volume baseline (no popup renderer)
+
+This draft leaves `fifo_http`, Cinemo, VideoApp and WAL unchanged. The separate
+[`aa-volume-overlay` test](EMULATOR-TESTING.md#volume-popup-visual-check) draws in
+emulator-owned windows only. On the car, the flag enables publication of the
+confirmed entertainment volume; it does not display a popup or change audio gain.
+
+1. Follow the [parked test checklist](../CAR-TEST-aa-dev.md#before-any-car-test)
+   and [verified SSH setup](WORKFLOW.md#ssh-shortcut). On a build with
+   `nbt_knob` volume-event support, enable `aa-volume-overlay` in
+   `/var/opt/hmi/data/rw/NbtAndroidAutoRT/` and restart only the Android Auto
+   service so `nbt_knob` reads the flag. Do not restart stock processes.
+2. With Android Auto visible on the stock video path, run this from the laptop:
+
+   ```sh
+   car 'sh -s' < scripts/car-volume-event-watch.sh | tee volume-event-parked.log
+   ```
+
+3. After `VOLUME_WATCH ready`, tap volume up and down on the steering wheel,
+   then turn the dashboard knob one step each way. Leave at least two seconds
+   between actions and stay away from the endpoints. Record which action
+   corresponds to each line. A new record is `monotonic-ms level maximum`;
+   the level should change in the expected direction for both controls.
+   The one-second sampling is for separated adjustments, not rapid bursts
+   or popup latency. Background volume changes alone do not prove either control.
+4. If you enabled the flag for this test, remove it and restart only the
+   Android Auto service to restore the previous configuration.
+
+The next rendering test requires a verified way to submit and clear a cue in
+the active Cinemo session. `decode_runner` already names
+`CinemoSubpicture1_TaskA/B`, but `NmePlayer::SetSubpicture()` selects an existing
+subtitle track, not a live cue. Before connecting any volume code to the
+renderer, demonstrate a test cue over moving projection in wide and centered
+viewports. Clear it without restarting playback or changing focus and check
+that reverse/PDC and leaving projection hide it immediately. Neither a new
+event record nor a subtitle shown by a separate stock media session passes
+that gate.
