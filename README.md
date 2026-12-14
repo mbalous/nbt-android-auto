@@ -2,42 +2,39 @@
 
 [![CI](https://github.com/mbalous/nbt-android-auto/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mbalous/nbt-android-auto/actions/workflows/ci.yml)
 
-Wired Android Auto for the **original BMW NBT**, using the car's display, audio system and iDrive controller.
+**Wired Android Auto for the original BMW NBT.** Plug in your phone and use the car's display, audio and iDrive controller.
 
-<img width="1280" height="480" alt="navigation" src="https://github.com/user-attachments/assets/af738ebd-c241-4c9d-987f-225293efbba4" />
+[What's different](#why-this-fork) | [Install](#install) | [Troubleshooting](#configuration-and-diagnostics) | [Development](#development)
+
+<img width="1280" height="480" alt="Android Auto navigation on the BMW NBT display" src="https://github.com/user-attachments/assets/af738ebd-c241-4c9d-987f-225293efbba4" />
 
 ## Why this fork?
 
 Unlike [upstream](https://github.com/JayJay3071/nbt-android-auto), this fork is **wired Android Auto only**:
 no CarPlay or wireless projection.
 
-- **Recovery from dropouts.** USB retries stop after a few attempts and iDrive asks you to reconnect. Video can
-  restart without disconnecting the phone.
-- **Safer Android Auto setup.** The updated core verifies the secure connection, rejects invalid messages, and
-  won't guess which phone to use if more than one device could match.
-- **Easier troubleshooting.** iDrive shows connection progress, and [logs](docs/ANDROID-AUTO.md#interpreting-dropout-diagnostics)
-  help tell USB problems from video failures. [Read-only tools](src/README.md#tests-and-diagnostics-vm)
-  list relevant processes and check connections between them without using queries known to hang the head unit.
-- **iDrive integration.** Android Auto keeps running in the background when you open settings. The parking camera
-  takes priority, and turn directions now work on [6WA clusters](docs/CLUSTER-HUDTERMINAL.md#6wa-support) as well as 6WB.
-- **Install and restart safeguards.** The [installer](installer/README.md) verifies files.
-  Full restarts use the [vehicle gateway](src/idrive/reboot/README.md) and require a fresh confirmation in iDrive.
-- **Boot-loop protection.** The plugin won't retry an unfinished startup, and service restarts wait for the old
-  process to stop. These [safeguards](installer/README.md#recovery-boundaries) can't prevent every boot loop
-  or undo an interrupted install.
-- **Development without a car.** Use host tests, the [emulator](docs/EMULATOR-TESTING.md), or the
-  [experimental open QNX toolchain](toolchain/README.md). These don't replace in-car testing.
+| Feature | What it does |
+| --- | --- |
+| **Dropout recovery** | Video can restart without disconnecting the phone. If USB retries fail, iDrive asks you to reconnect. |
+| **Phone connection** | Verifies the secure connection, rejects invalid messages, and won't guess which phone to use. |
+| **iDrive integration** | Android Auto stays connected while you open settings. The parking camera takes priority, and turn directions work on [6WA](docs/CLUSTER-HUDTERMINAL.md#6wa-support) and 6WB clusters. |
+| **Troubleshooting** | iDrive shows connection progress. [Logs](docs/ANDROID-AUTO.md#interpreting-dropout-diagnostics) help separate USB and video failures, and [read-only tools](src/README.md#tests-and-diagnostics-vm) check running processes and their connections without queries known to hang the NBT. |
+| **Install and restart** | The [installer](installer/README.md) verifies files. iDrive asks for confirmation before restarting the head unit through the [vehicle gateway](src/idrive/reboot/README.md). |
+| **Boot-loop safeguards** | The plugin won't repeat an unfinished startup. A service restart waits for the old process to stop. These [safeguards](installer/README.md#recovery-boundaries) can't prevent every boot loop or undo an interrupted install. |
 
 ## Install
 
-You'll need [root SSH access](#enable-ssh), a Linux or WSL laptop with an ENET cable, and an Android phone with a USB
-data cable. If upgrading from before the executable rename, uninstall the old package and restart iDrive first.
+**Before you start:** Get [root SSH access](#enable-ssh), a Linux or WSL laptop with an ENET cable, and an Android
+phone with a USB data cable.
 
-1. Build the payload in a [QNX 6.5.0 VM](docs/DEVELOPMENT.md), or use a matching payload from [Releases](../../releases)
-   if available. Older upstream releases do not contain this fork's build.
-2. Follow the [installer guide](installer/README.md) to verify the head unit's SSH host key, install over ENET and
-   restart the NBT.
-3. Connect your phone over USB, then select **Multimedia → Android Auto → Open Android Auto**.
+> [!IMPORTANT]
+> If upgrading from before the executable rename, uninstall the old package and restart iDrive first.
+
+1. **Get the build.** Build in a [QNX 6.5.0 VM](docs/DEVELOPMENT.md) or download a matching payload from
+   [Releases](../../releases), if available. Older upstream releases do not contain this fork's build.
+2. **Install over ENET.** Follow the [installer guide](installer/README.md) to verify the SSH host key, install
+   the package, and restart the NBT.
+3. **Open Android Auto.** Plug in your phone and select **Multimedia → Android Auto → Open Android Auto**.
 
 ### Enable SSH
 
@@ -46,14 +43,19 @@ or the [serial-port guide](docs/SSH-ACCESS-SERIAL.md), then [verify the connecti
 
 ## Configuration and diagnostics
 
-See the [configuration switches](CAR-TEST-aa-dev.md#configuration-switches) for audio, video, controls and optional log
-history. For a [bug report](../../issues/new?template=bug_report.md), use **Save diagnostic logs** in the installer.
-Review the ZIP for private details before sharing it with your car model, build year, NBT software level and phone model.
+- **Change settings:** See the [configuration switches](CAR-TEST-aa-dev.md#configuration-switches) for audio, video,
+  controls, and log history.
+- **Report a problem:** Use **Save diagnostic logs** in the installer. Review the ZIP for private details before
+  attaching it to a [bug report](../../issues/new?template=bug_report.md). Include the car model, build year, NBT
+  software level, and phone model.
 
 ## Development
 
 Start with the [build guide](docs/DEVELOPMENT.md) and [debug workflow](docs/WORKFLOW.md). See the
 [source map](src/README.md) and [contributing guide](CONTRIBUTING.md).
+
+**Without a car:** Use host tests, the [emulator](docs/EMULATOR-TESTING.md), or the
+[experimental open QNX toolchain](toolchain/README.md). These don't replace in-car testing.
 
 ## Credits and license
 
