@@ -616,7 +616,7 @@ void Verifier::run() {
 // The gateway address comes from the file "gateway" in the package (one line, e.g. 169.254.102.32); without it
 // nbt_reset tries the HSFZ broadcast. nbt_reset's output: /fs/ram3/nbt-reboot.log.
 enum { kTxtSysRestarting=24, kTxtSysTooEarly=25, kTxtSysRunning=26, kTxtSysOpenAgain=27, kTxtSysNoGateway=28,
-       kTxtSysRefused=29, kTxtSysNoAnswer=30 };
+       kTxtSysRefused=29, kTxtSysNoAnswer=30, kTxtSysHelperFailed=32 };
 const char* const kSysRc="/fs/ram3/nbt-reboot.rc";
 const char* const kSysLog="/fs/ram3/nbt-reboot.log";
 const char* const kSysTool="/var/opt/hmi/data/rw/NbtAndroidAutoRT/nbt_reset";
@@ -679,10 +679,17 @@ public:
             return;
         }
         char buf[8]; ssize_t n=read(fd,buf,sizeof(buf)-1); close(fd);
-        int rc=n>0&&buf[0]>='0'&&buf[0]<='9'?buf[0]-'0':-1;
+        if(n==0&&mono_s()-started<20){active=true;g_sysApp->post(this,500);return;}
+        int rc=-1;
+        if(n>0&&n<(ssize_t)sizeof(buf)-1){
+            if(buf[n-1]=='\n')--n;
+            ssize_t digits=0;
+            while(digits<n&&buf[digits]>='0'&&buf[digits]<='9')++digits;
+            if(n>0&&digits==n){buf[n]=0;rc=atoi(buf);}
+        }
         if(rc==0){plog("system restart: reset accepted",0);return;}     // the head unit restarts: "Restarting ..." stays
         plog("system restart failed, nbt_reset exit",rc);
-        sysShow(rc==2?kTxtSysRefused:rc==3?kTxtSysNoAnswer:kTxtSysNoGateway);
+        sysShow(rc==1?kTxtSysNoGateway:rc==2?kTxtSysRefused:rc==3?kTxtSysNoAnswer:kTxtSysHelperFailed);
         g_sysLastRun=-100000;                                          // failed: a new attempt is allowed at once
     }
 };
@@ -710,7 +717,7 @@ bool sysGoFocus(void* self,const bmw::Parcel& p) {
     plog("system restart requested, running nbt_reset",0);
     sysShow(kTxtSysRestarting);
     unlink(kSysRc);
-    if(!sysRunReset()){plog("system restart: could not start nbt_reset",0);sysShow(kTxtSysNoGateway);g_sysLastRun=-100000;return true;}
+    if(!sysRunReset()){plog("system restart: could not start nbt_reset",0);sysShow(kTxtSysHelperFailed);g_sysLastRun=-100000;return true;}
     g_sysPoll.start();
     return true;
 }

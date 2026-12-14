@@ -12,7 +12,7 @@ Every file is written as <name>.tmp, read back and compared byte by byte, and on
 running HMI never sees a half-written file. Uninstall removes exactly these two directories.
 
 GUI:  python3 nbt_aa_installer.py
-CLI:  python3 nbt_aa_installer.py --cli install|uninstall|logs|restart [--host 169.254.199.99]
+CLI:  python3 nbt_aa_installer.py --cli install|uninstall|logs|restart|refresh-gateway [--host 169.254.199.99]
 Needs: Python 3.8+ with tkinter (GUI) and paramiko (pip install "paramiko>=3.4,<4").
 """
 import argparse
@@ -439,6 +439,24 @@ def select_gateway(nbt, log, root, gateway, host):
     return '', False
 
 
+def store_gateway(nbt, log, root, address):
+    nbt.put((address + '\n').encode('ascii'), root + RT_DIR + '/gateway', '600')
+    log('Stored NBT reset gateway: ' + address)
+
+
+def refresh_gateway(nbt, log, host, root=''):
+    if root or not host:
+        raise InstallError('Gateway refresh requires an NBT address and is unavailable with a test root.')
+    try:
+        address = discover_gateway(host)
+    except OSError as exc:
+        raise InstallError('Gateway search failed: %s' % exc) from exc
+    if not address:
+        raise InstallError('No gateway answered the ENET search. The saved address was not changed.')
+    store_gateway(nbt, log, root, address)
+    return address
+
+
 def restart_nbt(nbt, log, gateway='', host='', root=''):
     if root:
         raise InstallError('Restart NBT is disabled with a test root.')
@@ -526,8 +544,7 @@ def install(nbt, log, root='', force=False, restart=False, allow_qnx_hmi_stubs=F
     nbt.run("echo '%s' > '%s/VERSION'" % (manifest.get('version', '?'), root + RT_DIR))
     address, write_gateway = select_gateway(nbt, log, root, gateway, host)
     if write_gateway:
-        nbt.put((address + '\n').encode('ascii'), root + RT_DIR + '/gateway', '600')
-        log('Stored NBT reset gateway: ' + address)
+        store_gateway(nbt, log, root, address)
     _, out, _ = nbt.run("ls -l '%s' '%s'" % (root + RT_DIR, root + PLUGIN_DIR), check=False)
     log(out.decode('utf-8', 'replace').rstrip())
     if restart and not root:
@@ -571,7 +588,8 @@ def save_logs(nbt, log, target_zip, root=''):
     if code == 0:
         sources.extend(history + '/' + name for name in out.decode('ascii', 'replace').splitlines()
                        if re.fullmatch(r'run-[0-9]{8}-[0-9]{6}-[0-9]+\.txt', name))
-    sources += ['/fs/ram3/nbt-aa-plugin.log', '/fs/ram3/nbt-aa-boot.log', '/fs/ram3/nbt-aa-state', '/fs/ram3/nbt-cluster.log',
+    sources += ['/fs/ram3/nbt-aa-plugin.log', '/fs/ram3/nbt-reboot.log', '/fs/ram3/nbt-aa-boot.log',
+                '/fs/ram3/nbt-aa-state', '/fs/ram3/nbt-cluster.log',
                 root + RT_DIR + '/VERSION', root + RT_DIR + '/vid.dpi']
     count = 0
     with zipfile.ZipFile(target_zip, 'w', zipfile.ZIP_DEFLATED) as archive:
@@ -597,6 +615,8 @@ def run_cli(args):
         validate_test_root(args.root)
     if args.cli == 'restart' and args.root:
         raise InstallError('Restart NBT is disabled with a test root.')
+    if args.cli == 'refresh-gateway' and (args.root or args.gateway):
+        raise InstallError('Gateway refresh discovers the address over ENET; omit --root and --gateway.')
     gateway = gateway_address(args.gateway)
     if paramiko is None:
         sys.exit(tr('no_paramiko'))
@@ -609,6 +629,8 @@ def run_cli(args):
                       args.root)
         elif args.cli == 'restart':
             restart_nbt(nbt, print, gateway=gateway, host=args.host)
+        elif args.cli == 'refresh-gateway':
+            refresh_gateway(nbt, print, args.host)
         else:
             if args.cli == 'install':
                 install(nbt, print, args.root, force=args.force, restart=args.restart,
@@ -680,6 +702,10 @@ def run_gui(args):
         root.after(100, pump)
 
     def start(action, extra=None):
+        if action == 'refresh-gateway' and (args.root or not fields['host'].get().strip()):
+            messagebox.showerror(tr('error'),
+                                 'Gateway refresh requires an NBT address and is unavailable with a test root.')
+            return
         allow_stubs = False
         allow_apis = False
         if action == 'install':
@@ -717,6 +743,8 @@ def run_gui(args):
                     save_logs(nbt, log, extra, args.root)
                 elif action == 'restart':
                     restart_nbt(nbt, log, gateway=gateway, host=host, root=args.root)
+                elif action == 'refresh-gateway':
+                    messages.put((refresh_gateway(nbt, log, host),))
                 else:
                     if action == 'install':
                         install(nbt, log, args.root, allow_qnx_hmi_stubs=allow_stubs, gateway=gateway, host=host,
@@ -778,6 +806,9 @@ def run_gui(args):
     search_button = ttk.Button(frame, text='Search', command=search)
     search_button.grid(row=5, column=2)
     widgets.append(search_button)
+    refresh_button = ttk.Button(frame, text='Refresh saved gateway', command=lambda: start('refresh-gateway'))
+    refresh_button.grid(row=5, column=3)
+    widgets.append(refresh_button)
     for column, (key, command) in enumerate([('install', lambda: start('install')), ('uninstall', do_uninstall),
                                              ('logs', do_logs), ('restart', do_restart)]):
         button = ttk.Button(buttons, text=tr(key), command=command)
@@ -796,7 +827,8 @@ def run_gui(args):
 
 def main():
     parser = argparse.ArgumentParser(description=APP_NAME)
-    parser.add_argument('--cli', choices=['install', 'uninstall', 'logs', 'restart'], help='run without a window')
+    parser.add_argument('--cli', choices=['install', 'uninstall', 'logs', 'restart', 'refresh-gateway'],
+                        help='run without a window')
     parser.add_argument('--host', default=DEFAULT_HOST)
     parser.add_argument('--port', type=int, default=22)
     parser.add_argument('--user', default='root')
