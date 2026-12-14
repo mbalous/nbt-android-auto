@@ -59,7 +59,6 @@ PAYLOAD_FILES = [
     ('rt/boot.sh', RT_DIR + '/boot.sh', '700'),
     ('rt/restart.sh', RT_DIR + '/restart.sh', '700'),
     ('rt/incident.sh', RT_DIR + '/incident.sh', '700'),
-    ('rt/mfl-default.map', RT_DIR + '/mfl-default.map', '644'),
     ('plugin/libNbtAndroidAuto.so', PLUGIN_DIR + '/libNbtAndroidAuto.so', '755'),
     ('plugin/NbtAndroidAuto.xml', PLUGIN_DIR + '/NbtAndroidAuto.xml', '644'),
     ('plugin/NbtAndroidAuto_ALL_Texts.zip', PLUGIN_DIR + '/NbtAndroidAuto_ALL_Texts.zip', '644'),

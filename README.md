@@ -32,6 +32,9 @@ or the [serial-port guide](docs/SSH-ACCESS-SERIAL.md), then [verify the connecti
 
 ## Configuration and diagnostics
 
+The [radio-panel track buttons](CAR-TEST-aa-dev.md#radio-panel-track-buttons) control the phone when Android Auto
+is the selected audio source and no call is reported.
+
 See the [configuration switches](CAR-TEST-aa-dev.md#configuration-switches) for audio, video, controls and optional log
 history. For a [bug report](../../issues/new?template=bug_report.md), use **Save diagnostic logs** in the installer.
 Review the ZIP for private details before sharing it with your car model, build year, NBT software level and phone model.

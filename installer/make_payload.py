@@ -35,8 +35,6 @@ def built_files(built, pem_dir):
             source = resources / leaf
         elif leaf in ('boot.sh', 'restart.sh', 'incident.sh'):
             source = REPO / 'scripts' / ('nbt-aa-' + leaf)
-        elif leaf == 'mfl-default.map':
-            source = REPO / 'config' / leaf
         else:
             source = programs / leaf
         result.append((source, name, target, mode))
