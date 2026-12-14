@@ -1,9 +1,14 @@
 """Exercise diagnostic tools without the QNX SDK or a head unit."""
+from contextlib import contextmanager
+import errno
 import json
 import os
 from pathlib import Path
+import socket
+import struct
 import subprocess
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -11,6 +16,154 @@ import nbt_pull_logs
 import nbt_pull_phone_logs
 
 SOURCE = Path(__file__).resolve().parents[1] / "src"
+
+
+class ResetToolTests(unittest.TestCase):
+    REQUEST = bytes.fromhex("00 00 00 04 00 01 F4 63 11 01")
+
+    @classmethod
+    def setUpClass(cls):
+        directory = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(directory.cleanup)
+        work = Path(directory.name)
+        cls.helper = work / "nbt_reset"
+        fixture = work / "fixture.c"
+        fixture.write_text(
+            r'''
+#include <stdlib.h>
+#define main installed_main
+#include "nbt_reset.c"
+#undef main
+
+static unsigned short test_port;
+static int fake_gateway(const struct sockaddr_in *gw, int64_t deadline)
+{
+    struct sockaddr_in peer = *gw;
+    peer.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    peer.sin_port = htons(test_port);
+    return connect_gateway(&peer, deadline);
+}
+
+int main(int argc, char **argv)
+{
+    if (argc == 2) return installed_main(argc, argv);
+    test_port = (unsigned short)atoi(argv[1]);
+    return run_reset(argc - 2, argv + 2, atoi(argv[2]), fake_gateway);
+}
+''', encoding="ascii")
+        subprocess.run(
+            [os.environ.get("CC", "cc"), "-std=gnu99", "-Wall", "-Wextra", "-Werror",
+             "-I", str(SOURCE / "idrive/reboot"), str(fixture), "-o", str(cls.helper)],
+            check=True,
+        )
+
+    @contextmanager
+    def gateway(self, *args, budget=4000):
+        for attempt in range(3):
+            try:
+                listener = socket.create_server(("127.0.0.1", 0))
+                break
+            except OSError as exc:
+                if exc.errno != errno.EADDRINUSE or attempt == 2:
+                    raise
+        with listener:
+            listener.settimeout(4)
+            cmd = [self.helper, str(listener.getsockname()[1]), str(budget), *args, "169.254.10.5"]
+            with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as proc:
+                try:
+                    peer, _ = listener.accept()
+                    with peer:
+                        peer.settimeout(4)
+                        yield proc, peer
+                finally:
+                    if proc.poll() is None:
+                        proc.kill()
+
+    @staticmethod
+    def frame(control, body=b""):
+        return struct.pack(">IH", len(body), control) + body
+
+    @classmethod
+    def reply(cls, uds, addresses=b"\x63\xf4"):
+        return cls.frame(1, addresses + uds)
+
+    def expect_request(self, peer, request=REQUEST):
+        received = bytearray()
+        while len(received) < len(request):
+            chunk = peer.recv(len(request) - len(received))
+            if not chunk:
+                break
+            received.extend(chunk)
+        self.assertEqual(received, request)
+
+    def expect_result(self, proc, code, message):
+        out, err = proc.communicate(timeout=4)
+        self.assertEqual(proc.returncode, code, (out, err))
+        self.assertIn(message, out + err)
+
+    def test_fragmented_replies_ack_alive_and_pending(self):
+        with self.gateway() as (proc, peer):
+            self.expect_request(peer)
+            peer.sendall(self.frame(2, self.REQUEST[6:]) + self.frame(0x12))
+            self.expect_request(peer, self.frame(0x13, b"\x00\xf4"))
+            peer.sendall(self.reply(b"\x7f\x11\x78"))
+            accepted = self.reply(b"\x51\x01")
+            for part in (accepted[:2], accepted[2:7], accepted[7:]):
+                peer.sendall(part)
+                time.sleep(0.01)
+            self.assertEqual(peer.recv(1), b"")
+            self.expect_result(proc, 0, "reset accepted")
+
+    def test_only_matching_diagnosis_replies_count(self):
+        with self.gateway() as (proc, peer):
+            self.expect_request(peer)
+            peer.sendall(self.frame(2, b"\x63\xf4\x51\x01")
+                         + self.reply(b"\x51\x01", b"\x64\xf4")
+                         + self.reply(b"\x7f\x11\x21", b"\x63\xf5")
+                         + self.reply(b"\x7f\x22\x21")
+                         + self.reply(b"\x7f\x11\x22"))
+            self.assertEqual(peer.recv(1), b"")
+            self.expect_result(proc, 2, "reset refused: 7F 11 22")
+
+    def test_busy_retries_are_bounded(self):
+        with self.gateway(budget=6000) as (proc, peer):
+            for _ in range(3):
+                self.expect_request(peer)
+                peer.sendall(self.reply(b"\x7f\x11\x21"))
+            self.assertEqual(peer.recv(1), b"")
+            self.expect_result(proc, 2, "reset refused: 7F 11 21")
+
+    def test_ambiguous_results_do_not_retry(self):
+        cases = (
+            (struct.pack(">IH", 257, 1), "invalid HSFZ frame"),
+            (self.frame(0x40), "HSFZ server error"),
+            (self.reply(b"\x7f\x11\x78") + self.reply(b"\x7f\x11\x21"), "busy reply after response pending"),
+            (b"", "reset unconfirmed"),
+        )
+        for data, message in cases:
+            with self.subTest(message=message), self.gateway() as (proc, peer):
+                self.expect_request(peer)
+                if data:
+                    peer.sendall(data)
+                else:
+                    peer.shutdown(socket.SHUT_WR)
+                self.assertEqual(peer.recv(1), b"")
+                self.expect_result(proc, 3, message)
+
+    def test_pending_does_not_extend_overall_deadline(self):
+        with self.gateway(budget=600) as (proc, peer):
+            self.expect_request(peer)
+            peer.sendall(self.reply(b"\x7f\x11\x78") * 16)
+            self.assertEqual(peer.recv(1), b"")
+            self.expect_result(proc, 3, "reset unconfirmed")
+
+    def test_connect_only_and_production_loopback_rejection(self):
+        with self.gateway("-n") as (proc, peer):
+            self.assertEqual(peer.recv(1), b"")
+            self.expect_result(proc, 0, "no reset sent")
+        result = subprocess.run([self.helper, "127.0.0.1"], capture_output=True, text=True, timeout=2)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("non-loopback", result.stderr)
 
 
 class DiagnosticToolTests(unittest.TestCase):
