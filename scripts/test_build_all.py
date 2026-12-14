@@ -3,6 +3,7 @@ from pathlib import Path
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tarfile
@@ -108,6 +109,26 @@ class QnxBuildTests(unittest.TestCase):
                 self.assertTrue(tar.extractfile(
                     "toolchain/framework-api/include/nbt/a2i_client.h").read())
                 self.assertNotIn("src/idrive/hmi-stubs/app.c", tar.getnames())
+
+    def test_build_archive_contains_usb_sources_and_local_headers(self):
+        source = build_all.ROOT / "src/android_auto"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sources.tar"
+            archive = build_all.Archive(path)
+            build_all.add_repo_sources(archive)
+            archive.close()
+            with tarfile.open(path) as tar:
+                pending = ["nbt_android_auto.c", "usb_capture_transport.c"]
+                seen = set()
+                while pending:
+                    name = pending.pop()
+                    if name in seen:
+                        continue
+                    seen.add(name)
+                    expected = (source / name).read_bytes().replace(b"\r\n", b"\n")
+                    self.assertEqual(tar.extractfile("src/android_auto/" + name).read(), expected)
+                    pending.extend(header.decode("ascii") for header in re.findall(
+                        rb'^\s*#\s*include\s*"([^"]+)"', expected, re.M))
 
     def test_hmi_generator_uses_catalog_and_rejects_unknown_contract_symbols(self):
         path = build_all.ROOT / "toolchain/hmi-stubs/contract.json"

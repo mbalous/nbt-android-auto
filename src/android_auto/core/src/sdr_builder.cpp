@@ -779,7 +779,7 @@ bool configureSensors(ServiceDiscovery& m, bool phoneGps) {
 
 bool configureMainVideo(ServiceDiscovery& m) {
     int vmw = 0, vmh = 0, vdpi, vpar = 0;
-    // NBT_VID_RES (PR #66): the canvas the phone renders (VIDEO_800X480 / VIDEO_1280X720 default / VIDEO_1920X1080);
+    // NBT_VID_RES (PR #66): the canvas the phone renders (800x480 / 1280x720 default / 1920x1080);
     // invalid values = 720p. Decoder size, insets, DPI and touch follow it (nbt_env.hpp videoCanvas*).
     const char* resEnv = getenv("NBT_VID_RES");
     const bool res = resEnv && *resEnv;
