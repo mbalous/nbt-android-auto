@@ -12,6 +12,12 @@ The HSFZ broadcast does not reach the gateway from the head unit (`No route to h
 gateway address goes into the file `gateway` (one line) in `/var/opt/hmi/data/rw/NbtAndroidAutoRT/`. The installer
 writes `nbt_reset` there but leaves `gateway` alone (it is car-specific).
 
+The helper handles HSFZ acknowledgements and alive checks while waiting for the NBT's reset reply. A matching UDS
+`responsePending` keeps it waiting; a matching `busyRepeatRequest` can trigger up to two retries. A timeout,
+connection loss, or malformed reply after sending the request means the reset is unconfirmed, not that it failed
+to happen. Check the head unit before retrying. The entire attempt, including any gateway discovery, is bounded
+to 18 seconds so it can report back within the iDrive menu's 20-second polling window.
+
 Log: `/fs/ram3/nbt-reboot.log` (nbt_reset's output), the plugin's decisions in `/fs/ram3/nbt-aa-plugin.log`.
 Test the tool without a reset: `nbt_reset -n <gateway>`. It needs `libsocket.so.3`, which a command run directly
 through `ssh host "..."` does not find (no login profile); there, prefix the HMI's library path:
