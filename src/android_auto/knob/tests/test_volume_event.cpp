@@ -1,7 +1,9 @@
 #include "../volume_event.hpp"
+#include "../volume_popup.hpp"
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 using namespace volume_event;
 
@@ -10,6 +12,60 @@ static void require(bool value, const char* message) {
         fprintf(stderr, "%s\n", message);
         exit(1);
     }
+}
+
+static bool record(const char* text, volume_popup::Event& event) {
+    return volume_popup::parse(text, strlen(text), event);
+}
+
+static void popup() {
+    volume_popup::Event event;
+    require(record("9223372036854775807 255 255\n", event), "largest valid record");
+    require(!record("9223372036854775808 1 1\n", event), "timestamp overflow");
+    require(!record("1040 256 256\n", event), "non-byte level");
+    require(!record("1040 1 0\n", event) && !record("1040 15 14\n", event), "invalid range");
+    require(!record("1040 1 2", event) && !record("1040 1 2\n0", event), "incomplete or extra data");
+    require(!record("+1040 1 2\n", event) && !record("1040 -1 2\n", event), "unexpected signs");
+
+    volume_popup::State state;
+    unsigned percent = 0;
+    require(record("1000 3 8\n", event), "parse car report into popup event");
+    state.update(1000, true, &event);
+    require(!state.current(1000, percent), "do not replay a startup record");
+    require(record("1040 3 8\n", event), "parse first fresh report");
+    state.update(1020, true, &event);
+    require(!state.current(1020, percent), "future event is not displayed");
+    state.update(1050, true, &event);
+    require(state.current(1050, percent) && percent == 38, "actual normalized level, rounded");
+    state.update(2900, true, &event);
+    require(state.current(3039, percent) && !state.current(3040, percent),
+            "duplicate reads do not extend the timeout");
+
+    require(record("3050 0 42\n", event), "parse minimum report");
+    state.update(3050, true, &event);
+    require(state.current(3050, percent) && percent == 0, "display actual minimum");
+    require(record("3090 42 42\n", event), "parse maximum report");
+    state.update(3100, true, &event);
+    require(record("3070 8 42\n", event), "parse out-of-order report");
+    state.update(3110, true, &event);
+    require(!record("3120 999 42\n", event), "reject malformed update");
+    state.update(3120, true, NULL);
+    require(state.current(5089, percent) && percent == 100, "latest adjustment extends popup at the maximum");
+    require(!state.current(5090, percent), "expiry follows the latest publisher timestamp");
+
+    require(record("5110 20 42\n", event), "parse preemption-boundary report");
+    state.update(5110, false, &event);
+    require(!state.current(5110, percent), "hide immediately on preemption");
+    state.update(5130, true, &event);
+    require(!state.current(5130, percent), "do not replay hidden reports on return");
+    require(record("5140 20 42\n", event), "parse first report after return");
+    state.update(7140, true, &event);
+    require(!state.current(7140, percent), "ignore expired report on first observation");
+    require(record("7150 20 42\n", event), "parse live report after return");
+    state.update(7150, true, &event);
+    require(state.current(7150, percent) && percent == 48, "fresh adjustment after return is shown");
+    state.update(7160, false, NULL);
+    require(!state.current(7160, percent), "clear in-progress popup when projection leaves");
 }
 
 int main() {
@@ -43,5 +99,6 @@ int main() {
     require(c.report(max, 745), "a further attempt at the maximum shows again");
     c.input(kDown, 810);
     require(c.report(min, 870), "wheel adjustment can show the minimum");
+    popup();
     puts("volume event OK");
 }

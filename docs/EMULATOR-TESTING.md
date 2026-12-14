@@ -4,6 +4,28 @@ Use the separate [BMW-NBT-Emulator](https://github.com/mbalous/BMW-NBT-Emulator)
 tests**, not vehicle qualification. Its original firmware can exercise executable loading, resource-manager APIs,
 HMI rendering and controller input. It does not provide a complete NBT USB/MOST/audio environment or a phone.
 
+## Volume popup visual check
+
+Use the Linux emulator with [native window support](https://github.com/mbalous/BMW-NBT-Emulator/pull/7)
+and this project's [open QNX toolchain](../toolchain/README.md), including `libqnxopen`:
+
+```sh
+(cd "$EMULATOR" && .venv/bin/python work/bridge-v2/build.py window-profile)
+"$EMULATOR/.venv/bin/python" -B scripts/test_volume_popup_emulator.py \
+  --emulator "$EMULATOR" --compiler /path/to/i486-pc-nto-qnx6.5.0-g++ \
+  --output build/volume-popup-emulator
+```
+
+Build the window-enabled profile once and use a new test output directory each run. The test boots a
+disposable image, runs the real `nbt_knob`, and sends simulated steering-wheel, dashboard and
+audio-master reports over MTP/MOST. The popup draws in its own EGL window above a moving projection
+stand-in. The test checks both controls, centered placement, preemption, stale-event suppression,
+opt-out, and whether expiry hides the popup without another projection draw. It saves PNGs and a
+guest serial log. Use `--accelerator tcg` if KVM is unavailable.
+
+This fixture does not install a production popup renderer or exercise stock VideoApp, Cinemo or WAL.
+`libnbtgl.so` is for the emulator only.
+
 The procedure below uses the emulator's existing repacker and diagnostic runner; it does not modify its source or
 default images. These are development APIs, so check the sibling checkout's `docs/LINUX.md` and the signatures in
 `tools/repack_nbt_ifs.py` and `work/graphics-port/hmi-runner/run_hmi.py` if they change.
