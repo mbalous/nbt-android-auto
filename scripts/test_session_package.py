@@ -443,6 +443,29 @@ class GatewayInstallerTests(unittest.TestCase):
         with self.assertRaises(installer.InstallError):
             installer.gateway_address("169.254.10.5; reboot")
 
+    def test_refresh_replaces_saved_address_without_triggering_reset(self):
+        nbt, log = mock.Mock(), mock.Mock()
+        with mock.patch.object(installer, "discover_gateway", return_value="169.254.10.30") as discover:
+            self.assertEqual(installer.refresh_gateway(nbt, log, "nbt"), "169.254.10.30")
+        discover.assert_called_once_with("nbt")
+        nbt.put.assert_called_once_with(b"169.254.10.30\n", installer.RT_DIR + "/gateway", "600")
+        nbt.run.assert_not_called()
+
+    def test_refresh_preserves_saved_address_on_ambiguous_or_missing_gateway(self):
+        for result, message in [("", "saved address was not changed"),
+                                (installer.InstallError("Multiple gateways answered"), "Multiple gateways")]:
+            with self.subTest(message=message):
+                nbt = mock.Mock()
+                with mock.patch.object(installer, "discover_gateway",
+                                       side_effect=[result]) as discover:
+                    with self.assertRaisesRegex(installer.InstallError, "test root"):
+                        installer.refresh_gateway(nbt, mock.Mock(), "nbt", root="/test")
+                    discover.assert_not_called()
+                    with self.assertRaisesRegex(installer.InstallError, message):
+                        installer.refresh_gateway(nbt, mock.Mock(), "nbt")
+                nbt.put.assert_not_called()
+                nbt.run.assert_not_called()
+
     def test_reset_refused_unconfirmed_or_accepted_without_retry(self):
         for result, message in [(0, None), (1, "communication failed"), (2, "refused"),
                                 (3, "unconfirmed"), (-1, "unconfirmed"),
