@@ -3,7 +3,9 @@
 [![CI](https://github.com/mbalous/nbt-android-auto/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mbalous/nbt-android-auto/actions/workflows/ci.yml)
 
 Wired Android Auto for the **original BMW NBT**, using the car's display, audio system and iDrive controller.
-**NBT Evo and CIC are not supported.**
+
+<img width="1280" height="480" alt="navigation" src="https://github.com/user-attachments/assets/af738ebd-c241-4c9d-987f-225293efbba4" />
+
 
 ## Why this fork?
 
