@@ -15,6 +15,7 @@
 //   AASession navigation callback --> nav_status() --> /fs/ram3/nbt-aa-native/nav.state
 #include "aa_video_capture.h"
 #include "aa_audio.hpp"
+#include "aa_call_state.hpp"
 #include "aa_session.hpp"
 #include "aa_media_out.hpp"
 #include "keyframe_ask.hpp"
@@ -388,6 +389,10 @@ void media_status(uint16_t id, const uint8_t* b, size_t len, void*)
             write_now_playing(&song, &artist, last_state);
         }
     }
+}
+
+void phone_status(bool active, void*) {
+    nbt::writeAaCallState(nbt::kAaCallState, active);
 }
 
 } // namespace
@@ -1393,6 +1398,8 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
         session.setVideoAckGate(!(video_gate && !strcmp(video_gate, "0")));
         session.setNavStatusCallback(nav_status, 0);
         session.setMediaStatusCallback(media_status, 0);
+        nbt::clearAaCallState(nbt::kAaCallState);
+        session.setPhoneCallCallback(phone_status, 0);
         unlink("/fs/ram3/nbt-aa-native/nav.state");
         unlink(kExitRequest);
         session.setVideoFocusCallback(focus_request, &c);
@@ -1449,6 +1456,7 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
             printf("AA_VIDEO_CAPTURE_START_FAILED worker=live_writer rc=%d\n", thread_error);
             nbt::mediaout::stop();
             session.stop();
+            nbt::clearAaCallState(nbt::kAaCallState);
             aa_audio::shutdown();
             close(pair[1]);
             close(c.data);
@@ -1467,6 +1475,7 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
         }
         nbt::mediaout::stop();
         session.stop();
+        if (c.live) nbt::clearAaCallState(nbt::kAaCallState);
         aa_audio::shutdown();
         close(pair[1]);
         close(c.data);
@@ -1736,6 +1745,7 @@ extern "C" int nbt_video_capture_run(nbt_capture_transfer transfer, nbt_capture_
     }
     aa_audio::shutdown(); // after the session thread ended: no more frames come in
     if (c.live) {
+        nbt::clearAaCallState(nbt::kAaCallState);
         unlink("/fs/ram3/nbt-aa-native/nav.state");
         unlink(kExitRequest);
     }

@@ -117,7 +117,7 @@ class SessionPackageTests(unittest.TestCase):
             self.assertFalse(any(path.name == "nbt_a2i_beep" for path in out.rglob("*")))
             self.assertEqual(manifest["build_provenance"]["hmi_link"], "real")
             maps = [item["target"] for item in manifest["files"] if item["source"].endswith(".map")]
-            self.assertEqual(maps, [installer.RT_DIR + "/mfl-default.map"])
+            self.assertEqual(maps, [])
             session = next(item for item in manifest["files"] if item["source"] == "rt/nbt_android_auto")
             executable = Path(session["source"]).name
             self.assertEqual(session["target"], installer.RT_DIR + "/" + executable)

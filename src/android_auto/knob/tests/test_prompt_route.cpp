@@ -2,6 +2,7 @@
 #define NBT_AA_PROMPT_REQ "prompt"
 #define NBT_AA_PROMPT_READY "ready"
 #define NBT_AA_HIDDEN_FILE "hidden"
+#define NBT_AA_ROUTE_BUILT "audio-route.built"
 #define main nbt_knob_main
 #include "../nbt_knob.cpp"
 #undef main
@@ -24,15 +25,112 @@ static void wait_for_child() {
     assert(!g_promptChild);
 }
 
+static void expect_panel_output(int fd, const char* expected = "") {
+    char keys[64] = {};
+    const ssize_t size = read(fd, keys, sizeof(keys) - 1);
+    if (*expected)
+        assert(size == (ssize_t)strlen(expected) && !strcmp(keys, expected));
+    else
+        assert(size == -1 && errno == EAGAIN);
+}
+
+static void test_panel_keys() {
+    int input[2];
+    assert(pipe(input) == 0);
+    assert(fcntl(input[0], F_SETFL, O_NONBLOCK) == 0);
+    g_fd = input[1];
+    g_callStateFile = "call.state";
+    write_file(g_callStateFile, "1\n");
+    nbt::clearAaCallState(g_callStateFile);
+    loadMflMap("mfl.map");
+    write_file("state", "state=running\n");
+    g_lastSource = g_auxSource;
+
+    uint8_t value = 2;
+    nbt::most::View panel = {};
+    panel.data = &value;
+    panel.fblock = 0x15;
+    panel.inst = 0x0C;
+    panel.fkt = 0xC07;
+    panel.op = 0xC;
+    onMfl(panel, 0);  // empty payload
+    panel.len = 1;
+    panel.inst = 2;
+    onMfl(panel, 0);
+    panel.inst = 0x0C;
+    panel.op = 0;
+    onMfl(panel, 0);
+    panel.op = 0xC;
+    expect_panel_output(input[0]);
+
+    onMfl(panel, 0);
+    onMfl(panel, 0);
+    expect_panel_output(input[0], "K 87 1\nK 87 0\n");
+    value = 0xFF;
+    onMfl(panel, 0);
+    value = 2;
+    onMfl(panel, 0);
+    expect_panel_output(input[0]);
+    value = 1;
+    onMfl(panel, 0);
+    expect_panel_output(input[0], "K 88 1\nK 88 0\n");
+
+    write_file(NBT_AA_ROUTE_BUILT, "");
+    const int otherSources[] = {1, -1, -2};
+    for (size_t i = 0; i < sizeof(otherSources) / sizeof(*otherSources); ++i) {
+        g_lastSource = otherSources[i];
+        value = 0;
+        onMfl(panel, 0);
+        value = 2;
+        onMfl(panel, 0);
+        g_lastSource = g_auxSource;
+        onMfl(panel, 0);  // still held when the source changes
+    }
+    write_file("state", "state=stopped\n");
+    value = 1;
+    onMfl(panel, 0);
+    write_file("state", "state=running\n");
+    nbt::writeAaCallState(g_callStateFile, true);
+    value = 0;
+    onMfl(panel, 0);
+    value = 2;
+    onMfl(panel, 0);
+    expect_panel_output(input[0]);
+    nbt::writeAaCallState(g_callStateFile, false);
+    onMfl(panel, 0);  // still held after the call
+    expect_panel_output(input[0]);
+    value = 0;
+    onMfl(panel, 0);
+    value = 2;
+    onMfl(panel, 0);
+    expect_panel_output(input[0], "K 87 1\nK 87 0\n");
+    nbt::clearAaCallState(g_callStateFile);
+
+    assert(symlink("missing-map", "mfl.map") == 0);
+    loadMflMap("mfl.map");
+    value = 1;
+    onMfl(panel, 0);
+    expect_panel_output(input[0]);
+    assert(unlink("mfl.map") == 0);
+    write_file("mfl.map", "");
+    loadMflMap("mfl.map");
+    onMfl(panel, 0);
+    expect_panel_output(input[0]);
+    write_file("mfl.map", "C07 01 84\n");
+    loadMflMap("mfl.map");
+    onMfl(panel, 0);
+    expect_panel_output(input[0], "K 84 1\nK 84 0\n");
+
+    assert(unlink("mfl.map") == 0);
+    assert(unlink(NBT_AA_ROUTE_BUILT) == 0);
+    close(input[0]);
+    close(input[1]);
+    g_fd = -1;
+}
+
 int main(int argc, char** argv) {
     assert(argc == 2 && chdir(argv[1]) == 0);
-    bool radioPressed = false;
-    assert(!radioPress(0, radioPressed));
-    assert(radioPress(2, radioPressed));
-    assert(!radioPress(2, radioPressed));
-    assert(!radioPress(1, radioPressed));
-    assert(!radioPress(0, radioPressed));
-    assert(radioPress(1, radioPressed));
+    test_panel_keys();
 
     int input[2];
     assert(pipe(input) == 0);

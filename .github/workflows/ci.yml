@@ -72,9 +72,8 @@ jobs:
               NbtAndroidAuto.manifest nbt_reset""".split())
           manifest = load_manifest()
           names = {PurePosixPath(entry["target"]).name for entry in manifest["files"]}
-          optional = {"mfl-default.map"}
-          if not expected <= names <= expected | optional:
-              raise SystemExit(f"Unexpected payload contents: missing={expected - names}, extra={names - expected - optional}")
+          if names != expected:
+              raise SystemExit(f"Unexpected payload contents: missing={expected - names}, extra={names - expected}")
           PY
       - name: Compile resource-manager ABI probe
         run: toolchain/qnx-open i486-pc-nto-qnx6.5.0-gcc -Wall -o /repo/build/open-ci/resource-abi-probe /repo/toolchain/probes/resource_abi_probe.c

@@ -43,6 +43,17 @@ A long press of the steering-wheel voice button sends the Assistant key during a
 when its page is hidden. iDrive also receives the button, so some Bluetooth setups may start voice twice. This default
 has not yet been validated on a car.
 
+## Radio-panel track buttons
+
+The radio panel's Previous and Next buttons control the phone when Android Auto is running on its selected audio
+source, even if playback is paused. They stay with iDrive on other sources and during calls reported by Android Auto.
+A custom `mfl.map` in `/var/opt/hmi/data/rw/NbtAndroidAutoRT/` replaces the built-in mapping. The old `radio-keys`
+switch is no longer needed.
+
+Parked vehicle checks: try both buttons with music playing and paused, confirm a held button skips only once, then
+switch to a native iDrive source and check its controls. With Android Auto selected, confirm skips are suppressed
+while a reported call is ringing or active and work again after it ends. This port has not been verified on a car.
+
 ## Configuration switches
 
 Switches are files in `/var/opt/hmi/data/rw/NbtAndroidAutoRT/`. Restart the Android Auto service after changing them
@@ -56,7 +67,6 @@ unless noted otherwise.
 | `prompts-off` | Disable prompts over other car audio sources. |
 | `no-hud-track` | Hide the track line in the cluster. |
 | `wheel-off` | Keep the steering roller with iDrive only. |
-| `radio-keys` | Opt into the F07 radio-panel skip map. Not yet verified on this fork; an existing `mfl.map` takes precedence. |
 | `video.fps` | Set the video ACK rate limit (0–60; default 20, 0 disables the limit). |
 | `video.gate.off` | Disable decoder-paced video ACKs; the rate limit still applies. |
 | `video.trailing-aud` | Experimental: send an early H.264 frame separator on the stock video path. Tested only with the host parser; no confirmed head-unit latency improvement. |

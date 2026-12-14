@@ -91,6 +91,7 @@
 #include <stdarg.h>
 #include "knob_log.hpp"
 #include "volume_event.hpp"
+#include "../aa_call_state.hpp"
 
 namespace {
 bool g_stampKnobLog = false;
@@ -552,7 +553,9 @@ void onKnob(const nbt::car::CcsEvent& ev, void*) {
 // in NBT-AAD car/volume_level.hpp: one message ~6 ms after each steering-wheel volume step) and sent to the session as
 // "V <percent> 0", which sets the Android Auto media gain. Copies only: the HMI still draws its own volume bar.
 // The last level is also kept in volume (RAM) so a new session starts at the right volume.
-const char* const kRouteBuilt = "/fs/ram3/nbt-aa-native/audio-route.built";
+#ifndef NBT_AA_ROUTE_BUILT
+#define NBT_AA_ROUTE_BUILT "/fs/ram3/nbt-aa-native/audio-route.built"
+#endif
 const char* const kVolumeFile = "/fs/ram3/nbt-aa-native/volume";
 int g_volLevel = -1, g_volMax = -1;
 uint32_t g_volMs = 0;
@@ -617,15 +620,28 @@ struct MflKey { unsigned fkt, value, keycode; };
 MflKey g_mfl[16];
 int g_mflN = 0;
 unsigned g_mflLogged = 0;
-bool g_defaultRadioMap = false;
-void loadMflMap() {
-    FILE* f = fopen("/var/opt/hmi/data/rw/NbtAndroidAutoRT/mfl.map", "r");
-    if (!f && errno == ENOENT) {
-        if (access("/var/opt/hmi/data/rw/NbtAndroidAutoRT/radio-keys", F_OK) != 0) return;
-        f = fopen("/var/opt/hmi/data/rw/NbtAndroidAutoRT/mfl-default.map", "r");
-        g_defaultRadioMap = f != NULL;
+bool g_builtinPanelKeys = false;
+unsigned g_panelLast = 0;
+const char* g_callStateFile = nbt::kAaCallState;
+
+void loadMflMap(const char* path = "/var/opt/hmi/data/rw/NbtAndroidAutoRT/mfl.map") {
+    FILE* f = fopen(path, "r");
+    g_builtinPanelKeys = false;
+    if (!f) {
+        int error = errno;
+        if (error == ENOENT) {
+            struct stat st;
+            if (lstat(path, &st) != 0) {
+                error = errno;
+                if (error == ENOENT) {
+                    g_builtinPanelKeys = true;
+                    return;
+                }
+            }
+        }
+        printf("[MFL] no readable key map: %s\n", strerror(error));
+        return;
     }
-    if (!f) { printf("[MFL] no readable key map: %s\n", strerror(errno)); return; }
     char l[96];
     while (g_mflN < 16 && fgets(l, sizeof(l), f)) {
         unsigned a, b, c;
@@ -637,12 +653,24 @@ void loadMflMap() {
         g_mfl[g_mflN].fkt = a; g_mfl[g_mflN].value = b; g_mfl[g_mflN].keycode = c; ++g_mflN;
         printf("[MFL] fkt %03X value %02X -> Android key %u\n", a, b, c);
     }
+    if (ferror(f)) printf("[MFL] error reading key map: %s\n", strerror(errno));
     fclose(f);
 }
-bool radioPress(unsigned value, bool& pressed) {
-    if (value == 0) pressed = false;
-    if (pressed || (value != 1 && value != 2)) return false;
-    return pressed = true;
+
+void mflTap(unsigned key) {
+    char line[48];
+    const int n = snprintf(line, sizeof(line), "K %u 1\nK %u 0\n", key, key);
+    printf("[MFL->AA] key %u\n", key);
+    forward(line, (size_t)n);
+}
+
+void onPanelSkip(unsigned value) {
+    // C07 reports 02 next, 01 previous, 00 release, once per receiver.
+    if (value > 2 || value == g_panelLast) return;
+    g_panelLast = value;
+    if (!value || g_lastSource < 0 || g_lastSource != (int)g_auxSource || !sessionRunning() ||
+        nbt::aaCallBlocksSkip(g_callStateFile)) return;
+    mflTap(value == 2 ? nbt::AAK_MEDIA_NEXT : nbt::AAK_MEDIA_PREVIOUS);
 }
 
 void onMfl(const nbt::most::View& m, void*) {
@@ -657,24 +685,22 @@ void onMfl(const nbt::most::View& m, void*) {
         for (size_t i = 0; i < m.len && i < 12; ++i) printf(" %02x", m.data[i]);
         printf("\n");
     }
-    if (m.op != 0xC || !m.len) return;                      // Status only
-    static bool radioPressed = false;
-    if (g_defaultRadioMap && (m.fkt != 0xC07 || m.inst != 0x0C || !radioPress(m.data[0], radioPressed))) return;
+    if (m.op != 0xC || !m.len || !m.data) return;            // Status only
+    if (g_builtinPanelKeys && m.fblock == 0x15 && m.inst == 0x0C && m.fkt == 0xC07) {
+        onPanelSkip(m.data[0]);
+        return;
+    }
     for (int i = 0; i < g_mflN; ++i) {
         if (g_mfl[i].fkt != m.fkt || g_mfl[i].value != m.data[0]) continue;
         const bool media = g_mfl[i].keycode != 5 && g_mfl[i].keycode != 6 && g_mfl[i].keycode != 84;
-        if (g_defaultRadioMap && (!media || !sessionRunning() || mediaState() != 2)) return;
-        if (media && access(kRouteBuilt, F_OK) != 0 &&
+        if (media && access(NBT_AA_ROUTE_BUILT, F_OK) != 0 &&
             !(g_wheelAuxOnly && g_lastSource == (int)g_auxSource && sessionRunning())) return;
         static unsigned lastFkt = 0, lastInst = 0, lastValue = 0;
         static long long lastMs = 0;
         const long long t = nowMs();
         if (m.fkt == lastFkt && m.inst == lastInst && m.data[0] == lastValue && t - lastMs < 40) return;
         lastFkt = m.fkt; lastInst = m.inst; lastValue = m.data[0]; lastMs = t;
-        char line[48];
-        int n = snprintf(line, sizeof(line), "K %u 1\nK %u 0\n", g_mfl[i].keycode, g_mfl[i].keycode);
-        printf("[MFL->AA] key %u\n", g_mfl[i].keycode);
-        forward(line, (size_t)n);
+        mflTap(g_mfl[i].keycode);
         return;
     }
 }
