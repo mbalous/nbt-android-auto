@@ -6,15 +6,28 @@ Wired Android Auto for the **original BMW NBT**, using the car's display, audio 
 
 <img width="1280" height="480" alt="navigation" src="https://github.com/user-attachments/assets/af738ebd-c241-4c9d-987f-225293efbba4" />
 
-
 ## Why this fork?
 
-- **Bounded USB recovery.** The service checks the USB target before retrying and asks you to reconnect if recovery
-  attempts run out.
-- **Dropout diagnostics.** Logs help distinguish USB transfer failures from decoder exits. Optional history keeps
-  evidence across service restarts.
-- **Development without a car.** Host tests simulate USB failures, and the [experimental open toolchain](toolchain/README.md)
-  can build without the QNX SDK or a VM.
+Unlike [upstream](https://github.com/JayJay3071/nbt-android-auto), which offers both CarPlay and Android Auto,
+this fork focuses on **wired Android Auto** for the original BMW NBT. It does not provide CarPlay or wireless projection.
+
+- **USB and video recovery.** USB retries are limited to the failed attachment; if recovery runs out, iDrive asks
+  you to reconnect. The video pipeline can attempt a restart without dropping the USB session.
+- **Connection and dropout diagnostics.** iDrive shows wired setup progress, from USB through service discovery.
+  [Correlated USB and decoder logs](docs/ANDROID-AUTO.md#interpreting-dropout-diagnostics) help identify where a
+  session stopped, and opt-in incident snapshots and history retain evidence across restarts.
+- **iDrive controls and display.** A dedicated Multimedia settings page keeps the phone session running in the
+  background and lets you choose whether the first connection opens projection automatically. The parking camera
+  gets priority over projection, and [6WA cluster guidance](docs/CLUSTER-HUDTERMINAL.md#6wa-support) extends
+  turn-by-turn directions beyond the existing 6WB display.
+- **Installation and restart checks.** The [Linux/WSL installer](installer/README.md) checks payload hashes before
+  connecting and reads files back before renaming them into place. Full head-unit resets go through the
+  [vehicle gateway](src/idrive/reboot/README.md), with bounded retries only when the gateway explicitly reports it is
+  busy.
+- **Development without a car.** Host tests simulate USB and protocol failures, and the
+  [emulator guide](docs/EMULATOR-TESTING.md) covers isolated iDrive testing. The
+  [experimental open QNX toolchain](toolchain/README.md) can build without the vendor SDK or a VM; these paths do not
+  replace vehicle testing.
 
 ## Install
 
