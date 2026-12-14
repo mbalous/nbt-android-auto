@@ -12,7 +12,7 @@ Every file is written as <name>.tmp, read back and compared byte by byte, and on
 running HMI never sees a half-written file. Uninstall removes exactly these two directories.
 
 GUI:  python3 nbt_aa_installer.py
-CLI:  python3 nbt_aa_installer.py --cli install|uninstall|logs|restart|refresh-gateway [--host 169.254.199.99]
+CLI:  python3 nbt_aa_installer.py --cli install|uninstall|logs|restart|refresh-gateway|restart-enet [--host 169.254.199.99]
 Needs: Python 3.8+ with tkinter (GUI) and paramiko (pip install "paramiko>=3.4,<4").
 """
 import argparse
@@ -389,19 +389,22 @@ def gateway_address(value):
     return str(ip)
 
 
-def discover_gateway(host, timeout=3.0):
-    """Find one ZGW on the link-local ENET interface used to reach the NBT."""
+def enet_route(host):
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as route:
         route.connect((host, 9))
         local = ipaddress.IPv4Address(route.getsockname()[0])
         peer = route.getpeername()[0]
     if not local.is_link_local:
         raise InstallError('Gateway search requires a link-local ENET interface; enter its address manually.')
+    return str(local), peer
+
+
+def discover_on_enet(local, peer, timeout):
     deadline = time.monotonic() + timeout
     gateways = set()
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
         probe.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-        probe.bind((str(local), 0))
+        probe.bind((local, 0))
         probe.sendto(struct.pack('>IH', 0, 0x11), ('169.254.255.255', 6811))
         while (remaining := deadline - time.monotonic()) > 0:
             probe.settimeout(remaining)
@@ -409,12 +412,18 @@ def discover_gateway(host, timeout=3.0):
                 data, (sender, _) = probe.recvfrom(512)
             except socket.timeout:
                 break
-            if sender not in (peer, str(local)) and ipaddress.IPv4Address(sender).is_link_local:
+            if sender not in (peer, local) and ipaddress.IPv4Address(sender).is_link_local:
                 if b'DIAGADR' in data[6:] and b'BMWVIN' in data[6:]:
                     gateways.add(sender)
     if len(gateways) > 1:
         raise InstallError('Multiple gateways answered; enter the correct address manually.')
     return next(iter(gateways), '')
+
+
+def discover_gateway(host, timeout=3.0):
+    """Find one ZGW on the link-local ENET interface used to reach the NBT."""
+    local, peer = enet_route(host)
+    return discover_on_enet(local, peer, timeout)
 
 
 def select_gateway(nbt, log, root, gateway, host):
@@ -477,6 +486,84 @@ def restart_nbt(nbt, log, gateway='', host='', root=''):
         detail = (err or out).decode('utf-8', 'replace').strip()
         raise InstallError('%s%s.' % (reason, ': ' + detail if detail else ''))
     log('NBT accepted the diagnostic reset.')
+
+
+def enet_timeout(deadline):
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise TimeoutError('ENET reset deadline expired')
+    return remaining
+
+
+def read_hsfz(sock, size, deadline):
+    data = bytearray()
+    while len(data) < size:
+        sock.settimeout(enet_timeout(deadline))
+        chunk = sock.recv(size - len(data))
+        if not chunk:
+            raise ConnectionError('Gateway closed the connection')
+        data.extend(chunk)
+    return data
+
+
+def restart_nbt_enet(host, log, root=''):
+    if root or not host:
+        raise InstallError('ENET restart requires an NBT address and is unavailable with a test root.')
+    deadline = time.monotonic() + 18
+    try:
+        local, peer = enet_route(host)
+        if not ipaddress.IPv4Address(peer).is_link_local:
+            raise InstallError('ENET restart requires the NBT link-local address.')
+        gateway = discover_on_enet(local, peer, min(3, enet_timeout(deadline)))
+        if not gateway:
+            raise InstallError('No gateway answered on ENET. No reset was sent.')
+        log('Connecting to ZGW %s from %s over ENET.' % (gateway, local))
+        sock = socket.create_connection((gateway, 6801), timeout=min(5, enet_timeout(deadline)),
+                                        source_address=(local, 0))
+    except OSError as exc:
+        raise InstallError('Could not reach the gateway over ENET; no reset was sent: %s' % exc) from exc
+
+    request = bytes.fromhex('00 00 00 04 00 01 F4 63 11 01')
+    alive = bytes.fromhex('00 00 00 02 00 13 00 F4')
+    pending = False
+    retries = 0
+    with sock:
+        try:
+            sock.settimeout(enet_timeout(deadline))
+        except TimeoutError as exc:
+            raise InstallError('ENET reset deadline expired before sending the reset.') from exc
+        try:
+            sock.sendall(request)
+            while True:
+                length, control = struct.unpack('>IH', read_hsfz(sock, 6, deadline))
+                if length > 256 or (control == 1 and length < 3):
+                    raise ValueError('Invalid HSFZ frame length')
+                body = read_hsfz(sock, length, deadline)
+                if control == 0x12:
+                    sock.settimeout(enet_timeout(deadline))
+                    sock.sendall(alive)
+                elif 0x40 <= control <= 0x4F:
+                    raise ValueError('HSFZ gateway error %04X' % control)
+                elif control == 1 and body[:2] == b'\x63\xf4':
+                    uds = body[2:]
+                    if uds[:2] == b'\x51\x01':
+                        log('NBT accepted the diagnostic reset.')
+                        return
+                    if len(uds) < 3 or uds[:2] != b'\x7f\x11':
+                        continue
+                    if uds[2] == 0x78:
+                        pending = True
+                    elif uds[2] == 0x21 and pending:
+                        raise ValueError('Busy reply after response pending')
+                    elif uds[2] == 0x21 and retries < 2 and deadline - time.monotonic() > 1:
+                        retries += 1
+                        time.sleep(1)
+                        sock.settimeout(enet_timeout(deadline))
+                        sock.sendall(request)
+                    else:
+                        raise InstallError('NBT refused the reset: 7F 11 %02X.' % uds[2])
+        except (OSError, ValueError) as exc:
+            raise InstallError('NBT restart unconfirmed; verify the head unit before retrying: %s' % exc) from exc
 
 
 def read_versions(nbt, log, root=''):
@@ -610,6 +697,13 @@ ACTIONS = {'install': install, 'uninstall': uninstall}
 
 # --------------------------------------------------------------------------------------------------------------------
 def run_cli(args):
+    if args.cli == 'restart-enet':
+        if args.root or args.gateway:
+            raise InstallError('ENET restart discovers the gateway and does not accept --root or --gateway.')
+        if not args.confirm_enet_restart:
+            raise InstallError('Add --confirm-enet-restart to confirm the head-unit restart.')
+        restart_nbt_enet(args.host, print)
+        return
     if args.cli == 'install':
         check_install_allowed(load_manifest(), args.allow_qnx_hmi_stubs, args.allow_experimental_framework_api)
         validate_test_root(args.root)
@@ -702,6 +796,20 @@ def run_gui(args):
         root.after(100, pump)
 
     def start(action, extra=None):
+        if action == 'restart-enet':
+            set_busy(True)
+            host = fields['host'].get().strip()
+
+            def work_enet():
+                try:
+                    restart_nbt_enet(host, log, args.root)
+                except InstallError as exc:
+                    log('%s: %s' % (tr('error'), exc))
+                finally:
+                    messages.put('\0done')
+
+            threading.Thread(target=work_enet, daemon=True).start()
+            return
         if action == 'refresh-gateway' and (args.root or not fields['host'].get().strip()):
             messagebox.showerror(tr('error'),
                                  'Gateway refresh requires an NBT address and is unavailable with a test root.')
@@ -797,6 +905,14 @@ def run_gui(args):
         elif messagebox.askyesno(APP_NAME, tr('confirm_restart')):
             start('restart')
 
+    def do_restart_enet():
+        if args.root or not fields['host'].get().strip():
+            messagebox.showerror(tr('error'),
+                                 'ENET restart requires an NBT address and is unavailable with a test root.')
+        elif messagebox.askyesno(APP_NAME, 'Restart the entire NBT directly from this computer over ENET?\n'
+                                         'Radio and navigation will be interrupted.'):
+            start('restart-enet')
+
     def do_logs():
         target = filedialog.asksaveasfilename(defaultextension='.zip',
                                               initialfile='nbt-aa-logs-%s.zip' % time.strftime('%Y%m%d-%H%M%S'))
@@ -814,6 +930,9 @@ def run_gui(args):
         button = ttk.Button(buttons, text=tr(key), command=command)
         button.grid(row=0, column=column, padx=(0, 8))
         widgets.append(button)
+    enet_button = ttk.Button(buttons, text='Restart NBT over ENET', command=do_restart_enet)
+    enet_button.grid(row=1, column=0, columnspan=4, sticky='w', pady=(6, 0))
+    widgets.append(enet_button)
     try:
         manifest = json.loads((payload_dir() / 'manifest.json').read_text(encoding='utf-8'))
         log('Package: %s (%d files)' % (manifest.get('version', '?'), len(manifest['files'])))
@@ -827,8 +946,10 @@ def run_gui(args):
 
 def main():
     parser = argparse.ArgumentParser(description=APP_NAME)
-    parser.add_argument('--cli', choices=['install', 'uninstall', 'logs', 'restart', 'refresh-gateway'],
+    parser.add_argument('--cli', choices=['install', 'uninstall', 'logs', 'restart', 'refresh-gateway', 'restart-enet'],
                         help='run without a window')
+    parser.add_argument('--confirm-enet-restart', action='store_true',
+                        help='restart-enet: confirm restarting the entire head unit')
     parser.add_argument('--host', default=DEFAULT_HOST)
     parser.add_argument('--port', type=int, default=22)
     parser.add_argument('--user', default='root')

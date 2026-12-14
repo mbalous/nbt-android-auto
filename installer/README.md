@@ -46,6 +46,11 @@ The installer does not migrate old files automatically.
 5. To load the new menu entry, use **Restart NBT** and confirm the reset when safe, or use `--cli restart`.
    This restarts the head unit through the ZGW and interrupts radio and navigation. The install flag `--restart`
    still restarts the Android Auto service only.
+   On a laptop connected by link-local ENET, **Restart NBT over ENET** is a separate, confirmed alternative that
+   discovers one ZGW and sends the reset directly through it. It does not need SSH credentials, an installed helper,
+   or the saved gateway address. CLI: `--cli restart-enet --host NBT_IP --confirm-enet-restart`.
+   It never runs as an automatic fallback. If the result is unconfirmed, check whether the head unit restarted
+   before trying either restart action again.
 6. Connect the phone over USB and select **Multimedia → Android Auto → Open Android Auto**.
 
 ## Android Auto features on the NBT
