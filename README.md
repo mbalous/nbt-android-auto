@@ -8,42 +8,25 @@ Wired Android Auto for the **original BMW NBT**, using the car's display, audio 
 
 ## Why this fork?
 
-Unlike [upstream](https://github.com/JayJay3071/nbt-android-auto), which offers both CarPlay and Android Auto,
-this fork focuses on **wired Android Auto** for the original BMW NBT. It does not provide CarPlay or wireless projection.
+Unlike [upstream](https://github.com/JayJay3071/nbt-android-auto), this fork is **wired Android Auto only**:
+no CarPlay or wireless projection.
 
-- **Session stability.** USB retries are limited to the failed attachment; a stale handle is dropped and the service
-  waits for fresh enumeration instead of resetting a different device. If recovery runs out, iDrive asks you to
-  reconnect. The decoder waits for the video server to be ready, and the pipeline can attempt one video-only
-  restart per incident without dropping the USB session.
-- **Wired Android Auto protocol.** The updated, vendored NBT-AAD core uses Mbed TLS. One USB owner follows the
-  phone's switch into Android Open Accessory mode, rejecting ambiguous candidates rather than guessing. Each
-  attempt has bounded version negotiation and a fresh, verified TLS handshake; iDrive reports a connection only
-  after the authenticated service-discovery response is delivered over USB. The session rejects malformed setup
-  frames, bounds memory used to reassemble fragmented messages, and does not replay ambiguous USB writes.
-- **Connection and dropout diagnostics.** iDrive shows wired setup progress, from USB through service discovery.
-  [Correlated USB and decoder logs](docs/ANDROID-AUTO.md#interpreting-dropout-diagnostics) help identify where a
-  session stopped, and opt-in incident snapshots and history retain evidence across restarts.
-- **Read-only process and connection inventory.** [Diagnostic tools](src/README.md#tests-and-diagnostics-vm)
-  list relevant process arguments and can query QNX kernel connection metadata for a specific client and server.
-  This avoids file-descriptor queries that have hung on the NBT, without opening device endpoints or assuming
-  that a client connection proves exclusive ownership.
-- **iDrive controls and display.** A dedicated Multimedia settings page keeps the phone session running in the
-  background and lets you choose whether the first connection opens projection automatically. The parking camera
-  gets priority over projection, and [6WA cluster guidance](docs/CLUSTER-HUDTERMINAL.md#6wa-support) extends
-  turn-by-turn directions beyond the existing 6WB display.
-- **Installation and restart checks.** The [Linux/WSL installer](installer/README.md) checks payload hashes before
-  connecting and reads files back before renaming them into place. Full head-unit resets go through the
-  [vehicle gateway](src/idrive/reboot/README.md), with bounded retries only when the gateway explicitly reports it is
-  busy.
-- **Boot-loop safeguards.** A persistent marker prevents retrying plugin initialization if a previous attempt
-  did not finish. An Android Auto service restart waits for teardown and cancels if the old process is still
-  running or its lock PID is ambiguous. iDrive also requires a fresh confirmation for a full head-unit reset, so
-  restoring the previous page after boot does not trigger another reset. These guards
-  [do not cover failures before the plugin factory runs or roll back interrupted installs](installer/README.md#recovery-boundaries).
-- **Development without a car.** Host tests simulate USB and protocol failures, and the
-  [emulator guide](docs/EMULATOR-TESTING.md) covers isolated iDrive testing. The
-  [experimental open QNX toolchain](toolchain/README.md) can build without the vendor SDK or a VM; these paths do not
-  replace vehicle testing.
+- **Recovery from dropouts.** USB retries stop after a few attempts and iDrive asks you to reconnect. Video can
+  restart without disconnecting the phone.
+- **Safer Android Auto setup.** The updated core verifies the secure connection, rejects invalid messages, and
+  won't guess which phone to use if more than one device could match.
+- **Easier troubleshooting.** iDrive shows connection progress, and [logs](docs/ANDROID-AUTO.md#interpreting-dropout-diagnostics)
+  help tell USB problems from video failures. [Read-only tools](src/README.md#tests-and-diagnostics-vm)
+  list relevant processes and check connections between them without using queries known to hang the head unit.
+- **iDrive integration.** Android Auto keeps running in the background when you open settings. The parking camera
+  takes priority, and turn directions now work on [6WA clusters](docs/CLUSTER-HUDTERMINAL.md#6wa-support) as well as 6WB.
+- **Install and restart safeguards.** The [installer](installer/README.md) verifies files.
+  Full restarts use the [vehicle gateway](src/idrive/reboot/README.md) and require a fresh confirmation in iDrive.
+- **Boot-loop protection.** The plugin won't retry an unfinished startup, and service restarts wait for the old
+  process to stop. These [safeguards](installer/README.md#recovery-boundaries) can't prevent every boot loop
+  or undo an interrupted install.
+- **Development without a car.** Use host tests, the [emulator](docs/EMULATOR-TESTING.md), or the
+  [experimental open QNX toolchain](toolchain/README.md). These don't replace in-car testing.
 
 ## Install
 
