@@ -1,10 +1,12 @@
 """Check the session executable's path from build output to installation and launch."""
 import importlib.util
+import io
 import json
 import contextlib
 from pathlib import Path
 import re
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -505,6 +507,72 @@ class GatewayInstallerTests(unittest.TestCase):
         self.assertIn("NBT software: NBT-test", report)
         self.assertIn("HMI version: unavailable", report)
         self.assertIn("head-unit clock is before 2020", report)
+
+
+class EnetRestartTests(unittest.TestCase):
+    REQUEST = mock.call(bytes.fromhex("00 00 00 04 00 01 F4 63 11 01"))
+
+    @staticmethod
+    def frame(control, payload=b""):
+        return struct.pack(">IH", len(payload), control) + payload
+
+    def run_exchange(self, frames, error=None):
+        source = io.BytesIO(frames)
+        sock, log = mock.MagicMock(), mock.Mock()
+        sock.recv.side_effect = lambda size: source.read(min(size, 2))
+        with mock.patch.object(installer, "enet_route", return_value=("169.254.10.1", "169.254.10.2")), \
+                mock.patch.object(installer, "discover_on_enet", return_value="169.254.10.3") as discover, \
+                mock.patch.object(installer.socket, "create_connection", return_value=sock) as connect, \
+                mock.patch.object(installer.time, "sleep"):
+            if error is None:
+                installer.restart_nbt_enet("nbt", log)
+                log.assert_called_with("NBT accepted the diagnostic reset.")
+            else:
+                with self.assertRaisesRegex(installer.InstallError, error):
+                    installer.restart_nbt_enet("nbt", log)
+            self.assertEqual(discover.call_args.args[:2], ("169.254.10.1", "169.254.10.2"))
+            self.assertEqual(connect.call_args.args, (("169.254.10.3", 6801),))
+            self.assertEqual(connect.call_args.kwargs["source_address"], ("169.254.10.1", 0))
+        return sock.sendall.call_args_list
+
+    def test_fragmented_frames_alive_check_and_pending_without_resend(self):
+        frames = (self.frame(2, b"\x63\xf4\x51\x01") + self.frame(0x12)
+                  + self.frame(1, b"\x63\xf4\x7f\x11\x78") + self.frame(1, b"\x63\xf4\x51\x01"))
+        self.assertEqual(self.run_exchange(frames), [
+            self.REQUEST, mock.call(bytes.fromhex("00 00 00 02 00 13 00 F4"))])
+
+    def test_only_matching_busy_reply_can_trigger_a_retry(self):
+        frames = (self.frame(1, b"\x64\xf4\x51\x01") + self.frame(1, b"\x63\xf5\x7f\x11\x21")
+                  + self.frame(1, b"\x63\xf4\x7f\x11\x21") * 3)
+        self.assertEqual(self.run_exchange(frames, "refused"), [self.REQUEST] * 3)
+
+    def test_disconnect_and_invalid_frame_do_not_retry(self):
+        for frames in (b"", struct.pack(">IH", 257, 1),
+                       self.frame(1, b"\x63\xf4\x7f\x11\x78") + self.frame(1, b"\x63\xf4\x7f\x11\x21")):
+            with self.subTest(frames=frames):
+                self.assertEqual(self.run_exchange(frames, "unconfirmed"), [self.REQUEST])
+
+    def test_no_tcp_reset_without_a_unique_gateway(self):
+        with mock.patch.object(installer, "enet_route", return_value=("169.254.10.1", "169.254.10.2")), \
+                mock.patch.object(installer, "discover_on_enet",
+                                  side_effect=["", installer.InstallError("Multiple gateways")]), \
+                mock.patch.object(installer.socket, "create_connection") as connect:
+            for message in ("No gateway", "Multiple gateways"):
+                with self.assertRaisesRegex(installer.InstallError, message):
+                    installer.restart_nbt_enet("nbt", mock.Mock())
+            connect.assert_not_called()
+
+    def test_cli_requires_confirmation_but_not_ssh(self):
+        args = SimpleNamespace(cli="restart-enet", root="", gateway="", host="nbt", confirm_enet_restart=False)
+        with mock.patch.object(installer, "paramiko", None), mock.patch.object(installer, "Nbt") as ssh, \
+                mock.patch.object(installer, "restart_nbt_enet") as reset:
+            with self.assertRaisesRegex(installer.InstallError, "confirm-enet-restart"):
+                installer.run_cli(args)
+            reset.assert_not_called()
+            args.confirm_enet_restart = True
+            installer.run_cli(args)
+            reset.assert_called_once_with("nbt", print)
+            ssh.assert_not_called()
 
 
 @unittest.skipIf(installer.paramiko is None, "Paramiko is required for SSH tests")
