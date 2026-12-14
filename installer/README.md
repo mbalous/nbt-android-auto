@@ -40,9 +40,17 @@ The installer does not migrate old files automatically.
 4. Enter the IP address and password, then install. For the full head-unit restart, enter the ZGW IPv4 address
    or use **Search** over link-local ENET. With the field blank, the installer keeps an existing valid address
    or looks for a gateway. CLI: `--gateway IP`.
+   If iDrive reports **Gateway not reachable** after the address changes, use **Refresh saved gateway** over ENET
+   (CLI: `--cli refresh-gateway --host NBT_IP`). It saves a uniquely discovered address through SSH without
+   reinstalling or restarting anything. **Search** alone only fills the field.
 5. To load the new menu entry, use **Restart NBT** and confirm the reset when safe, or use `--cli restart`.
    This restarts the head unit through the ZGW and interrupts radio and navigation. The install flag `--restart`
    still restarts the Android Auto service only.
+   On a laptop connected by link-local ENET, **Restart NBT over ENET** is a separate, confirmed alternative that
+   discovers one ZGW and sends the reset directly through it. It does not need SSH credentials, an installed helper,
+   or the saved gateway address. CLI: `--cli restart-enet --host NBT_IP --confirm-enet-restart`.
+   It never runs as an automatic fallback. If the result is unconfirmed, check whether the head unit restarted
+   before trying either restart action again.
 6. Connect the phone over USB and select **Multimedia → Android Auto → Open Android Auto**.
 
 ## Android Auto features on the NBT
@@ -62,7 +70,7 @@ The installer does not migrate old files automatically.
   a diagnostic snapshot, which **Save diagnostic logs** includes.
 
 **Uninstall** removes exactly the two installed folders. **Save diagnostic logs** downloads the logs as a ZIP,
-including `versions.txt` with the NBT and HMI versions and head-unit clock.
+including the NBT reset log when present and `versions.txt` with the NBT and HMI versions and head-unit clock.
 
 ## Files written to the NBT
 
